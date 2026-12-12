@@ -229,8 +229,8 @@ def test_cancel_background(w, qtbot, tmp_path):
     assert not path.exists()
 
 
-def test_legacy():
-    root = Path("beamer-example")
+def test_legacy(example_root):
+    root = example_root("beamer-example")
     d = db.read(root / "manifest.json")
     assert db.check_assets(root, d) == 4
     assert len(list(pub.chapters(d))) == 2
@@ -354,8 +354,8 @@ def test_preview(w, monkeypatch):
     assert frames[0] > 1000 and not w.data["assets"]
 
 
-def test_saved_example():
-    root = Path("signal-example")
+def test_saved_example(example_root):
+    root = example_root("signal-example")
     data = db.read(root / "manifest.json")
     assert db.check_assets(root, data) == 3
     assert pub.subtitles(data) == (root / "lecture.srt").read_text()

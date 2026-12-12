@@ -1,17 +1,37 @@
-# SlideStudio Professional 1.5 • Linux
+# SlideStudio Professional 1.5.1 • Linux x86-64
 
-## Quick start with the Debian package
+## Pop!_OS 22.04 and Ubuntu 22.04
 
-On x86-64 Ubuntu 24.04 or Pop!_OS 24.04, open a terminal in the download directory.
+Choose either package. Each contains CPython 3.12.16 and the pinned core wheels. System Python stays unchanged. Allow 2 GiB free for setup, plus space for media and optional models. Run the editor as your desktop user. The first launch creates a shared per-user installation for both formats under `~/.local/share/slidestudio` (or XDG_DATA_HOME). No Python package download is needed. System packages and optional AI models may need internet.
+
+### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-1.5-amd64.deb
+sudo apt install ./SlideStudio-1.5.1-amd64.deb
 slidestudio-professional
 ```
 
-Launch as your normal desktop user. The package contains the application wheel, launcher, guide and example. First launch needs internet and opens a terminal while it installs the Python runtime dependencies in ~/.local/share/slidestudio/app-1.5. AI models are optional downloads. Later editing and inference run locally. On a customized desktop the data directory follows XDG_DATA_HOME. Use File → Open and choose ~/.local/share/slidestudio/beamer-example/manifest.json for a narrated example.
+### AppImage
 
-Uninstall with `sudo apt remove slidestudio-professional`. Your projects, user-local Python environment, models and recovery files stay in place. Use a separate copy of a 0.4 project for your first trial.
+The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standard Pop!_OS desktop, install the following prerequisites if missing.
+
+```sh
+sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
+chmod +x SlideStudio-1.5.1-x86_64.AppImage
+./SlideStudio-1.5.1-x86_64.AppImage
+```
+
+If FUSE cannot mount the image, run `./SlideStudio-1.5.1-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+
+### Verify your desktop
+
+After setup, run `slidestudio-professional --doctor` and `slidestudio-professional --desktop-check`, or pass the same flags to the AppImage. Use `--repair` for a local reinstall. Uninstall the Debian package with `sudo apt remove slidestudio-professional`. Per-user files and projects are retained. Keep backups of existing projects.
+
+### Build from source
+
+On a Linux amd64 build machine with Python 3.12, pip, curl, dpkg-deb and squashfs-tools, run `BUILD_APPIMAGE=1 bash scripts/build-deb.sh`. Both artifacts are written one folder above the repository. The build checks SHA-256 pins for the standalone interpreter, AppImage runtime and core dependency wheels. If the continuous runtime changes, put the verified fedfad5 binary at `$SLIDESTUDIO_CACHE/runtime-x86_64` or review the new runtime before updating the pin. Run `bash scripts/test-deb.sh` and `bash scripts/test-appimage.sh`.
+
+The GitHub checkout contains source and example metadata only. Packages work without private example media. The core tests create temporary fixtures for absent examples. Long sample export scripts require the original narrated examples.
 
 ## Export and recovery in 1.5
 
@@ -87,7 +107,7 @@ The package upgrades the existing application and uses a separate app-1.1 runtim
 
 ### Source and verification
 
-The source ZIP includes the Python modules in `src/slidestudio`, project examples, tests, dependency lock, launcher, packaging scripts and Git history. Use an x86-64 Linux system with CPython 3.12. The included wheel hashes target this platform. The source installation steps appear below. Build with `bash scripts/build-deb.sh`, then check the package with `bash scripts/test-deb.sh`. Run `bash scripts/test.sh` for the core suite or add `--ai` after setting up the models.
+The repository includes the Python modules, tests, dependency lock, launcher and packaging scripts. Use an x86-64 Linux system with CPython 3.12. The included wheel hashes target this platform. The source installation steps appear below. Build with `bash scripts/build-deb.sh`, then check the package with `bash scripts/test-deb.sh`. Run `bash scripts/test.sh` for the core suite or add `--ai` after setting up the models.
 
 With the prepared environment, run the Full HD test from the source directory. Choose a new output filename. It cycles the same three narrated example topics with timed reveals and stepwise progress animation for an hour.
 

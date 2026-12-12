@@ -707,14 +707,14 @@ def setup_professional(w):
         lambda: QMessageBox.about(
             w,
             "SlideStudio Professional",
-            "SlideStudio Professional 1.5.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
+            "SlideStudio Professional 1.5.1\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
         ),
     )
 
 
 def quick_start(w):
     d = QDialog(w)
-    d.setWindowTitle("Getting started • SlideStudio 1.5")
+    d.setWindowTitle("Getting started • SlideStudio 1.5.1")
     d.resize(560, 380)
     layout = QVBoxLayout(d)
     info = QTextBrowser()

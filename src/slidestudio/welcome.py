@@ -52,7 +52,7 @@ def samples():
         ("beamer-example", "Beamer lecture"),
     ]:
         for folder in (Path(__file__).resolve().parents[2] / name, base / name):
-            if (folder / "manifest.json").is_file():
+            if (folder / "manifest.json").is_file() and (folder / "assets").is_dir():
                 yield title, folder
                 break
 
@@ -139,7 +139,7 @@ class Start(QDialog):
             return h
 
         top = QHBoxLayout()
-        top.addWidget(heading("SLIDESTUDIO    /    PROFESSIONAL     1.5", 13))
+        top.addWidget(heading("SLIDESTUDIO    /    PROFESSIONAL     1.5.1", 13))
         top.addStretch()
         outer.addLayout(top)
 
@@ -204,12 +204,14 @@ class Start(QDialog):
         right.addWidget(heading("Start from a template", 16))
         action(right, "  Course lecture", lambda: template(w, False), "deck")
         action(right, "  Research talk", lambda: template(w, True), "deck")
-        right.addWidget(heading("Try an example", 16))
-        for title, folder in samples():
-            action(right, "  " + title, lambda f=folder: example(w, f), "play")
-        hint = QLabel("Examples open as editable copies.")
-        hint.setWordWrap(True)
-        right.addWidget(hint)
+        available = list(samples())
+        if available:
+            right.addWidget(heading("Try an example", 16))
+            for title, folder in available:
+                action(right, "  " + title, lambda f=folder: example(w, f), "play")
+            hint = QLabel("Examples open as editable copies.")
+            hint.setWordWrap(True)
+            right.addWidget(hint)
         right.addStretch()
         right.addWidget(heading("Resources", 16))
         action(right, "Quick start    F1", lambda: self.guide())

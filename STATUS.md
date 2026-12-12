@@ -1,3 +1,9 @@
+# SlideStudio Professional 1.5.1 • Jammy compatibility
+
+The Linux x86-64 packages bundle private CPython 3.12.16 and pinned core Python dependencies. No system Python 3.12 or system venv package is required. The source-only build omits example media. The application still uses system FFmpeg, libseccomp and desktop libraries.
+
+On Debian 13, the packaged Python environment ran with the Ubuntu 22.04 glibc 2.35 loader, extracted Jammy libraries and FFmpeg 4.4.1. Qt offscreen ribbon navigation, preview, CPU export and decoded color checks passed. Qt xcb and Wayland plugin linking was checked separately. No physical GPU, microphone, camera, working desktop sockets or Pop!_OS installation were available. Hardware acceleration, native screen sharing, audio routing and live desktop behavior remain unverified.
+
 # SlideStudio Professional 1.5 • Linux amd64
 
 The two-hour 720p endurance exercise completed with 216,000 frames, a full decode, 100 unique chapter samples and signal in all chapters. This exercise ran on the incoming CPU export path during development. The final package also includes explicit decoder cleanup and an adjustment to start resumed recording segments at the first capture launch.

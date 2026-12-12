@@ -52,8 +52,8 @@ def test_dashboard(editor, tmp_path):
     )
 
 
-def test_example(editor):
-    folder = Path("signal-example").resolve()
+def test_example(editor, example_root):
+    folder = example_root("signal-example")
     ui.example(editor, folder)
     assert editor.root != folder and editor.dirty and not editor.saved
     db.check_assets(editor.root, editor.data)

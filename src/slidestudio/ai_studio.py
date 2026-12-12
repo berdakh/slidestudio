@@ -64,7 +64,7 @@ class StudioDialog(QDialog):
         super().__init__(w)
         self.w = w
         self.results = []
-        self.setWindowTitle("AI Studio • SlideStudio Professional 1.5")
+        self.setWindowTitle("AI Studio • SlideStudio Professional 1.5.1")
         self.resize(1050, 710)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 18, 24, 18)
