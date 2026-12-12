@@ -1,0 +1,16 @@
+........................................................................ [ 52%]
+................................................................         [100%]
+136 passed in 56.37s
+
+Three-minute synthetic capture
+Screen 0 5417
+Camera 0 5417
+Audio 0 5416
+End spread in frames: 1
+
+Extracted Debian package
+Successfully installed slidestudio-0.6.0
+This plugin does not support propagateSizeHints()
+SlideStudio Professional 0.6.0 ready
+This plugin does not support propagateSizeHints()
+SlideStudio Professional 0.6.0 ready

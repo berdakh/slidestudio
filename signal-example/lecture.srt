@@ -1,0 +1,24 @@
+1
+00:00:00,000 --> 00:00:02,633
+Scalp electrodes measure voltage differences.
+
+2
+00:00:02,633 --> 00:00:05,400
+Each channel compares two electrical potentials.
+
+3
+00:00:05,800 --> 00:00:08,100
+One cycle takes one tenth of a second.
+
+4
+00:00:08,100 --> 00:00:10,533
+Ten cycles per second means ten hertz.
+
+5
+00:00:10,933 --> 00:00:13,600
+Sampling measures voltage at discrete times.
+
+6
+00:00:13,600 --> 00:00:16,667
+A higher sampling rate gives more samples per cycle.
+

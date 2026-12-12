@@ -1,0 +1,239 @@
+"""Review local drafts before making a single undoable project edit."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QComboBox,
+    QSpinBox,
+    QDoubleSpinBox,
+    QPlainTextEdit,
+    QLineEdit,
+    QLabel,
+    QVBoxLayout,
+    QHBoxLayout,
+    QWidget,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QStackedWidget,
+)
+from .assistant_ui import run
+from .render import paint
+from .speech import glossary
+
+
+def choice(items):
+    box = QComboBox()
+    box.addItems(items)
+    return box
+
+
+def form(w, title):
+    dialog = QDialog(w)
+    dialog.setWindowTitle(title)
+    dialog.setMinimumWidth(460)
+    return dialog, QFormLayout(dialog)
+
+
+def buttons(d, label):
+    row = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    row.button(QDialogButtonBox.Ok).setText(label)
+    row.accepted.connect(d.accept)
+    row.rejected.connect(d.reject)
+    return row
+
+
+def snapshot(w, s, path):
+    image = QImage(960, 540, QImage.Format_RGB32)
+    layers = [
+        dict(o, reveals=[], start=0, fade_in=0, fade_out=0, motion="")
+        for o in s["layers"]
+        if not o["hidden"]
+        and not o.get("caption")
+        and not o.get("auto")
+        and o["kind"] not in ("Video", "Audio")
+    ]
+    with QPainter(image) as p:
+        p.scale(0.5, 0.5)
+        paint(p, dict(s, layers=layers, dip=0), w.data, w.root, 0)
+    if not image.save(str(path)):
+        raise OSError("Could not save slide preview")
+    text = [o["text"] for o in layers if o["kind"] == "Text"]
+    if any(o.get("deck") and o["kind"] == "Image" for o in layers):
+        text.insert(0, s.get("source_text", ""))
+    return dict(image=str(path), title=s["title"], text="\n".join(text))
+
+
+class Review(QDialog):
+    def __init__(self, w, targets, pages, drafts):
+        super().__init__(w)
+        self.setWindowTitle("Review lecture scripts")
+        self.resize(980, 620)
+        layout = QVBoxLayout(self)
+        layout.addWidget(
+            QLabel(
+                "Check facts, equations and names against the slide. Only checked scripts will be applied."
+            )
+        )
+        body = QHBoxLayout()
+        layout.addLayout(body, 1)
+        self.list = QTreeWidget()
+        self.list.setHeaderLabel("Include in lecture")
+        self.list.setRootIsDecorated(False)
+        self.list.setMaximumWidth(225)
+        body.addWidget(self.list)
+        stack = QStackedWidget()
+        body.addWidget(stack, 1)
+        self.rows = []
+        pictures = []
+        for (n, s), page, text in zip(targets, pages, drafts, strict=True):
+            item = QTreeWidgetItem(self.list, [f"{n + 1}   {s['title']}"])
+            item.setCheckState(
+                0, Qt.Unchecked if s.get("notes", "").strip() else Qt.Checked
+            )
+            panel = QWidget()
+            col = QVBoxLayout(panel)
+            pic = QLabel()
+            pic.setAlignment(Qt.AlignCenter)
+            pictures.append(pic)
+            col.addWidget(pic)
+            col.addWidget(QLabel("Current speaker notes"))
+            old = QPlainTextEdit(s.get("notes", ""))
+            old.setReadOnly(True)
+            old.setMaximumHeight(68)
+            col.addWidget(old)
+            col.addWidget(QLabel("Editable draft"))
+            edit = QPlainTextEdit(text)
+            col.addWidget(edit, 1)
+            stack.addWidget(panel)
+            self.rows.append((item, s, edit))
+
+        def select(item, previous):
+            if previous is not None:
+                pictures[self.list.indexOfTopLevelItem(previous)].clear()
+            if item is None:
+                return
+            i = self.list.indexOfTopLevelItem(item)
+            pictures[i].setPixmap(
+                QPixmap.fromImage(
+                    QImage(pages[i]["image"]).scaledToWidth(
+                        512, Qt.SmoothTransformation
+                    )
+                )
+            )
+            stack.setCurrentIndex(i)
+
+        self.list.currentItemChanged.connect(select)
+        self.list.setCurrentItem(self.rows[0][0])
+        layout.addWidget(buttons(self, "Apply checked scripts"))
+
+    def apply(self, w):
+        edits = [
+            (s, e.toPlainText().strip())
+            for item, s, e in self.rows
+            if item.checkState(0) == Qt.Checked
+            and e.toPlainText().strip()
+            and e.toPlainText().strip() != s.get("notes", "")
+        ]
+        if edits:
+            w.before()
+            for s, text in edits:
+                s["previous_notes"] = s.get("notes", "")
+                s["notes"] = text
+            w.refresh()
+            w.inspector.setCurrentIndex(0)
+
+
+def restore(w):
+    if "previous_notes" not in w.s:
+        return w.error("No previous draft saved for this slide.")
+    w.before()
+    w.s["notes"], w.s["previous_notes"] = w.s["previous_notes"], w.s.get("notes", "")
+    w.refresh()
+
+
+def write(w):
+    d, f = form(w, "Draft lecture scripts  •  Qwen3 VL")
+    scope = choice(["Current slide", "Slides without notes", "All slides"])
+    audience = choice(
+        ["Undergraduate students", "Beginners", "Graduate students", "Domain experts"]
+    )
+    lang = choice(["English", "Spanish", "French", "Italian", "Brazilian Portuguese"])
+    seconds = QSpinBox()
+    seconds.setRange(10, 90)
+    seconds.setValue(30)
+    seconds.setSuffix(" seconds per slide")
+    guide = QLineEdit()
+    guide.setMaxLength(400)
+    guide.setPlaceholderText("e.g. Explain each variable before the formula")
+    for label, widget in zip(
+        ["Slides", "Audience", "Language", "Target", "Guidance"],
+        [scope, audience, lang, seconds, guide],
+    ):
+        f.addRow(label, widget)
+    f.addRow(QLabel("Uses static slide images and text. Review before applying."))
+    f.addRow(buttons(d, "Generate locally"))
+    if not d.exec():
+        return
+    targets = [
+        (i, s)
+        for i, s in enumerate(w.slides)
+        if (s is w.s, not s.get("notes", "").strip(), True)[scope.currentIndex()]
+    ]
+    if not targets:
+        return w.error("All slides already have notes.")
+    with TemporaryDirectory() as tmp:
+        pages = [snapshot(w, s, Path(tmp) / f"{i}.png") for i, s in targets]
+
+        def review(drafts, _):
+            dialog = Review(w, targets, pages, drafts)
+            if dialog.exec():
+                dialog.apply(w)
+            dialog.deleteLater()
+
+        run(
+            w,
+            dict(
+                mode="draft",
+                pages=pages,
+                audience=audience.currentText(),
+                language=lang.currentText(),
+                seconds=seconds.value(),
+                guidance=guide.text(),
+            ),
+            review,
+        )
+
+
+def settings(w):
+    d, f = form(w, "Narrator studio  •  Project voice settings")
+    current = w.data.get("speech", {})
+    speed = QDoubleSpinBox()
+    speed.setRange(0.6, 1.6)
+    speed.setSingleStep(0.05)
+    speed.setValue(current.get("speed", 1))
+    speed.setSuffix(" ×")
+    terms = QPlainTextEdit(current.get("terms", ""))
+    terms.setPlaceholderText("EEG = E E G\nBCI = B C I\nHz = hertz")
+    f.addRow("Speaking rate", speed)
+    f.addRow("Pronunciations", terms)
+    f.addRow(
+        QLabel(
+            "Use one term = pronunciation per line. Case matters.\nInsert [pause 0.8] in a script for 0.8 seconds of silence.\nRegenerate narration to hear changes."
+        )
+    )
+    f.addRow(buttons(d, "Save voice settings"))
+    while d.exec():
+        try:
+            glossary(terms.toPlainText())
+        except ValueError as e:
+            w.error(str(e))
+            continue
+        w.before()
+        w.data["speech"] = dict(speed=speed.value(), terms=terms.toPlainText())
+        w.refresh()
+        break

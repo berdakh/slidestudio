@@ -1,0 +1,172 @@
+# SlideStudio Professional 1.5 • Linux amd64
+
+The two-hour 720p endurance exercise completed with 216,000 frames, a full decode, 100 unique chapter samples and signal in all chapters. This exercise ran on the incoming CPU export path during development. The final package also includes explicit decoder cleanup and an adjustment to start resumed recording segments at the first capture launch.
+
+Tested on Debian 13 with Qt offscreen. The 3840×2160 CPU x264 sample decoded with audio and 174 frames. Encoder selection and fallback tests include simulated failures. No GPU device, native desktop session or physical recording hardware was available. The native desktop check reported the missing session. Wayland portals, X11, physical recording and GPU throughput still need desktop validation. Target systems are Ubuntu 24.04 and Pop!_OS 24.04. Testing the extracted package does not establish compatibility on those systems.
+
+The editor exercise used 100 synthetic slides with 178 timed layers per slide. Offscreen median slide change plus seek was 9.28 ms. Median seeks on a single slide took 3.08 ms. Peak process RSS was 171372 KiB. These figures are workstation-dependent. The queue uses separate snapshots in RAM and renders sequentially. Only project recovery persists between launches.
+
+# SlideStudio Professional 1.4 • Academic courses
+
+Semester planning, template-based lessons, reviewed short-answer questions, SCORM 1.2 and Moodle XML export, restricted LaTeX equations and nine signal animations. The accompanying verification report distinguishes automated tests from physical hardware and LMS checks. The older sections below are historical.
+
+# SlideStudio Professional 1.3 • AI Studio
+
+The course queue uses separate editable output folders. The 50-slide test uses synthetic PowerPoint speaker notes with Kokoro synthesis. Separate PDF tests exercise Qwen3 VL and Whisper. Review all generated material, particularly technical units in automatic transcription. See the accompanying verification report. Native desktop and hardware tests remain open. Prior results below are historical.
+
+# SlideStudio Professional 1.2 • Linux amd64
+
+The workbench tests cover ten scenarios including edits through actual Qt mouse events, FFmpeg media import and two simulated displays. The second screen was a Qt offscreen display. Physical multi-monitor placement and live recording remain device checks. See the accompanying 1.2 verification report for the final suite and package results. Older benchmark results below are historical.
+
+# SlideStudio Professional 1.1 • Linux amd64
+
+The new dashboard, local thumbnails, four-slide templates, vector ribbon and theme preference use the existing editor and project schema. The target systems are Ubuntu 24.04 and Pop!_OS 24.04 x86-64 with Python 3.12.
+
+Validation runs on Debian 13 with Qt offscreen. The release report records test results. Physical GPU, Wayland capture, camera, microphone and system installation require on-device checks. The hour-long benchmark below belongs to v1.0.
+
+# SlideStudio Professional 1.0 • Linux amd64
+
+This release includes a hash-checked bootstrapper, setup locking and repair, two autosaves, recovery from saved versions, accessible panel navigation and whole-second build optimization. The core application uses Python 3.12. The Debian installer needs internet for the first launch. Optional AI engines and weights remain separate.
+
+The release test host is Debian 13 with Qt offscreen and no GPU or interactive display. Live Wayland consent, camera and microphone timing, physical acceleration and system-wide installation on Ubuntu or Pop!_OS require on-device validation. The 1080p test uses the included Kokoro speech tracks on repeat with timed text and a stepped progress indicator. This is a duration and timing workload. It does not measure the time needed to author or synthesize an hour of original content.
+
+See the accompanying verification report for final results. The following sections contain historical test evidence from earlier versions.
+
+# SlideStudio Professional 0.9 • Verification
+
+Test host • Debian 13 x86-64, Python 3.12, PySide6 6.8.3 and FFmpeg 7.1.6. The editor ran with the Qt offscreen backend. The host exposed neither an interactive display nor a physical GPU. No hardware speedup is claimed.
+
+## Measured results
+
+The full offline suite passed 237 tests in 132.78 seconds. A separate 75-second Whisper check starting 3.7 seconds into the exported lecture returned 24 timed segments across two decoding windows. The check covered timeline bounds and the presence of speech on both sides of the one-minute boundary.
+
+| Check | Result |
+|---|---|
+| 60-minute HD export | Passed. The generated PowerPoint project had 50 slides of 72 seconds each. All were opened, saved, reopened, selected and rendered. The MP4 contains 108,000 H.264 frames at 1280 × 720 and 30 fps. Video and stereo AAC each measured 3,600.000 s. All 50 chapter titles and start times matched. FFmpeg decoded the entire video and audio with errors treated as fatal. |
+| Runtime | The automatic path selected x264. The run took 144.52 s from startup through export, including setup and import, and 163.34 s through full decoding. CPU time through export was 8.97 s for the parent and 379.71 s for children. Peak resident memory was 152,240 KiB in the parent and 181,760 KiB in the largest child. These peaks may occur at different times. |
+| Memory comparison | Identical 24-slide, 3840 × 2160 BMP workload, separate processes on the same host. Each slide was selected and its displayed center pixel checked. The v0.8 parent peaked at 557,060 KiB and v0.9 at 232,892 KiB, a 58.2% reduction. The cache was at its default 64 MiB. This measures the editor on an image-heavy workload. It does not predict total system memory or AI model memory. |
+| Video acceleration | Real four-frame CPU probe passed. NVENC could not load libcuda.so.1, Quick Sync could not create a Media SDK session and VA-API had no render node. The automatic selector chose CPU. Physical hardware and throughput remain unverified. |
+| Desktop | D-Bus failed to create a local socket. Sway could not create a Wayland socket. Xvfb failed to create X11 listening sockets. The native desktop command refused to report a pass. Offscreen validation exercised an exposed Qt window, all eight tabs, navigation, timed playback, a two-slide background HD export and pixel checks on both decoded slides. |
+| AI | The supplied ONNX runtime reported no CUDA execution provider. CTranslate2 reported zero CUDA devices. The inference tests used actual local models on CPU. GPU provider selection and failures are covered with test doubles. Qwen vision drafting remains on CPU. |
+
+## Limits and follow-up
+
+The full-hour run used static text slides and continuous repeated speech from an example recording. It checks timing, chapter placement, audio handling and export stability. It does not establish hour-long performance for moving video, 1080p, camera capture or uninterrupted AI writing. Hardware checks still require a desktop with the appropriate drivers.
+
+After installation run `slidestudio-professional --desktop-check` in the graphical session. Check the JSON backend and selected encoder. Use Review → Performance for resolution-specific probes. Record → Test Wayland separately opens a screen-sharing consent flow for a temporary test. Physical speakers, microphone, camera, desktop permission handling and A/V sync require direct verification. See README.md for benchmark commands.
+
+# SlideStudio Professional 0.8 • Verification
+
+Linux x86-64 preview tested on Debian 13 using Python 3.12, PySide6 6.8.3, Qt offscreen, FFmpeg and local CPU inference. All AI workers use the project's network restrictions. Test decks were synthetic. No personal lecture material was needed.
+
+## Endurance and production
+
+| Test | Measured result |
+|---|---|
+| Editable PowerPoint import | Created 50 slides with titles, values and notes. Imported them, saved a manifest, reopened it, selected each slide and grabbed the canvas. Verified all notes and project equality. Elapsed time through display was 0.92 s. |
+| One-hour export | Passed. Fifty 72-second chapters at 640 × 360 and 30 fps. The static-slide test used a repeated speech sample to exercise continuous audio. H.264 and AAC each measured 3,600.000 s. Counted 108,000 video frames. Verified all chapter titles and start times. FFmpeg decoded both streams to the end with errors treated as fatal. |
+| Time and resources | From startup through export, 135.33 s elapsed. Through complete decode, 188.19 s elapsed. CPU time through export was 25.29 s for the parent and 391.92 s for its children. Peak resident memory was 148,824 KiB for the parent and 158,196 KiB for the largest child. These values come from getrusage and are not a simultaneous system peak. |
+| Separate HD production | Passed. A second 50-slide PowerPoint deck contained 100 scripted sentences. Kokoro generated 50 audio tracks. MiniLM produced 100 laser cues. Verified 100 subtitle entries after reopening. Production through save and reload took 108.03 s. Through HD export and full decode it took 138.97 s. The 1280 × 720 output contained 7,556 video frames, 50 chapters and 251.87 s of video. |
+| Missing notes | An English slide with blank notes went through Qwen vision drafting, speech, cues, captions and a background 720p MP4 export. A first attempt during concurrent testing failed inside the vision engine. The isolated repeat passed. The exact cause was not determined. |
+| Demonstration | The supplied EEG example contains three authored scripts, synthesized voices, six captions and three chapters. Reopened and exported with the standard Qt event loop, then fully decoded. Duration was 17.07 s. |
+
+## Scope and limitations
+
+The hour test is an endurance check at draft resolution. The HD test covers a shorter lecture. Neither establishes sustained HD performance for a full hour of moving video. The 50-slide production test used existing scripts. It did not generate 50 Qwen drafts. Timings vary by machine. To reproduce the tests, follow the 0.8 instructions in README.md and run bash scripts/test.sh --ai with the model files installed.
+
+Review model-generated text, mathematical readings and semantic targets before publication. Automatic line reveals require editable text. Flattened PDF pages use available text locations for pointers. The voice preview test can verify WAV creation and opening the player, but cannot verify audible output on a physical speaker. Live Wayland permissions, device sync, actual cameras and microphones and a system-wide Ubuntu or Pop!_OS installation remain unverified.
+
+# SlideStudio Professional 0.7 • Verification and limitations
+
+**145 tests passed in 76.60 seconds** with the optional AI suite enabled.
+
+The Linux preview was tested on Debian 13 with Python 3.12, Qt offscreen, local CPU models and network-restricted inference workers. Run `bash scripts/test.sh --ai` with the dependencies and models in README.md to reproduce the suite.
+
+| Area | Evidence |
+|---|---|
+| Deck import | Opened PDF and editable PowerPoint projects. Checked rendered PowerPoint text extraction and speaker notes, saved and reopened a narrated project. |
+| Local scripts | Qwen3 VL processed an image-only test slide through the actual worker. Generated two additional scripts from the included Beamer example. The first draft mentioned a page number. The prompt was revised and the demo scripts were edited for clarity and scientific accuracy. |
+| Review and editing | Tested default protection of notes, rejection, editing, selective approval, restoring notes and undo. Separately exercised the ribbon dialogs with a substitute draft response and verified that the slides-without-notes option preserved existing notes. |
+| Speech | Generated real Kokoro recordings at 0.8× and 1.3×. Verified the duration ordering and at least half a second of digital silence. Checked pronunciation boundaries, malformed dictionary rows, pause limits and stale voice detection. |
+| Demo | Decoded 782 H.264 frames at 1280 × 720 with AAC narration. Video duration was 26.067 seconds and audio was 26.066 seconds. The measured peak was −6.9 dB. |
+| Limits | Quality testing covered short English examples. Other languages, large classes of scientific figures, long lectures, physical capture devices, live Wayland consent and system-wide installation on Ubuntu or Pop!_OS still need real-world validation. Check each generated explanation before publishing. |
+
+## Earlier release evidence
+
+# SlideStudio Professional 0.6 • Verification and limitations
+
+Final automated run • 136 passed in 56.37 s, including the five-second test dialog with synthetic input and deletion of its temporary file. The extracted Debian package passed initial and repeat launches in a clean user environment.
+
+Build host: Debian 13, Python 3.12, PySide6 6.8.3, offscreen Qt and local model files. Run bash scripts/test.sh --ai after installing dependencies and models. GStreamer tests require the tools, PipeWire plugin, base and good plugins. No physical desktop is captured by automated tests.
+
+| Area | Coverage |
+|---|---|
+| Advanced timeline | Linked moves and splits, unlink, ripple boundary mappings, lock protection, markers, undo, playback across slides, snap, zoom, crop, mirror, mask, fades, keyframes, five speeds, still frame and solo audio. Tests decoded exported frames and audio. |
+| Recording studio | Simulated four sources, preview, level meter, scrolling, countdown cancellation, device failure, low storage, pause and resume, segment placement, annotation output, retake, save and undo. A teleprompter scroll test initially failed. Switching to a pixel-scrolling editor resolved it. |
+| Three-minute capture | Synthetic screen and camera produced 5,417 frames each. Audio duration rounded to 5,416 frames including shutdown delay. One frame endpoint spread measures duration agreement only. |
+| Wayland | Tested the D-Bus message sequence against a simulated portal with real message serialization, cancellation, denials, stream serial/node selection, file descriptor cleanup, and selection of Wayland over XWayland. Actual GStreamer encode, end-of-stream, MKV and decoding were exercised with a synthetic source. |
+| Real hardware | The isolated host denied Unix socket creation, so the live compositor, D-Bus and PipeWire could not start. Screen permissions, actual Wayland or X11 video, webcam, audio devices and hardware sync remain unverified. The bundled Record → Test Wayland command is intended for a real user session. |
+| Packaging | Linux amd64 Debian bootstrapper and source distribution. The test script extracts the package into a temporary directory and tests two launches. System-wide apt installation on Pop!_OS remains unverified. |
+
+Only grant screen sharing for intended content. Check your export before relying on it. Wayland capture is experimental. Known limits include compositor-specific support, possible initial device offsets, manual import for interrupted takes, and no automatic device-drift correction.
+
+New runtime dependencies include dbus-next 0.2.3 (MIT), system XDG Desktop Portal, PipeWire and GStreamer including VP8 and Matroska plugins. These system components are not bundled. The sections below describe older releases.
+
+# SlideStudio Professional 0.5 • Historical verification report
+
+Debian 13, Python 3.12, Qt offscreen. The combined offline suite passed 101 cases in 34.19 seconds with bash scripts/test.sh --ai. Counts include parameterized boundary cases and the original 17 tests. Tests use disposable projects, synthetic media and actual local model files.
+
+| Deliverable | Evidence |
+|---|---|
+| Workspace | Qt window opened, 1250×760 layout checked, larger workspace captured in docs/professional.png. |
+| Ribbon | All eight tabs selected with Qt mouse events. New slide, undo and redo exercised. |
+| Narration | Per-slide scripts, live Kokoro generation from the panel, stale audio warning, batch notes and alternate voice on a single slide. |
+| Timeline | Real Qt drag events for start, end, move, snapping and undo. Trim boundary cases with locked layers, zoom and source limits. |
+| Quality | Navigation to flagged layers, missing file test and FFmpeg mixed audio test with clipping and silence. |
+| Recovery | Forced subprocess exit after checkpoint, timer checkpoint, startup restore, manual versions, undo, atomic write failure. |
+| Diagnostics | System and missing-tool reports, synthetic H.264 and AAC encode through the diagnostic worker. |
+| Models | Verified all four model groups. The MiniLM Install button retrieved runtime packages and checked both model files in a clean user environment. Corrupt file rejection tested. |
+| Regression | Original tests plus UI, processing, 500-slide metadata navigation and save/reopen, offline socket denial and application launch. |
+| Linux installer | Debian amd64 package with bundled wheel and user-local environment. Test command is bash scripts/test-deb.sh. No privileged installation on the host. |
+
+An earlier combined run was stopped by automatic review for an unexpected Microsoft telemetry connection. The payload and originating dependency were not established. The release disables ONNX Runtime telemetry and blocks IP socket creation in local workers and the test runner. The subsequent complete offline test passed. Installation and model downloads require network access.
+
+This remains a preview. A clean Pop!_OS machine, live display integration, physical capture, real-device latency and long lecture exports still need validation. No automatic snapshot pruning. Keep backups. The historical matrix below describes earlier releases.
+
+# 0.4 baseline • feature matrix and backlog
+
+Build environment Debian 13, Python 3.12.16, FFmpeg 7.1.6, offscreen Qt. Commands in README.md. Seventeen automated tests passed with TEST_AI=1. Real Pop!_OS acceptance remains open.
+
+| Area | Implemented | Outstanding |
+|---|---|---|
+| Editor | Dockable panels, fit canvas, slide thumbnails, drag objects, numeric resize and rotation, plain text, images, rectangles, ellipses, layer order and undo | Multi-select, drag reorder, rotation-aware hit testing, guides, grouping, clipboard, themes, equations and advanced animation |
+| Projects | Schema 1, asset copies and checksums, atomic JSON, 60-second recovery, independent duplicates | Migration, checksum verification, relink UI, recovery for never-saved drafts and orphan cleanup |
+| Timeline | Frame stepping, playback, per-layer timing, gain and mute, split | Draggable bars, ripple, linked edits, fades and project preview. Preview gain caps at 100%. Thumbnail previews omit video. Large copies, decoding and probing can block UI. |
+| Recording | Experimental X11 origin capture, V4L2 and PulseAudio inputs, MKV files, launch offsets | Synthetic sine input tested only. No native Wayland capture, device preview, meters, pause or guaranteed sync. X11 capture can include the app. |
+| MP4 | Worker, progress, cancellation, clean cuts, H.264/AAC with audio delay and silence, resolution and duration checks | Requires libx264 and AAC. No hardware fallback, proxies, HDR or 60 fps. Many media inputs can exhaust resources. |
+| Distribution | Source, install script, desktop entry and wheel instructions | Pop!_OS install smoke test, AppImage/deb, hardware/performance benchmarks and advanced roadmap |
+
+Tests cover navigation, five-slide recovery and reload, invalid paths, interrupted replacement, generated media split and original bytes, simulated capture, three-color export order and cancellation, 1080p delayed sound decoded to PCM. No physical device or compositor was available.
+
+## Next acceptance run
+
+On Pop!_OS use title and image A, record B with three minutes of screen, camera and narration including clap markers at start and end. Save, restart, add a second take C, duplicate B, trim and move only the copy, reorder and export B and all slides. Compare markers, durations, hashes and camera placement. Log drift, memory, seek latency and export time. Test device removal and low disk space. Prioritize capture reliability, asynchronous import and decoding, then richer editing.
+
+## Dependency inventory
+
+Python 3.12 (PSF), PySide6 and Qt 6.8.3 (LGPL/GPL/commercial depending on component), PyAV 16.0.1 (BSD-3-Clause with FFmpeg libraries), pytest 9.2.0 and pytest-qt 4.4.0 (MIT), setuptools 80.9.0 (MIT). System FFmpeg/ffprobe depend on distro build licensing including GPL with x264. PulseAudio utilities and DejaVu fonts are system dependencies. No dependency binaries included. Review distribution licensing before bundling.
+0.2 adds batch local import, new video slides and independent audio. Tested MP4 and MKV, undo and redo, persistence and exported sound timing.
+
+## 0.3 • Local inference and integrity checks
+
+The original eight tests passed before the changes. The full suite passed on Debian 13 offscreen with actual local model weights. New tests check caption placement and undo, a decoded fade, rejection of missing or changed media, and a live CPU workflow. The live test selects a fade with MiniLM, synthesizes a short English script with Kokoro, checks for the word “brain” in Whisper captions, saves and reopens the data, and exports a 720p MP4. The demo contains six seconds each of H.264 and AAC. This is a smoke test, not a measurement of speech accuracy. A first headless run waited on an unsaved-changes dialog during teardown. The test fixture now explicitly discards its own temporary project.
+
+Remaining risks include recording-device and compositor behavior, long sessions, large media, drift, memory, captions for technical terms, and model performance on the target computer. Verify a short recording locally before use. Never discard original lecture recordings.
+
+## 0.4 • Lecture projects
+
+Latest run on the Debian build host with QT_QPA_PLATFORM=offscreen and local models, bash scripts/test.sh --ai — 17 passed in 30.84 s. Includes rendered PowerPoint with notes, generated narration, reloading, replacing slide two while retaining slide one, combined and separate MP4 export, PDF, simplified PowerPoint, MathText, audio filtering, waveform peaks and Spanish narration to Whisper Small. All twelve model files verified by SHA-256. The host used a pre-existing Python 3.12 environment and locally extracted build headers. Clean Pop!_OS installation remains unverified.
+
+Additional exercises included a legacy PPT conversion, a compiled two-page Beamer project with two individual MP4s and a 12.30 s combined lecture, rendering a five-second damped signal in Manim, synthesizing UK English, French, Italian and Portuguese, and importing 50 synthetic PDF pages then editing the last script and reopening. Synthetic screen and camera plus audio capture for 180 s produced 5417, 5418 and 5418 frames respectively including shutdown delay. This only measures track endpoints. Hardware, audio quality, clock drift and hours-long export remain unverified. Very large decks can exceed file descriptor or memory limits, especially with many simultaneous audio inputs. Export in ranges if needed. Back up projects before upgrading.
+
+New dependencies include python-pptx (MIT), pypdfium2 (Apache-2.0 or BSD-3-Clause plus PDFium third-party notices), Matplotlib (PSF-based), optional Manim Community (MIT), system LibreOffice Impress (MPL-2.0) and Systran faster-whisper-small (MIT). See pyproject.toml and scripts/models.json. No third-party software or model binaries are bundled.

@@ -1,0 +1,3 @@
+00:00:00  Reading an EEG
+00:00:05  From time to frequency
+00:00:10  Sampling the waveform

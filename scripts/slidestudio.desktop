@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SlideStudio
+Exec=slidestudio
+Icon=video-display
+Categories=Education;AudioVideo;
+Terminal=false

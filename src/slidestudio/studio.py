@@ -1,0 +1,332 @@
+from .ui import *
+from . import media, editing
+from .domain import uid
+from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+import time
+
+
+class Studio(Editor):
+    def __init__(self):
+        self.continuous = False
+        self.players = {}
+        self.tick = QTimer()
+        self.tick.setInterval(20)
+        super().__init__()
+        self.decoder = media.Decoder()
+        from .assistant_ui import setup
+
+        setup(self)
+        self.peaks = {}
+        from . import lecture
+
+        lecture.setup(self)
+        self.action("Import", self.add_media, "Ctrl+I")
+        menu = self.menuBar().addMenu("Media")
+        menu.addAction("Import onto current slide", lambda: self.add_media(False))
+        menu.addAction("Import as new slides…", lambda: self.add_media(True))
+        menu.addAction("Detach audio", self.detach_audio)
+        self.setAcceptDrops(True)
+        from .capture import record
+
+        self.action("● Record", lambda: record(self))
+        self.action("Export MP4", self.publish)
+        anchor = self.bar.actions()[1]
+        for label in ("Open deck", "Narrate", "● Record", "Save", "Export MP4"):
+            action = next(a for a in self.bar.actions() if a.text() == label)
+            self.bar.removeAction(action)
+            self.bar.insertAction(anchor, action)
+        self.bar.insertSeparator(anchor)
+        self.tracks.viewport().installEventFilter(self)
+        row = QHBoxLayout()
+        self.timeline.insertLayout(0, row)
+        for label, fn in [
+            ("◀", lambda: self.seek(self.t - 1)),
+            ("Play / Pause", self.toggle),
+            ("▶", lambda: self.seek(self.t + 1)),
+            ("Split", self.split),
+            ("Detach audio", self.detach_audio),
+        ]:
+            b = QPushButton(label)
+            b.clicked.connect(lambda checked=False, f=fn: f())
+            row.addWidget(b)
+        self.slider = QSlider(Qt.Horizontal)
+        row.addWidget(self.slider, 1)
+        self.clock = QLabel()
+        row.addWidget(self.clock)
+        self.slider.valueChanged.connect(self.seek)
+        self.tick.timeout.connect(self.advance)
+        self.shortcut = QShortcut(
+            QKeySequence("Space"), self.canvas, activated=self.toggle
+        )
+        self.seek(0)
+
+        from .professional import setup_professional
+
+        setup_professional(self)
+
+    def eventFilter(self, watched, event):
+        if (
+            event.type()
+            in (
+                QEvent.MouseButtonPress,
+                QEvent.MouseButtonRelease,
+                QEvent.MouseMove,
+                QEvent.MouseButtonDblClick,
+            )
+            and hasattr(self, "lanes")
+            and watched is self.tracks.viewport()
+            and self.lanes.handle(event)
+        ):
+            return True
+        return super().eventFilter(watched, event)
+
+    def select(self, i):
+        self.stop()
+        super().select(i)
+        if hasattr(self, "lanes"):
+            self.lanes.drag = None
+            self.lanes.magnify(1)
+            self.narrator.sync()
+        if hasattr(self, "slider"):
+            self.seek(0)
+
+    def redraw(self):
+        super().redraw()
+        self.seek(self.t)
+
+    def seek(self, t, playing=False):
+        if not playing:
+            self.stop()
+        self.t = max(0, min(self.s["frames"] - 1, t))
+        self.slider.blockSignals(True)
+        self.slider.setRange(0, self.s["frames"] - 1)
+        self.slider.setValue(self.t)
+        self.slider.blockSignals(False)
+        self.clock.setText(
+            f"{self.t} f   •   {self.t / 30:.2f} / {self.s['frames'] / 30:.2f} s"
+        )
+        if hasattr(self, "lanes"):
+            start = self.lanes.scroll.value()
+            if not start <= self.t < start + self.lanes.span():
+                self.lanes.scroll.setValue(self.t)
+        self.tracks.viewport().update()
+        self.canvas.update()
+
+    def stop(self):
+        self.continuous = False
+        self.tick.stop()
+        for p, a in self.players.values():
+            p.stop()
+            p.deleteLater()
+        self.players.clear()
+
+    def toggle(self):
+        if self.tick.isActive():
+            return self.stop()
+        if self.t >= self.s["frames"] - 1:
+            self.seek(0)
+        self.epoch = time.monotonic() - self.t / 30
+        self.tick.start()
+        self.advance()
+
+    def advance(self):
+        t = int((time.monotonic() - self.epoch) * 30)
+        if t >= self.s["frames"] and self.continuous and self.i + 1 < len(self.slides):
+            self.nav.setCurrentRow(self.i + 1)
+            self.continuous = True
+            return self.toggle()
+        if t >= self.s["frames"]:
+            return self.seek(self.s["frames"] - 1)
+        self.seek(t, True)
+        for o in self.layers:
+            meta = self.data["assets"].get(o["asset"], {})
+            if not editing.allowed(self.s, o) or not media.audible(o, meta):
+                continue
+            key = o["id"]
+            if o["start"] <= t < o["start"] + o["length"]:
+                if key not in self.players:
+                    p = QMediaPlayer(self)
+                    a = QAudioOutput(p)
+                    self.players[key] = (p, a)
+                    a.setVolume(min(1, o["gain"] / 100))
+                    p.setAudioOutput(a)
+                    p.setSource(QUrl.fromLocalFile(str(self.root / meta["path"])))
+                    p.setPosition(round((t - o["start"] + o["offset"]) * 1000 / 30))
+                    p.play()
+                self.players[key][1].setVolume(
+                    min(1, o["gain"] / 100) * editing.envelope(o, t - o["start"])
+                )
+            elif key in self.players:
+                self.players[key][0].stop()
+
+    def split(self):
+        if not self.obj or self.obj["locked"]:
+            return
+        try:
+            self.before()
+            self.index = editing.cut_group(self.s, self.obj, self.t)
+            self.redraw()
+        except ValueError as e:
+            self.error(e)
+
+    def pick(self, index):
+        super().pick(index)
+        if self.obj and self.obj.get("detached"):
+            for field in ("gain", "mute"):
+                self.fields[field].setEnabled(False)
+
+    def detach_audio(self):
+        o = self.obj
+        if not o or o["kind"] != "Video" or o["locked"]:
+            return self.error("Select an unlocked video in the timeline.")
+        if o.get("detached"):
+            return self.error("Audio has already been detached.")
+        if not self.data["assets"][o["asset"]].get("audio"):
+            return self.error("This video has no audio stream.")
+        self.stop()
+        self.before()
+        sound = dict(o, id=uid(), kind="Audio", text="Sound • " + o["text"])
+        o.update(detached=True, mute=True, solo=False)
+        self.index += 1
+        self.layers.insert(self.index, sound)
+        self.redraw()
+
+    def dragEnterEvent(self, event):
+        if any(url.isLocalFile() for url in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        paths = [
+            Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()
+        ]
+        if paths:
+            event.acceptProposedAction()
+            self.import_paths(paths)
+
+    def add_media(self, new_slide=None):
+        self.stop()
+        names, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Import video or audio",
+            "",
+            "Media (*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.mp3 *.wav *.flac *.m4a *.ogg *.opus);;All files (*)",
+        )
+        if names:
+            self.import_paths([Path(name) for name in names], new_slide)
+
+    def import_paths(self, paths, new_slide=None):
+        self.stop()
+        if new_slide is None:
+            choices = ["One new slide per file", "Current slide at playhead (overlay)"]
+            choice, ok = QInputDialog.getItem(
+                self, "Import media", "Destination", choices, 0, False
+            )
+            if not ok:
+                return
+            new_slide = choice == choices[0]
+        errors = []
+        for path in paths:
+            try:
+                self.attach(path, 0 if new_slide else self.t, new_slide=new_slide)
+            except Exception as e:
+                errors.append(f"{path.name} — {e}")
+        if errors:
+            self.error("\n".join(errors))
+
+    def attach(self, path, start, camera=False, new_slide=False):
+        if not path.is_file():
+            raise ValueError("Choose a local media file.")
+        meta = media.probe(path)
+        if not (meta["width"] or meta["audio"]):
+            raise ValueError("No playable streams.")
+        staged = {"assets": {}}
+        key = db.ingest(self.root, path, staged, meta)
+        o = media.clip(meta, key, path.name, 0 if new_slide else start)
+        if camera:
+            o.update(x=1400, y=740, w=480, h=max(1, round(o["h"] * 480 / o["w"])))
+        self.before()
+        self.data["assets"].update(staged["assets"])
+        if new_slide:
+            self.i += 1
+            self.slides.insert(
+                self.i,
+                dict(
+                    slide(),
+                    title=path.stem,
+                    frames=o["length"],
+                    layers=[o],
+                    bg="#10151f",
+                ),
+            )
+            self.refresh()
+            return
+        self.layers.append(o)
+        self.s["frames"] = max(self.s["frames"], start + o["length"])
+        for item in self.layers:
+            if item.get("deck"):
+                item["length"] = max(1, self.s["frames"] - item["start"])
+        self.index = len(self.layers) - 1
+        self.redraw()
+
+    def reset(self, d, root, saved):
+        if hasattr(self, "decoder"):
+            from .render import image
+
+            self.stop()
+            self.decoder.clear()
+            self.peaks.clear()
+            image.clear()
+        super().reset(d, root, saved)
+
+    def closeEvent(self, e):
+        if getattr(self, "job", None) or (
+            hasattr(self, "exports") and self.exports.waiting
+        ):
+            e.ignore()
+            self.statusBar().showMessage("Finish or cancel export before closing")
+            return
+        self.stop()
+        super().closeEvent(e)
+
+    def publish(self):
+        self.stop()
+        choice, ok = QInputDialog.getItem(
+            self,
+            "Export",
+            "Slides",
+            ["Entire lecture", "Current slide", "Range", "One MP4 per slide"],
+            0,
+            False,
+        )
+        if not ok:
+            return
+        a, b = 1, len(self.slides)
+        if choice == "Current slide":
+            a = b = self.i + 1
+        elif choice == "Range":
+            a, ok = QInputDialog.getInt(self, "Export", "First slide", 1, 1, b)
+            if not ok:
+                return
+            b, ok = QInputDialog.getInt(self, "Export", "Last slide", b, a, b)
+            if not ok:
+                return
+        height, ok = QInputDialog.getItem(
+            self, "Export", "Resolution", ["1080", "720", "2160"], 0, False
+        )
+        if not ok:
+            return
+        separate = choice == "One MP4 per slide"
+        name = (
+            QFileDialog.getExistingDirectory(self, "Choose an empty output folder")
+            if separate
+            else QFileDialog.getSaveFileName(self, "New MP4 file", "", "Video (*.mp4)")[
+                0
+            ]
+        )
+        if not name:
+            return
+        path = Path(name) if separate else Path(name).with_suffix(".mp4")
+        d = dict(self.data, slides=self.slides[a - 1 : b])
+        from .production_ui import background
+
+        background(self, d, path, int(height))

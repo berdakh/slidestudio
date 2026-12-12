@@ -1,0 +1,324 @@
+# SlideStudio Professional 1.5 • Linux
+
+## Quick start with the Debian package
+
+On x86-64 Ubuntu 24.04 or Pop!_OS 24.04, open a terminal in the download directory.
+
+```sh
+sudo apt install ./SlideStudio-1.5-amd64.deb
+slidestudio-professional
+```
+
+Launch as your normal desktop user. The package contains the application wheel, launcher, guide and example. First launch needs internet and opens a terminal while it installs the Python runtime dependencies in ~/.local/share/slidestudio/app-1.5. AI models are optional downloads. Later editing and inference run locally. On a customized desktop the data directory follows XDG_DATA_HOME. Use File → Open and choose ~/.local/share/slidestudio/beamer-example/manifest.json for a narrated example.
+
+Uninstall with `sudo apt remove slidestudio-professional`. Your projects, user-local Python environment, models and recovery files stay in place. Use a separate copy of a 0.4 project for your first trial.
+
+## Export and recovery in 1.5
+
+- Choose Export MP4 and select 720, 1080 or 2160 (4K UHD). Queue additional renders as you edit. Publish → Export queue or Ctrl+Shift+E shows the active render and waiting jobs. Pause affects the next job. Select a row to cancel it. Each job holds a copy of the project description and reads media from the original project folder. Keep that folder available. Waiting jobs live in memory and must be submitted again after a crash.
+- Use Review → Performance to test your chosen resolution. Automatic mode retries a failed hardware encode on CPU. GPU encoding does not accelerate drawing all slide elements.
+- F6 cycles panels. With the timeline focused, [ and ] step one frame, Home and End jump to the first and last frames, and + and - change zoom.
+- New recovery snapshots include SHA-256 checksums. Recovery tries the prior checkpoint if the latest fails verification. Ordinary manifests and legacy autosaves remain readable. Very large projects retain fewer undo states (2–60 according to slide and layer count).
+- Run `slidestudio-professional --doctor` to diagnose the installed runtime. The launcher automatically repairs missing core package entry files. Use `slidestudio-professional --repair` for a full dependency reinstall. Run `slidestudio-professional --desktop-check` from a desktop terminal to exercise the local display and playback path.
+
+## Academic Course Manager in 1.4
+
+Open Home → Courses. Enter a course name, term, first week date and semester length (1–52 weeks). Save into an empty directory. To try the sample course, extract the instructor ZIP, select Open course and choose course.json. Keep the directory together when moving a semester. The course folder contains the instructor's answers and source projects.
+
+- Choose the week, theme and layout to create a new lecture, seminar or laboratory project. Opening an existing lesson edits the course copy. Template changes affect future lessons. Removing an entry leaves its folder on disk.
+- To use an existing deck, first produce it in AI Studio. Import its manifest.json into the course. The manager copies referenced assets and an adjacent lecture.mp4. Use Attach MP4 to supply or replace a rendered video. After changing slides or timing, render again and attach the new video before packaging. Match video duration to project timing for accurate captions.
+- Draft questions extracts up to six short-answer prompts per lesson using numbers, abbreviations or long words in speaker notes or slide text. This local rule-based tool needs no model. Check that there is one clear answer, edit the prompt and answer, then check Include. Save your course. Run Draft for all lectures from the question bank to fill gaps. Remove outdated questions before drafting replacements.
+- The Moodle export tab creates two separate files. Upload the student ZIP as a SCORM 1.2 activity and test each lesson's Mark complete button in your LMS. Import the instructor XML using the Moodle XML question bank format and add the imported questions to a quiz. Never distribute the XML or instructor course folder to students. The student ZIP has videos, optional WebVTT captions and player files only. Offline previews do not save progress. The example package has been structurally tested and the LMS API simulated. A live Moodle import remains unverified.
+- Insert → LaTeX accepts one restricted math expression without dollar signs. It uses local pdfLaTeX with shell escape disabled. Install texlive-latex-base and texlive-fonts-recommended for this option. Edit the selected equation by invoking LaTeX again. The formula and rendered image travel with the project. Insert → Equation uses MathText without TeX Live.
+- In AI Studio → Scientific animation choose one of nine templates directly without a model or ask MiniLM to match a description. A chirp, amplitude modulation, Gaussian pulse, square wave, exponential decay and logistic growth join the previous three. The plots illustrate concepts without calibrated axes.
+
+For verification run TEST_LATEX=1 bash scripts/test.sh --ai with the models and TeX installed. Run scripts/academic_example.py with a new output folder from the source environment to generate the narrated sample. To test the extracted SCORM player's progress.js locally, run node scripts/check_scorm.js /path/to/progress.js.
+
+## AI Studio in 1.3
+
+Open Home → AI Studio or Narrate → AI Studio. Manage models downloads optional open-weight models and their local runtimes. After installation the inference worker blocks IP networking. No API key is needed. Use Kokoro for narration, Qwen3 VL for blank notes or language editions, MiniLM for laser cues and scientific animations, and Whisper Tiny or Small for transcription. Install LibreOffice Impress for faithful PowerPoint rendering or legacy PPT conversion. Export Beamer slides as a PDF first.
+
+1. Keep the current editor project or remove it from the queue. Add one or several PPT, PPTX, PDF or manifest.json files. Check the list before starting. For an editable import, choose Simplified editable PPTX. This mode extracts text and pictures and can omit complex graphics.
+2. Select a narrator, speaking rate and caption method. Timed script captions preserve scientific spellings. Check Whisper against the audio, especially units and names. The Voice tab lets you preview a sample and import or export UTF-8 pronunciation files. The neuroscience starter leaves existing pronunciations intact. Use one term = pronunciation per line. Use Apply to retain settings in the open project.
+3. The default uses existing speaker notes and drafts missing scripts. Choose Redraft to write new notes from the slide in the narrator's language. A second language edition always redrafts and has its own folder. It is an independent explanation based on visible slide content. It does not translate the slide graphics or guarantee a verbatim translation of notes. Review the scientific content. For different dictionaries, run languages separately.
+4. Choose a writable course output folder and click Produce course. Each successful edition gets a versioned folder containing manifest.json, referenced assets, scripts.txt, chapters.txt, lecture.srt, build.json and optionally lecture.mp4. Selecting Off suppresses generated captions. Existing manual layers remain. Narration replaces generated takes and automatic cues in the new copy. Review results before distribution. The editor and originals remain separate. Open selected result loads the editable copy.
+5. Rebuild from the same source path into the same output folder with Reuse enabled. Only unchanged slides in the latest valid matching edition can reuse their audio, captions and cues. Voice and script settings affect reuse. Changing output resolution alone does not invalidate narration. MP4 encoding still runs for the whole lecture. The build report lists generated and reused slide numbers. If editing a generated project, save the project before queueing its manifest from disk.
+6. Scientific animation uses MiniLM to select one of three editable signal illustrations, a sine wave, damped oscillation or superposition. The trace is a timed ink layer, with separate baseline and title. These templates illustrate concepts and are not measurements.
+
+Run the full offline suite with bash scripts/test.sh --ai after installing the test dependencies and models. To reproduce the 50-slide narrated export and selective rebuild check, use PYTHONPATH=src QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/course_stress.py /tmp/new-course-test with a new directory name.
+
+## Changes in 1.2
+
+1. Select a visual object on the canvas and drag a corner. Hold Shift to retain the aspect ratio. Rotate using the circle above the selection. Shift constrains rotation to 15° increments. Text resizing changes its box. Adjust type size separately.
+2. Move an object near slide or layer edges and centers to snap to pink guides. Hold Alt for free movement.
+3. Shift-click or Ctrl-click to add or remove objects. Drag any selected object to move the unlocked selection in a single undo step. Resize and rotate act on the primary object. Click blank space to deselect.
+4. Video strips populate automatically as you scroll and zoom. Visible tiles use background decoding with two workers, a queue limit of 16 and a 256-entry preview cache.
+5. Audio tracks show automatic peaks with gain and fade envelopes. Gray means muted or excluded by solo. Red indicates a potential overload. This is a visual estimate. Detach audio to view the waveform for a video. Very long clips use lower-resolution overview tiles.
+6. Click L to lock a track. Click M or S on an unlocked audio-bearing track to mute or solo it. Solo affects audio playback and export. These states persist in the project.
+7. Double-click a visual clip to add an interpolated keyframe. Drag the gold diamond to change its timing within its neighbors. Right-click a diamond to remove it. Once keys exist, canvas transforms add or replace a key at the playhead. Animate → Clear keys returns to the base transform.
+8. Use Ctrl+Shift+T to detach or dock the timeline. From Workspace → Send timeline to display, select a monitor. If your Wayland compositor controls placement, drag the floating window to that monitor. Workspace → Timeline restores a closed timeline.
+
+This package upgrades the existing app and creates an app-1.2 runtime on first launch. Existing projects use the same schema. Save a backup before editing.
+
+## Changes in 1.1
+
+Click Start to return to the project dashboard at any time. Choose Course lecture or Research talk for a four-slide editable template. The two example lectures open in independent draft folders. Save to an empty directory to keep your changes. You can also import a PowerPoint deck or a PDF exported by Beamer.
+
+The dashboard keeps the last 20 saved or opened projects and any pinned entries. Search by folder name or path. Remove from list clears the reference and cached thumbnail without deleting the project. Dashboard settings and preview thumbnails live under ~/.local/state/slidestudio by default and follow XDG_STATE_HOME. If a project moves, open it at its new location.
+
+The eight ribbon tabs retain their original commands. Hover over an icon for its full name and assigned shortcut. The dark or light theme persists between sessions. Press F1 for the quick guide. The v1.0 project format is unchanged.
+
+The package upgrades the existing application and uses a separate app-1.1 runtime. The previous app-1.0 environment stays on disk. Save a backup before editing your original projects.
+
+## Changes in 1.0
+
+- Press **F1** for the quick-start guide and **F6** to cycle between slides, script, timeline, playhead and ribbon. The editor now names these controls for assistive software.
+- The installer checks SHA-256 hashes for the core Python wheels and serializes first launch to avoid conflicting installations. Optional AI models install separately. To reinstall the core runtime while keeping project folders, close the editor and run `slidestudio-professional --repair`. Internet access is required.
+- Autosave retains two distinct checkpoints. Startup recovery can use the previous one when the latest is unreadable. Opening a damaged manifest offers the newest readable saved version. A restored project stays unsaved until you save it. Use Save As to preserve the damaged folder for diagnosis. Keep backups of source recordings, since the recovery files contain edits and media references.
+- Whole-second builds can reuse identical frames between cues. Continuous motion, video, fades, ink and sub-second changes still use the full timeline when needed.
+- The new desktop launcher icon and editor icon use the same artwork. The runtime directory is separate from the v0.9 installation.
+
+### First test on your computer
+
+1. Launch and press F1. Open `~/.local/share/slidestudio/signal-example/manifest.json` through File → Open. Play through the narrated EEG example. Save a copy to an empty folder.
+2. Use Review → Performance to test 1080p encoding, then export the example. Keep Automatic selected until you verify your hardware.
+3. In a graphical terminal, run `slidestudio-professional --desktop-check`. For screen recording run Record → Test Wayland and choose a non-sensitive test window. Camera and microphone timing require a separate test recording.
+4. Import a small deck, edit its script, save and reopen it. If you encounter an issue, note your Linux distribution, desktop, selected encoder, steps and any terminal error. Review → Diagnostics provides an environment summary.
+
+### Source and verification
+
+The source ZIP includes the Python modules in `src/slidestudio`, project examples, tests, dependency lock, launcher, packaging scripts and Git history. Use an x86-64 Linux system with CPython 3.12. The included wheel hashes target this platform. The source installation steps appear below. Build with `bash scripts/build-deb.sh`, then check the package with `bash scripts/test-deb.sh`. Run `bash scripts/test.sh` for the core suite or add `--ai` after setting up the models.
+
+With the prepared environment, run the Full HD test from the source directory. Choose a new output filename. It cycles the same three narrated example topics with timed reveals and stepwise progress animation for an hour.
+
+```sh
+export QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD/src"
+.venv/bin/python scripts/full_hd.py lecture-1080p.mp4
+```
+
+## 0.9 • Performance
+
+Open **Review → Performance** or **Publish → Performance**. Pick a resolution and click **Test encoders and inspect AI providers**. Each video probe sends four frames through the requested H.264 encoder. A listed codec alone does not establish that it works. The settings persist on this computer.
+
+![Performance panel on the CPU-only test host](docs/performance.png)
+
+- **Automatic** checks NVIDIA NVENC, Intel Quick Sync and VA-API, then uses x264 if hardware encoding is unavailable. A failed hardware encode can restart once on CPU. Selecting a specific hardware encoder makes failure explicit. The progress bar identifies the active encoder. Qt still composes the slides on the CPU.
+- **Speech and semantic models** lets Whisper use CUDA on a compatible CTranslate2 installation. Kokoro and MiniLM can use the CUDA provider if present in ONNX Runtime. The default model installer supplies CPU ONNX Runtime. Compatible GPU drivers and GPU runtime libraries are external dependencies. No drivers are installed by the application. Qwen drafting uses the bundled workflow with a separately downloaded CPU runtime. Use CPU only for consistent execution or to avoid CUDA dependencies.
+- **Image cache** sets a shared decoded-image budget between 32 and 256 MiB. The default is 64 MiB. Larger individual images are decoded without caching. This budget excludes frames currently in use, thumbnail icons, the project, inference workers, the encoder and the operating system.
+- Static decks send fewer frames through the video pipe. Frame repetition in FFmpeg preserves the 30 fps output and exact slide boundaries. Animation, video, ink, fades or other timed elements retain frame-by-frame rendering.
+- For multi-slide exports with more than 12 audio-bearing layers, the editor mixes each slide in sequence to bound the number of open audio sources. Allow about 660 MiB of extra temporary space per hour in the output folder for stereo PCM, plus the MP4. Whisper reads at most one minute of decoded audio per inference window. Review words close to window boundaries.
+
+### Check a Linux desktop
+
+Run this from a terminal inside the graphical session after installation.
+
+```sh
+slidestudio-professional --desktop-check
+```
+
+The check requires the native Wayland or X11 Qt backend. It opens the editor, tests all eight ribbon tabs and playback, exports a temporary two-slide HD video, checks two decoded frames and prints JSON. It neither records the screen nor accesses the microphone. It does not certify a physical display or a particular capture device. For actual sharing permissions use **Record → Test Wayland** and select a non-sensitive window. Use a separate short camera and microphone recording to check synchronization.
+
+For development, run the commands below in the prepared source directory. Use new output paths.
+
+```sh
+export QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD/src"
+.venv/bin/python -m slidestudio --render-check
+.venv/bin/python scripts/memory_benchmark.py
+.venv/bin/python scripts/endurance.py hour-hd.mp4 720
+.venv/bin/python scripts/check_hour.py hour-hd.mp4
+```
+
+The memory benchmark writes about 570 MiB of temporary BMP files. The hour test uses a 50-page synthetic PowerPoint deck and repeats a short recording for a continuous audio load. The render check explicitly allows an offscreen backend.
+
+## 0.8 • Produce a lecture
+
+![SlideStudio with a timed EEG lecture](docs/production.png)
+
+**Try the example first.** Use File → Open and select `signal-example/manifest.json` in the source bundle or `~/.local/share/slidestudio/signal-example/manifest.json` after first launch. Play through the three slides, open Chapters and search for “sampling”. The saved project plays without downloading AI models.
+
+1. **Home → Open deck.** Choose editable PowerPoint for line reveals or a rendered presentation for layout fidelity. For Beamer, import its PDF. Use an empty project folder and keep the originals.
+2. **Review → Models.** Install Kokoro for speech, MiniLM for semantic targeting, Qwen3 VL for slides without notes and Whisper Tiny for optional script checks. These local models have no service fee. First setup requires internet and about 2.5 GiB for all model files, plus Python packages.
+3. **Home → Produce lecture.** Pick your voice, output and effects, then select Produce. The command keeps nonempty scripts, writes missing ones, synthesizes sentences, places cues and starts an MP4 render when selected. Choose an editor-only output to check new material first. Generating a new take replaces automatic layers including any corrections on them. Undo restores the previous project state. Save changes before switching projects.
+4. **Review → Quality check.** Select a finding to jump to it. Check audio mix for peaks at or above full scale, near silence of at least three seconds and media integrity. Compare narration with scripts adds Whisper recognition and flags word sequence similarity below 65%. This is a review aid. Numbers, non-English speech, acronyms, user pronunciations and formulas can trigger false alarms. No tool checks the scientific accuracy of the script.
+5. **Publish.** MP4 embeds a chapter per slide and burns in visible caption layers. Use Export SRT for a separate timed file. Chapters exports a timestamp list. Subtitle edits are read from the timeline. Use a new filename to protect existing work.
+
+### Controls and limits
+
+- Sentence times come from the synthesized samples. Long captions split into equal time intervals within a sentence. For a recorded voice, use Whisper on the selected audio clip. Manually created captions remain in place, so check for overlaps.
+- Editable text reveals use sentence matches with reading order as a fallback. Locked text stays visible. PDF pages remain flat. Newly imported rendered pages supply text coordinates where available. MiniLM matches sentence meaning to text, named pictures and equation labels. It places a laser beside the closest matching label above a similarity threshold. Scanned slides without labels need manual pointers. Check positions after crops, moves and rotations.
+- **Narrate → Read equation** offers an editable English reading of common operators, roots, fractions, exponents and Greek symbols. You can also enclose a formula in dollar signs in an English production script. Review unfamiliar LaTeX and ambiguous expressions manually.
+- **Preview voice** uses the narration panel voice and project settings without attaching a clip. **Retake sentence** works on one intact production track with unchanged voice settings and script. Edit the sentence in that dialog. Other sentence audio is copied exactly and automatic captions and pointers are rebuilt. Use Produce lecture again after trimming or splitting narration.
+- The MP4 renderer takes a snapshot. Once the status bar shows rendering, keep editing or open another project. Keep the source files available. One render at a time is supported. Finish or cancel before closing. The earlier AI stage runs in a cancellable progress dialog.
+- Dark mode changes the editor only. The timeline uses peach for captions, pink for laser cues and green for audio with sentence boundaries. Search chapters by title or script.
+
+### Reproduce the long tests
+
+From the source folder with dependencies and models installed, use new output paths. The hour test uses the export API at 720p by default and accepts an optional height argument. It repeats a short speech sample as a continuous audio load. The separate HD test generates 100 spoken sentences from PowerPoint notes.
+
+```sh
+export PYTHONPATH="$PWD/src" QT_QPA_PLATFORM=offscreen
+.venv/bin/python scripts/endurance.py hour.mp4 360
+.venv/bin/python scripts/production_stress.py fifty.mp4
+```
+
+
+
+## 0.7 • From slides to a narrated lecture
+
+1. Open **Review → Models** and install **Qwen3 VL** for drafting and **Kokoro** for speech. Allow about 2 GiB for those files plus Python packages. You can also write scripts manually. The installer checks the download hashes. No cloud account, API key or paid service is required.
+2. In **Home → Open deck**, import a PowerPoint presentation or a PDF exported from Beamer. Choose a new empty project folder. Rendered slides keep their appearance and include extracted text where available. Editable PowerPoint slides use their current text layers.
+3. Choose **Narrate → Draft scripts**. Start with one slide, then try **Slides without notes**. Choose the audience, language and approximate speaking time. For a physics lecture, try “Read units aloud and explain the relationship between the two variables.”
+4. Review the image, existing notes and editable draft. Slides with existing notes start unchecked. Select any scripts you want to replace. **Apply checked scripts** saves changes to the working project as one undo step. Blank drafts are skipped. **Restore script** exchanges the current script with its last saved alternative. Save the project to retain these changes.
+5. Open **Narrate → Voice settings**. Adjust the speaking rate from 0.60× to 1.60×. Add one pronunciation per line, such as `EEG = E E G` or `Hz = hertz`. Type `[pause 0.6]` in a script for a short break. Each pause supports up to ten seconds. Pronunciations are case sensitive and apply to whole terms without changing the script.
+6. Select a voice matching the script language. Generate a take in the Narration panel or choose **Narrate all slides with scripts**. Play through the lecture. Regenerate outdated voices after editing scripts or changing settings. Save and use **Publish → Export MP4**.
+
+![Reviewing two lecture drafts](docs/drafting.png)
+
+The local writer uses Qwen3-VL-2B-Instruct Q4_K_M, a Q8 vision projector and llama.cpp b13171 on Linux x86-64. The model reads one static composite per slide and up to 2,300 characters of reference text. Text from rendered pages reflects the original import. Video, audio, captions and hidden layers are omitted from the composite. Speaker notes are shown for comparison. The model cannot verify scientific claims, interpret every figure reliably or guarantee timing. Check names, formulas and numbers. Drafts are generated sequentially with a ten-minute limit per slide. Cancelling before review discards the batch. CPU generation speed varies. The temporary directory must permit execution of the verified llama.cpp binary.
+
+## 0.6 • Recording studio and advanced timeline
+
+The Debian package recommends the recording stack. For a source installation on Ubuntu or Pop!_OS 24.04, install the base dependencies listed below and add the following packages.
+
+```sh
+sudo apt install xdg-desktop-portal gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good pulseaudio-utils
+```
+
+Wayland screen recording needs your desktop's compatible ScreenCast portal backend, a working session D-Bus and PipeWire. Keep the portal backend appropriate for your desktop. Do not run the program as root.
+
+1. Choose **Record → Test Wayland**. Confirm the five-second silent test, select a non-sensitive window or screen in the desktop picker and move something visible. The app checks that a frame decodes and removes the temporary recording. A successful test does not verify microphone sync. If it fails, check Review → Diagnostics. Import an external recording if your compositor does not support ScreenCast.
+2. Save the project. Choose **Record → ● Record** at the playhead, or **Record from start of slide**. All inputs start off. Select only the devices you want. Wayland uses the system picker, X11 uses the display origin. The system audio dropdown lists PulseAudio-compatible monitor sources when available. Avoid capturing other people's conversations or private windows.
+3. Choose a countdown and camera corner. Press Start and grant desktop permission if prompted. Camera preview and microphone peak display begin with capture. Teleprompter speed is approximate. Zero allows manual scrolling. Edits to cue text in the recording dialog are temporary.
+4. Drag across the slide pad while recording to add timed pen, highlighter or laser marks. Clear ends the visible strokes. The pad previews static content, not the actual captured screen. Annotations become independent layers over the recorded tracks. Position the dialog outside a captured area to avoid recording it.
+5. Pause closes the current media files. Resume starts a new segment and can prompt for Wayland permission again. Finish and insert adds separate linked clips, with paused gaps removed. The optional retake checkbox replaces the slide's previous recording layers after a successful take. Other audio and generated narration remain. Undo restores the previous edit. Cancel leaves captured media on disk under recordings/ for manual recovery.
+6. Make a short real take with a clap at both ends and check it in an exported video before teaching. Device latency and drift can vary. Retained MKV files, previews and meter logs consume disk space and can contain private content.
+
+![Recording studio with synthetic inputs](docs/recording.png)
+
+### Editing
+
+The **Timeline** menu and track context menu expose additional actions. Select an unlocked clip before editing. One frame equals 1/30 second. Ctrl+Z undoes edits.
+
+* **Link / Unlink** groups clips within one slide. Drag their centers or split at the playhead together. Edge trims and numeric property edits remain individual. Locked members prevent group motion. Unlink to adjust a recorded offset.
+* **Ripple delete** removes the selected interval across the slide, including other intersecting layers, and closes the gap. Imported slide backgrounds remain. Check the confirmation closely.
+* **Marker** adds or renames a cue at the playhead. Clear the name to remove it. Jump to marker seeks to a cue.
+* **Clip settings** controls fades, visual opacity, symmetrical crop, mirror and a circular mask. Audio mute and solo apply to the current slide. Fades affect both picture and sound for a combined video. The audio mixer honors solo on preview and export.
+* **Set keyframe** stores x, y, width, height, rotation and opacity. Move the playhead, edit Properties and store another key to interpolate. Clear keys removes the animation. Use Slide fade for a fade through black on both edges of the current slide. There is no overlap between neighboring slides.
+* **Speed** creates a separate media copy of the selected trim at 0.5×, 0.75×, 1.25×, 1.5× or 2×. It leaves the original file intact. Unlink first. Freeze inserts a still overlay for up to three seconds while underlying audio continues.
+* **Play through** previews from the beginning of the selected slide through the last slide. Preview may pause briefly at boundaries. Final MP4 export uses one continuous render.
+## Working in Professional
+
+* **Home and Insert** provide project, slide and canvas tools. Select Properties to edit layer geometry. The Home, Insert, Narrate, Record, Edit, Animate, Review and Publish ribbon tabs keep the slide and playhead visible.
+* **Narration** stores text per slide as you type. Select a voice and Generate narration. The duration estimate uses 150 words per minute. Replacing a generated voice requires confirmation. Changes after generation show an outdated warning. Record my voice opens the device picker.
+* **Edit** shows the timeline. Drag the center of an unlocked bar to move it. Drag its edges to trim. Turn Snap off for fine adjustments. Zoom from 1× to 64× and scroll. The ruler reads minutes, seconds and frame number at 30 fps. Undo a drag with Ctrl+Z. Use Lecture → Show waveform for audio. The playhead follows playback. Trims stay within the current slide and source bounds.
+* **Review → Quality check** lists slide timing, missing media, text boxes outside the canvas, outdated scripts, missing audio and absent caption layers. Select a finding to jump to the layer. Run the deeper check for SHA-256 integrity, near silence lasting three seconds or longer, and peaks at or above full scale in the mixed audio. This checks signal levels and layer metadata. Proofread and listen to your final lecture.
+* **Review → Models** installs and verifies one model at a time. Qwen3 VL drafts scripts, Kokoro provides voices, MiniLM matches animations and Whisper Tiny or Small creates captions. The first Install can add all AI runtime packages. Allow it to complete. Verify checks SHA-256. An unexpected local file is preserved and flagged. No API key is required.
+* **Review → Diagnostics** lists CPU, memory, accessible GPU render nodes, device listings, free disk space, libraries and tools. A synthetic H.264/AAC check exercises the encoders. No camera or microphone is activated. Use Record to make a short real take on your own desktop.
+* **Review → Versions** restores an earlier manual save as an unsaved edit. Ctrl+Z reverses the restoration. The recovery folder keeps prior manifests and references existing assets. No automatic history pruning is performed. Preserve the complete project directory.
+* **Review → Recover** reopens a pending draft. Dirty projects are checkpointed on a 20-second timer, including before their first save. After an interruption, a startup prompt offers available copies. Drafts live under ~/.local/state/slidestudio/drafts by default. Explicit discard dismisses the prompt. Changes since the last completed checkpoint may be lost. Back up original recordings separately.
+* **Publish** offers individual, range and combined MP4 exports. Run a quality review first.
+
+## Building and testing the native installer
+
+From the source directory, run `bash scripts/build-deb.sh` with Python 3.12, pip and dpkg-deb. The package is created one directory above the source. Run `bash scripts/test-deb.sh` to extract the package, bootstrap an isolated user environment and exercise two headless launches. This smoke test does not install system packages.
+
+
+Local slide-based lecture editor for Python 3.12 on x86-64 Linux. See STATUS.md before using for a lecture. Keep a separate copy of important recordings.
+
+## Alternative source installation on Pop!_OS 24.04 or Ubuntu 24.04
+
+Extract the ZIP and open a terminal inside SlideStudio. Initial installation requires internet. The app works offline.
+
+```sh
+sudo apt update
+sudo apt install libseccomp2 python3.12-venv ffmpeg libreoffice-impress pulseaudio-utils libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libgl1 libegl1 fonts-dejavu-core
+bash scripts/install.sh
+.venv/bin/slidestudio
+```
+
+The script creates a local environment and adds a desktop launcher pointing to this folder. Keep the folder in place. To install manually without a launcher, use these commands instead of the script.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install '.[test]'
+.venv/bin/python -m slidestudio
+bash scripts/test.sh
+```
+
+For development use pip install -e '.[test]' in the environment. Build a wheel with .venv/bin/python -m pip wheel --no-deps . -w dist. The wheel needs the runtime dependencies and system packages above. The sample and guide ship with the source ZIP.
+
+## Turn a slide deck into a narrated lecture
+
+After installing, run `bash scripts/enable-ai.sh` once for offline voices, Whisper and motion matching. Relaunch with `.venv/bin/slidestudio`. You can also use microphone recordings without the AI installation.
+
+1. **Open deck** (Ctrl+Shift+O) creates a project from a trusted PPT, PPTX or PDF. Pick a new empty directory. For Beamer, compile the .tex first and open the PDF. Each overlay page becomes a slide. Compile with the Beamer handout option to flatten overlays when appropriate.
+2. **Review pages and scripts.** Rendered PowerPoint uses LibreOffice Impress and imports speaker notes when available. Check font substitutions, hidden slides and equations. PDF export from your authoring program is preferable for exact page layout. Rendered pages are locked image layers with editable overlays. Simplified PPTX mode supports basic text and pictures with approximate layout. Original transitions, embedded media, complex objects and animations do not transfer as playable content.
+3. **Narrate** (Ctrl+Shift+N) edits this slide’s script and generates a voice. Or use **Lecture → Edit script** for each slide and **Narrate all slides with scripts** once. Empty scripts are skipped. Review notes first, including any private presenter cues. Generated voice starts at frame zero. Timing includes a 0.4-second tail and accommodates other content. Regenerating replaces generated narrator layers on the targeted slides, including split parts. Recordings and other sounds remain and can overlap. Use Undo if needed.
+4. **Use your own voice** with Lecture → Record from start of slide. Select only your microphone for narration, then stop and review the take. Adjust Slide frames for trailing silence. Remove or mute older takes. Camera capture adds a movable video layer. Physical recording is experimental.
+5. **Ctrl+S** saves the whole project. Resume via File → Open and choose manifest.json. Open deck starts a new project. Keep the full directory together. The folder beamer-example contains an editable two-page project with synthetic audio. Open its manifest to try it.
+6. **Export MP4** renders the lecture in slide order, the current slide, a range, or one numbered file per slide into an empty folder. Use a local Linux filesystem with hard links. Choose 720p or 1080p at 30 fps. Check the final file before distribution.
+
+![Narrated Beamer project](docs/lecture.png)
+
+### Other lecture tools
+
+* Local AI → Whisper captions offers multilingual Tiny or Small with optional technical vocabulary. Review generated text and timing. Narration supports US/UK English, Spanish, French, Italian and Brazilian Portuguese.
+* Lecture → Show waveform draws the selected audio track. Click the waveform to position the playhead, then split or adjust trim fields. Regenerate the display after reopening. Reduce background noise makes a filtered WAV copy using FFmpeg. Undo to restore the source. Detach video audio first.
+* Lecture → Insert or edit equation accepts Matplotlib MathText such as `f=\frac{1}{T}`. The project preserves the expression for editing. Full LaTeX macros are unsupported.
+* For optional Manim, install `sudo apt install build-essential python3.12-dev pkg-config libcairo2-dev libpango1.0-dev` and run `bash scripts/enable-science.sh`. Lecture → Create Manim slide matches a description to sine, damped oscillation or two-frequency superposition and renders a five-second video. It uses fixed mathematical templates.
+* Lecture → Recording diagnostics checks device listings, free storage and encoders. Run `.venv/bin/python scripts/soak.py` for a real-time three-minute synthetic capture test.
+
+## First lecture
+
+1. File → Open, choose sample/manifest.json. Save As to an empty folder for a copy. The EEG graphics are decorative, not measured data.
+2. Ctrl+M adds a slide. Ctrl+D duplicates it. Alt+Up and Alt+Down change order. Remove deletes the slide. Ctrl+Z undoes an edit.
+3. Click Text, then edit the Text field and press Enter. Drag objects or set X, Y, W and H in pixels. Scroll Properties to reach colors, locking and stacking order. The last timeline row is the front layer. Select a row and press Delete to remove that layer.
+4. Image imports graphics. Import copies video or audio to the playhead and extends the slide if needed. Use ordinary local MP4 H.264/AAC or WAV files. Set slide frames to 300 for ten seconds. Start places the clip, Source in skips source frames, Length controls visible duration. Keep Source in plus Length within the original duration. Split at the playhead and delete unwanted pieces. Gaps remain. Space plays the current slide.
+5. Save with Ctrl+S before recording. Record opens a device picker. Choose sources and start explicitly. Finish and insert imports separate tracks. Closing the dialog leaves takes in recordings/. On Wayland, use Record → Test Wayland first. Test a short take before teaching.
+6. Export MP4 selects the lecture, a range or the current slide. Choose 720p or 1080p and a fresh file on a Linux filesystem supporting hard links. Wait for the status message. Check the result before sharing.
+7. Keep the entire project directory together. Saved projects offer a newer recovery snapshot on open. Unsaved drafts are periodically checkpointed. Open only trusted projects.
+
+## 0.2 • Import and detach audio
+
+Use Ctrl+I or drop local files into the editor. Choose one new slide per file to insert after the active slide in picker order, or overlay files together at the current playhead. The Media menu also offers these destinations directly. New slides use the file name and duration rounded to 30 fps. Save a new copy of older projects before editing. Use 0.2 to reopen detached tracks.
+
+Select a video row and click Detach audio. The new audio row shares the source file and inherits source in, start, length, gain and mute state. Adjust Start or Source in, split, mute or delete it independently. Ctrl+Z reverses detachment. To replace narration, remove the sound row and import a WAV onto the current slide. Export MP4 mixes audible tracks into one stereo soundtrack. Keep the project folder for further editing.
+
+Sources include local downloads, phone files copied to the computer and mounted disks. Direct URL downloads are unsupported. Only the first audio stream is used. Codec support depends on the installed decoders. Importing large files may temporarily block the editor.
+
+## Source installation • Offline AI and repeatable tests
+
+Install as above in a fresh folder. Run these commands in the extracted SlideStudio directory.
+
+```sh
+bash scripts/enable-ai.sh
+bash scripts/test.sh --ai
+.venv/bin/slidestudio
+```
+
+The optional installer needs internet for Python packages and about 2.5 GiB of model and runtime files. It checks SHA-256 against scripts/models.json. Models live in ~/.local/share/slidestudio/models unless SLIDESTUDIO_MODELS is set. Inference runs locally. No API key or subscription. For the core suite without AI, run bash scripts/test.sh. Tests use temporary projects and simulated capture. Close any older SlideStudio windows and launch from this folder to use this build.
+
+* Local AI → Narrate script inserts an narration WAV at the playhead. Select a text layer first to prefill the script. Use short paragraphs. Check pronunciations and retime slide objects if the new speech extends the slide.
+* Select a sound row or a video with attached audio. Local AI → Whisper captions generates editable timed text for that clip, including when muted. Review names, punctuation and timing before export. Captions are independent layers burned into MP4. Move or regenerate them when editing the source.
+* Select a visual layer. Local AI → Suggest animation matches English instructions to one of seven effects. Check the proposed choice. Manual selection and removal work without models. Entrances last 24 frames, continuous effects loop. Animation uses source time, so trimming may skip an entrance.
+* Export checks SHA-256 for referenced assets. Restore missing or changed files from a backup. Hashing adds time on large projects.
+
+### Open weights and dependencies
+
+Kokoro-82M (Apache-2.0) via thewh1teagle/kokoro-onnx, Systran/faster-whisper-tiny (MIT) via faster-whisper, sentence-transformers/all-MiniLM-L6-v2 (Apache-2.0) via ONNX Runtime and Tokenizers. See scripts/models.json for download URLs. No third-party weights or runtime binaries bundled. Runtime dependencies have separate licenses including eSpeak NG. The animation model ranks motion text, and Qt renders the effect. This release does not synthesize arbitrary animated scenes. Long clips can need substantial memory. Do not rely on unreviewed transcripts.
+
+### Network boundaries
+
+Installation and the model manager use the internet for requested packages and weights. On Linux, processing workers and scripts/test.sh load a libseccomp filter before inference that denies creation of IPv4 and IPv6 sockets. Local Unix sockets remain available. ONNX Runtime telemetry is explicitly disabled. If the filter cannot be initialized, processing stops. This is a network restriction on workers, not a general sandbox for arbitrary projects. Only open trusted files.
+
+### Release 1.5 exercises
+
+From the source directory with the project environment active, FFmpeg available, and the supplied signal-example folder present, choose new output filenames and run the following commands. The endurance test uses repeated speech samples to exercise the exporter and verifies a complete two-hour decode. Allow several GiB of free disk space for temporary PCM audio.
+
+```sh
+export PYTHONPATH="$PWD/src" QT_QPA_PLATFORM=offscreen
+python scripts/editor15.py
+python scripts/uhd15.py test-4k.mp4
+python scripts/endurance15.py test-2h.mp4
+python scripts/check15.py test-2h.mp4
+```

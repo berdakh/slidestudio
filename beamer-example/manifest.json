@@ -1,0 +1,145 @@
+{
+  "id": "1e86089f172647099f768392b76438d6",
+  "schema_version": 1,
+  "title": "EEG",
+  "slides": [
+    {
+      "id": "7aedb8ba53484a939d5c6110224fdb2e",
+      "title": "Reading an EEG",
+      "frames": 167,
+      "bg": "#ffffff",
+      "layers": [
+        {
+          "id": "32c1c2862f4d4282b38fe094642e0d81",
+          "kind": "Image",
+          "text": "Slide 1",
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080,
+          "size": 100,
+          "color": "#4272ed",
+          "start": 0,
+          "length": 167,
+          "offset": 0,
+          "hidden": false,
+          "locked": true,
+          "mute": false,
+          "gain": 100,
+          "asset": "9894c352cc264a1da9ce7954a11bfe24",
+          "rotation": 0,
+          "deck": true
+        },
+        {
+          "id": "6afc549bc2354f97a047d015497ead63",
+          "kind": "Audio",
+          "text": "Narrator \u2022 af_heart",
+          "x": 140,
+          "y": 400,
+          "w": 1500,
+          "h": 240,
+          "size": 100,
+          "color": "#4272ed",
+          "start": 0,
+          "length": 155,
+          "offset": 0,
+          "hidden": false,
+          "locked": false,
+          "mute": false,
+          "gain": 100,
+          "asset": "15239f9852664759bf1cc869258ce650",
+          "rotation": 0,
+          "narration": true,
+          "script": "An E E G records tiny differences in voltage between electrodes on the scalp.",
+          "voice": "af_heart"
+        }
+      ],
+      "notes": "An E E G records tiny differences in voltage between electrodes on the scalp.",
+      "deck": true
+    },
+    {
+      "id": "731bb6aa8dca44fdb14e6a42b6b6a34a",
+      "title": "Frequency",
+      "frames": 202,
+      "bg": "#ffffff",
+      "layers": [
+        {
+          "id": "8027e7d97be64c07b8722f4228b5368d",
+          "kind": "Image",
+          "text": "Slide 2",
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080,
+          "size": 100,
+          "color": "#4272ed",
+          "start": 0,
+          "length": 202,
+          "offset": 0,
+          "hidden": false,
+          "locked": true,
+          "mute": false,
+          "gain": 100,
+          "asset": "6804ecb4cd3a457891073dc0c9eb6b94",
+          "rotation": 0,
+          "deck": true
+        },
+        {
+          "id": "5ab37f5ddea34d799d51ac8ab08a6247",
+          "kind": "Audio",
+          "text": "Narrator \u2022 af_heart",
+          "x": 140,
+          "y": 400,
+          "w": 1500,
+          "h": 240,
+          "size": 100,
+          "color": "#4272ed",
+          "start": 0,
+          "length": 190,
+          "offset": 0,
+          "hidden": false,
+          "locked": false,
+          "mute": false,
+          "gain": 100,
+          "asset": "95ecd32b9b2b4e68a5abd16c61a39c94",
+          "rotation": 0,
+          "narration": true,
+          "script": "When a cycle lasts one tenth of a second, the rhythm repeats ten times per second. We call that ten hertz.",
+          "voice": "af_heart"
+        }
+      ],
+      "notes": "When a cycle lasts one tenth of a second, the rhythm repeats ten times per second. We call that ten hertz.",
+      "deck": true
+    }
+  ],
+  "assets": {
+    "9894c352cc264a1da9ce7954a11bfe24": {
+      "path": "assets/9894c352cc264a1da9ce7954a11bfe24.png",
+      "name": "page.png",
+      "sha256": "2de4fd323379dd568805a1414f17a9d7d90302bec8c33d800dbe8f9be030b76b"
+    },
+    "6804ecb4cd3a457891073dc0c9eb6b94": {
+      "path": "assets/6804ecb4cd3a457891073dc0c9eb6b94.png",
+      "name": "page.png",
+      "sha256": "6f4857e51be0d8600467c4e9833953ac7c59603936a1b72664b1490727069b73"
+    },
+    "15239f9852664759bf1cc869258ce650": {
+      "path": "assets/15239f9852664759bf1cc869258ce650.wav",
+      "name": "Voice-1.wav",
+      "sha256": "d51eb6113087488bb779613f450e3a8478354b744315f2d070dab9e5605d33fe",
+      "audio": true,
+      "width": 0,
+      "height": 0,
+      "frames": 155
+    },
+    "95ecd32b9b2b4e68a5abd16c61a39c94": {
+      "path": "assets/95ecd32b9b2b4e68a5abd16c61a39c94.wav",
+      "name": "Voice-2.wav",
+      "sha256": "1ca15652890197f70371e51f1f5c81a210327e219e269de2a5ae594ffc8e3f25",
+      "audio": true,
+      "width": 0,
+      "height": 0,
+      "frames": 190
+    }
+  }
+}
