@@ -422,7 +422,24 @@ def setup_professional(w):
 
         ai_studio.show(w)
 
+    from .finishing_ui import choose
+
+    def generate():
+        w.stop()
+        from .ai_studio import StudioDialog
+
+        d = StudioDialog(w)
+        d.zoom.setChecked(True)
+        d.moodle.setChecked(True)
+        d.exec()
+        d.deleteLater()
+
     extra = {
+        "Lecture Director": generate,
+        "Transcript cuts": lambda: choose(w, "captions"),
+        "Trim silence": lambda: choose(w, "pauses"),
+        "Enhance voice": lambda: choose(w, "enhance"),
+        "Presenter": lambda: choose(w, "presenter"),
         "Courses": courses,
         "Export queue": lambda: queue(w).show(),
         "AI Studio": assistant,
@@ -460,6 +477,7 @@ def setup_professional(w):
     setup_advanced(w)
     groups = {
         "Home": [
+            "Lecture Director",
             "Courses",
             "AI Studio",
             "Produce lecture",
@@ -507,6 +525,7 @@ def setup_professional(w):
             "Models",
         ],
         "Record": [
+            "Presenter",
             "Test Wayland",
             "● Record",
             "Record from start of slide…",
@@ -515,6 +534,9 @@ def setup_professional(w):
             "Diagnostics",
         ],
         "Edit": [
+            "Transcript cuts",
+            "Trim silence",
+            "Enhance voice",
             "Play / pause",
             "Play through",
             "Clip settings",
@@ -547,6 +569,7 @@ def setup_professional(w):
             "Save as",
         ],
         "Publish": [
+            "Lecture Director",
             "Export queue",
             "Courses",
             "Performance",
@@ -707,14 +730,14 @@ def setup_professional(w):
         lambda: QMessageBox.about(
             w,
             "SlideStudio Professional",
-            "SlideStudio Professional 1.5.1\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
+            "SlideStudio Professional 1.6.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
         ),
     )
 
 
 def quick_start(w):
     d = QDialog(w)
-    d.setWindowTitle("Getting started • SlideStudio 1.5.1")
+    d.setWindowTitle("Getting started • SlideStudio 1.6.0")
     d.resize(560, 380)
     layout = QVBoxLayout(d)
     info = QTextBrowser()

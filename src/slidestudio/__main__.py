@@ -3,6 +3,9 @@ from .studio import Studio, QApplication
 
 def main():
     import sys, os
+    from .diagnostic_log import enable
+
+    enable()
 
     if "--desktop-check" in sys.argv and not (
         os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")
@@ -23,8 +26,8 @@ def main():
         from .models import CATALOG
 
         app.processEvents()
-        assert len(CATALOG) == 15 and win.ribbon.count() == 8
-        print("SlideStudio Professional 1.5.1 ready")
+        assert len(CATALOG) == 16 and win.ribbon.count() == 8
+        print("SlideStudio Professional 1.6.0 ready")
         win.close()
         return
     from .professional import recover

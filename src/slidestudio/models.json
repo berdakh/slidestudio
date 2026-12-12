@@ -58,5 +58,9 @@
   "writer/llama.tar.gz": [
     "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
     "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b"
+  ],
+  "modnet.onnx": [
+    "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model_quantized.onnx",
+    "92e49898c3e05a6d7a944fc67a8cb87c4aad754ffb6ebd949528c7d1105fee3a"
   ]
 }

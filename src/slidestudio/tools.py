@@ -139,6 +139,12 @@ def deck(folder, path, editable=False):
 
 
 def process(mode, folder, **args):
+    if mode in ("enhance", "presenter", "pauses"):
+        from . import finishing
+
+        if mode == "pauses":
+            return finishing.pauses(**args)
+        return getattr(finishing, mode)(folder, **args)
     if mode == "course":
         from .course import produce_course
 

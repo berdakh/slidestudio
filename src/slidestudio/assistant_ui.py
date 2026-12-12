@@ -11,6 +11,7 @@ def run(w, request, callback):
     from .models import available
 
     name = {
+        "presenter": "MODNet",
         "voice": "Kokoro",
         "batch": "Kokoro",
         "draft": "Qwen3 VL",
@@ -44,7 +45,7 @@ def run(w, request, callback):
         if mode == "course":
             env.insert("QT_QPA_PLATFORM", "offscreen")
             process.setProcessEnvironment(env)
-        if mode in ("draft", "produce", "audit", "course"):
+        if mode in ("draft", "produce", "audit", "course", "presenter"):
             process.readyReadStandardOutput.connect(
                 lambda: dialog.setLabelText(
                     bytes(process.readAllStandardOutput())

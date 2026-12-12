@@ -64,7 +64,7 @@ class StudioDialog(QDialog):
         super().__init__(w)
         self.w = w
         self.results = []
-        self.setWindowTitle("AI Studio • SlideStudio Professional 1.5.1")
+        self.setWindowTitle("AI Studio • SlideStudio Professional 1.6.0")
         self.resize(1050, 710)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 18, 24, 18)
@@ -74,7 +74,7 @@ class StudioDialog(QDialog):
         line(
             outer,
             brand,
-            title("  /  LOCAL PRODUCTION"),
+            title("  /  LECTURE DIRECTOR"),
             None,
             button("Manage models", w.commands["Models"].trigger),
             button("Close", self.reject),
@@ -156,6 +156,18 @@ class StudioDialog(QDialog):
         )
         line(queue, self.script, self.seconds, self.guidance)
         line(queue, self.focus, self.reuse, self.editable, None)
+        self.zoom = box("Smart zoom and pan")
+        self.zoom.toggled.connect(
+            lambda on: self.focus.setChecked(True) if on else None
+        )
+        self.focus.toggled.connect(
+            lambda on: self.zoom.setChecked(False) if not on else None
+        )
+        self.moodle = box("Include Moodle SCORM and transcript")
+        self.moodle.setToolTip(
+            "Generate lecture.mp4, timed captions, chapters, transcript and a separate student SCORM package."
+        )
+        line(queue, self.zoom, self.moodle, None)
         self.summary = QLabel()
         self.summary.setTextFormat(Qt.PlainText)
         self.caps.currentIndexChanged.connect(
@@ -169,7 +181,7 @@ class StudioDialog(QDialog):
         queue.addWidget(self.summary)
         self.show_result = button("Open selected result", self.open_result)
         self.show_result.setEnabled(False)
-        self.build_button = button("Produce course", self.build, True)
+        self.build_button = button("Generate lecture", self.build, True)
         line(
             queue,
             button("Open output folder", self.folder),
@@ -195,6 +207,14 @@ class StudioDialog(QDialog):
             self.speed,
             None,
             button("Apply voice settings to editor", self.apply),
+        )
+        line(
+            voice,
+            QLabel(
+                "Script cues   •   **emphasis** slows and boosts a phrase.   [pause 0.6] adds silence."
+            ),
+            None,
+            button("Retake sentence", lambda: production_ui.retake(w)),
         )
         self.extra = authoring.choice(["No additional edition"] + lecture.voices)
         line(voice, QLabel("Additional language edition"), self.extra, None)
@@ -251,6 +271,9 @@ class StudioDialog(QDialog):
                 "Square wave",
                 "Exponential decay",
                 "Logistic growth",
+                "EEG alpha burst",
+                "Event-related potential",
+                "Frequency response",
             ]
         )
         line(science, QLabel("Signal template"), self.signal, None)
@@ -451,6 +474,8 @@ class StudioDialog(QDialog):
             run(w, dict(mode="diagram", prompt=self.prompt.text(), frames=frames), done)
 
     def build(self):
+        if getattr(self.w, "job", None):
+            return self.warn("Finish the active export before generating a lecture.")
         if not self.output.text():
             self.browse()
         if not self.output.text():
@@ -479,6 +504,10 @@ class StudioDialog(QDialog):
             if course.LANG[second[0]] == course.LANG[voices[0][0]]:
                 return self.warn("Use a different language for the second edition.")
             voices.append(second)
+        if self.moodle.isChecked() and (
+            self.caps.currentIndex() == 3 or self.quality.currentIndex() == 2
+        ):
+            return self.warn("Choose video and captions for Moodle delivery.")
         required = ["Kokoro"]
         if self.focus.isChecked():
             required.append("MiniLM")
@@ -508,6 +537,8 @@ class StudioDialog(QDialog):
         prefs().setValue("course_output", str(dest))
         request = dict(
             mode="course",
+            zoom=self.zoom.isChecked(),
+            moodle=self.moodle.isChecked(),
             sources=sources,
             output=str(dest),
             voices=voices,

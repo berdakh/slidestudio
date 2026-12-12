@@ -236,7 +236,7 @@ def decorate(s, clip, result, captions=True, reveal=True):
         if a >= b:
             continue
         if captions:
-            clean = re.sub(r"\[pause\s+[\d.]+\]", "", line)
+            clean = re.sub(r"\[pause\s+[\d.]+\]", "", line).replace("**", "")
             chunks = textwrap.wrap(clean, 60)
             for j, chunk in enumerate(chunks):
                 start = a + (b - a) * j // len(chunks)

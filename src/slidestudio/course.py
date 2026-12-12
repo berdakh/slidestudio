@@ -68,6 +68,9 @@ def diagram(prompt, frames):
     }
     names.update(
         {
+            "EEG alpha burst": "EEG alpha rhythm burst ten hertz electroencephalogram",
+            "Event-related potential": "ERP evoked response P300 event related potential",
+            "Frequency response": "bandpass filter frequency response passband gain",
             "Chirp": "increasing frequency sweep chirp",
             "Amplitude modulation": "carrier amplitude modulation envelope",
             "Gaussian pulse": "gaussian bell curve pulse",
@@ -81,7 +84,17 @@ def diagram(prompt, frames):
     for n in range(481):
         t = n / 120
         y = math.sin(2 * math.pi * t)
-        if choice == "Damped oscillation":
+        if choice == "EEG alpha burst":
+            y = math.sin(20 * math.pi * t) * (0.12 + 0.85 * math.exp(-2 * (t - 2) ** 2))
+        elif choice == "Event-related potential":
+            y = (
+                0.94 * math.exp(-5 * (t - 2) ** 2)
+                - 0.45 * math.exp(-18 * (t - 1.32) ** 2)
+                + 0.25 * math.exp(-24 * (t - 0.9) ** 2)
+            )
+        elif choice == "Frequency response":
+            y = 1 / math.sqrt(1 + ((t - 2) / 0.8) ** 8)
+        elif choice == "Damped oscillation":
             y *= math.exp(-0.7 * t)
         elif choice == "Superposition":
             y = 0.67 * y + 0.33 * math.sin(6 * math.pi * t)
@@ -224,14 +237,29 @@ def build(
     reuse=True,
     guidance="",
     movie=True,
+    zoom=False,
+    moodle=False,
 ):
     from .export import export
 
+    from . import director
+
+    if moodle and (not movie or captions == "off"):
+        raise ValueError("Moodle delivery requires video and captions.")
     speech.glossary(speech_settings.get("terms", ""))
     w = load(source, work, editable)
     d = w.data
     d["speech"] = speech_settings
-    settings = [voice, speech_settings, captions, focus, seconds, redraft, guidance]
+    settings = [
+        voice,
+        speech_settings,
+        captions,
+        focus,
+        seconds,
+        redraft,
+        guidance,
+        zoom,
+    ]
     cached = reusable(previous) if reuse else {}
     pages = []
     targets = []
@@ -293,6 +321,8 @@ def build(
                 whisper_cues(
                     s, clip, dest / d["assets"][clip["asset"]]["path"], captions
                 )
+            if zoom:
+                director.direct(s)
             s["sealed"] = seal(s)
     copy_assets(d, w.root, dest)
     db.check_assets(dest, d)
@@ -317,6 +347,8 @@ def build(
     if movie:
         print("Rendering " + d["title"][:70], flush=True)
         export(d, dest, dest / "lecture.mp4", height)
+        if moodle:
+            director.deliver(dest, d)
     db.atomic_text(dest / "build.json", json.dumps(report, indent=2))
     return report
 

@@ -7,6 +7,18 @@ from .render import transform
 from .editing import evaluate, add_key
 
 
+def lens(w, o):
+    from .director import camera
+    from PySide6.QtGui import QTransform
+
+    result = QTransform()
+    if o and not o.get("caption") and not o.get("presenter"):
+        scale, x, y = camera(w.s, w.t)
+        result.translate(x, y)
+        result.scale(scale, scale)
+    return result
+
+
 def active(o, t):
     return (
         o["kind"] not in ("Audio", "Ink")
@@ -67,7 +79,7 @@ class Handles:
         p.setRenderHint(p.RenderHint.Antialiasing)
         for o in self.objects():
             v = evaluate(o, w.t)
-            pts = corners(v, w.t, z)
+            pts = [lens(w, o).map(pt) for pt in corners(v, w.t, z)]
             p.setPen(QPen(QColor("#91a1bb" if o["locked"] else "#448fff"), 1.6 / z))
             for i in range(4):
                 p.drawLine(pts[i], pts[(i + 1) % 4])
@@ -80,6 +92,7 @@ class Handles:
             p.setBrush(QColor("#2864ee"))
             p.drawEllipse(pts[-1], 5 / z, 5 / z)
         p.setPen(QPen(QColor("#f544a5"), 1.5 / z, Qt.DashLine))
+        p.setWorldTransform(lens(w, w.obj), True)
         for axis, x in self.guides:
             if axis:
                 p.drawLine(0, round(x), 1920, round(x))
@@ -91,7 +104,9 @@ class Handles:
         w = self.w
         if w.obj and not w.obj["locked"] and active(w.obj, w.t):
             for i, q in enumerate(corners(evaluate(w.obj, w.t), w.t, w.canvas.scale)):
-                if (pos - q).manhattanLength() * w.canvas.scale < 11:
+                if (
+                    pos - lens(w, w.obj).map(q)
+                ).manhattanLength() * w.canvas.scale < 11:
                     return i
         return -1
 
@@ -109,7 +124,11 @@ class Handles:
                 if not active(o, w.t):
                     continue
                 v = evaluate(o, w.t)
-                if not rect(v).contains(transform(v, w.t).inverted()[0].map(pos)):
+                if not rect(v).contains(
+                    transform(v, w.t)
+                    .inverted()[0]
+                    .map(lens(w, o).inverted()[0].map(pos))
+                ):
                     continue
                 ids = self.ids.copy() if multi or o["id"] in self.ids else set()
                 if multi and o["id"] in ids:
@@ -185,6 +204,8 @@ class Handles:
             )
             return
         start, mode, values = self.drag
+        inv_lens = lens(w, w.obj).inverted()[0]
+        pos, start = inv_lens.map(pos), inv_lens.map(start)
         delta = pos - start
         if not self.changed:
             if delta.manhattanLength() * w.canvas.scale < 2:

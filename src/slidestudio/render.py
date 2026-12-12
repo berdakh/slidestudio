@@ -72,6 +72,9 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
     p.setClipRect(0, 0, 1920, 1080)
     p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
     p.fillRect(0, 0, 1920, 1080, QColor(s["bg"]))
+    from .director import camera
+
+    scale, pan_x, pan_y = camera(s, t)
     for i, o in enumerate(s["layers"]):
         if (
             o["hidden"]
@@ -82,6 +85,9 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         o = evaluate(o, t)
         r = QRectF(o["x"], o["y"], o["w"], o["h"])
         p.save()
+        if scale != 1 and not o.get("caption") and not o.get("presenter"):
+            p.translate(pan_x, pan_y)
+            p.scale(scale, scale)
         p.setOpacity(envelope(o, t - o["start"]) * o.get("opacity", 100) / 100)
         elapsed = t - o["start"] + o["offset"]
         if o.get("motion") == "fade":

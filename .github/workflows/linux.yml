@@ -1,0 +1,43 @@
+name: Linux verification
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libseccomp2 libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libpulse0 fonts-dejavu-core squashfs-tools
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r scripts/runtime.lock
+          .venv/bin/python -m pip install '.[test]'
+          bash scripts/test.sh
+      - if: github.event_name != 'pull_request'
+        run: |
+          BUILD_APPIMAGE=1 bash scripts/build-deb.sh
+          bash scripts/test-deb.sh
+          bash scripts/test-appimage.sh
+          mkdir dist
+          cp ../SlideStudio-1.6.0-{amd64.deb,x86_64.AppImage} dist/
+          (cd dist && sha256sum SlideStudio-* > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: SlideStudio-linux-amd64
+          path: dist/
+          retention-days: 7
+          compression-level: 0

@@ -72,7 +72,7 @@ def example(w, folder):
         w.error(exc)
 
 
-def template(w, science):
+def template(w, science, discipline=None):
     from .domain import project, slide, layer
 
     if not w.confirm():
@@ -90,6 +90,19 @@ def template(w, science):
         if science
         else ("#f6f8ff", "#152648", "#385ad9")
     )
+    if discipline == "Neuroscience":
+        data["title"] = "Neuroscience"
+        titles = [
+            "Neural signals",
+            "Electrode montage",
+            "Signal processing",
+            "Interpretation",
+        ]
+        bg, fg, accent = "#102c35", "#efffff", "#5fe1bd"
+    if discipline == "Engineering":
+        data["title"] = "Engineering"
+        titles = ["Design challenge", "System model", "Simulation", "Validation"]
+        bg, fg, accent = "#161e3b", "#ffffff", "#ffbd58"
     for i, title in enumerate(titles):
         s = slide()
         s.update(
@@ -139,7 +152,7 @@ class Start(QDialog):
             return h
 
         top = QHBoxLayout()
-        top.addWidget(heading("SLIDESTUDIO    /    PROFESSIONAL     1.5.1", 13))
+        top.addWidget(heading("SLIDESTUDIO    /    PROFESSIONAL     1.6.0", 13))
         top.addStretch()
         outer.addLayout(top)
 
@@ -204,6 +217,8 @@ class Start(QDialog):
         right.addWidget(heading("Start from a template", 16))
         action(right, "  Course lecture", lambda: template(w, False), "deck")
         action(right, "  Research talk", lambda: template(w, True), "deck")
+        for name in ("Neuroscience", "Engineering"):
+            action(right, "  " + name, lambda n=name: template(w, False, n), "deck")
         available = list(samples())
         if available:
             right.addWidget(heading("Try an example", 16))
@@ -240,11 +255,31 @@ class Start(QDialog):
         for p in dict.fromkeys(self.pins + self.recent):
             if self.search.text().casefold() not in p.casefold():
                 continue
+            status = "Unavailable"
+            root = Path(p)
+            try:
+                data = db.read(root / "manifest.json")
+                slides = data["slides"]
+                count = sum(
+                    any(o.get("narration") for o in s["layers"]) for s in slides
+                )
+                status = f"{count}/{len(slides)} narrated    •    {sum(s['frames'] for s in slides) / 30:.0f} s"
+                if (root / "lecture.mp4").is_file():
+                    status += "    •    MP4"
+                if db.marker(root).exists():
+                    status += "    •    Recovery"
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
             item = QListWidgetItem(
                 QIcon(str(thumbnail(p)))
                 if thumbnail(p).exists()
                 else icon("folder", "#779af3"),
-                ("★   " if p in self.pins else "") + Path(p).name + "\n" + p,
+                ("★   " if p in self.pins else "")
+                + Path(p).name
+                + "    •    "
+                + status
+                + "\n"
+                + p,
             )
             item.setToolTip(p)
             item.setData(Qt.UserRole, p)

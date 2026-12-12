@@ -88,10 +88,22 @@ def narrate(text, voice, path, speed=1.0, terms=""):
             if isinstance(chunk, float):
                 f.writeframes(bytes(2 * round(24000 * chunk)))
             else:
-                audio, rate = model.create(chunk, voice=voice, lang=lang, speed=speed)
-                if rate != 24000:
-                    raise ValueError("Unexpected Kokoro sample rate")
-                f.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
+                import re
+
+                for j, part in enumerate(re.split(r"\*\*([^*]+)\*\*", chunk)):
+                    if not part.strip() or not any(c.isalnum() for c in part):
+                        continue
+                    audio, rate = model.create(
+                        part.strip(),
+                        voice=voice,
+                        lang=lang,
+                        speed=speed * (0.84 if j % 2 else 1),
+                    )
+                    if rate != 24000:
+                        raise ValueError("Unexpected Kokoro sample rate")
+                    if j % 2:
+                        audio = audio * 1.18
+                    f.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
 
 
 @lru_cache(maxsize=1)

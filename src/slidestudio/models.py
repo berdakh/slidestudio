@@ -7,6 +7,12 @@ from .ai import root
 
 CATALOG = json.loads(Path(__file__).with_suffix(".json").read_text())
 GROUPS = {
+    "MODNet": (
+        "Presenter background removal",
+        "6.4 MiB",
+        ["modnet.onnx"],
+        "onnxruntime",
+    ),
     "Qwen3 VL": (
         "Lecture scripts from slides",
         "1.6 GiB",

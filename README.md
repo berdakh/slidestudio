@@ -1,4 +1,4 @@
-# SlideStudio Professional 1.5.1 • Linux x86-64
+# SlideStudio Professional 1.6.0 • Linux x86-64
 
 ## Pop!_OS 22.04 and Ubuntu 22.04
 
@@ -7,7 +7,7 @@ Choose either package. Each contains CPython 3.12.16 and the pinned core wheels.
 ### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-1.5.1-amd64.deb
+sudo apt install ./SlideStudio-1.6.0-amd64.deb
 slidestudio-professional
 ```
 
@@ -17,11 +17,11 @@ The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standa
 
 ```sh
 sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
-chmod +x SlideStudio-1.5.1-x86_64.AppImage
-./SlideStudio-1.5.1-x86_64.AppImage
+chmod +x SlideStudio-1.6.0-x86_64.AppImage
+./SlideStudio-1.6.0-x86_64.AppImage
 ```
 
-If FUSE cannot mount the image, run `./SlideStudio-1.5.1-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+If FUSE cannot mount the image, run `./SlideStudio-1.6.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
 
 ### Verify your desktop
 
@@ -32,6 +32,28 @@ After setup, run `slidestudio-professional --doctor` and `slidestudio-profession
 On a Linux amd64 build machine with Python 3.12, pip, curl, dpkg-deb and squashfs-tools, run `BUILD_APPIMAGE=1 bash scripts/build-deb.sh`. Both artifacts are written one folder above the repository. The build checks SHA-256 pins for the standalone interpreter, AppImage runtime and core dependency wheels. If the continuous runtime changes, put the verified fedfad5 binary at `$SLIDESTUDIO_CACHE/runtime-x86_64` or review the new runtime before updating the pin. Run `bash scripts/test-deb.sh` and `bash scripts/test-appimage.sh`.
 
 The GitHub checkout contains source and example metadata only. Packages work without private example media. The core tests create temporary fixtures for absent examples. Long sample export scripts require the original narrated examples.
+
+## 1.6 • AI Lecture Production Edition
+
+1. On the Home ribbon choose **Lecture Director**. Under Manage models install Kokoro and MiniLM. Install Qwen3 VL for missing notes and PDF slides, and Whisper for speech-derived captions. These separate downloads run locally. No paid API is required.
+2. Add a PPTX, PowerPoint deck, compiled Beamer PDF or saved project and choose an output folder. Remove any extra rows you do not want to produce. Standard PowerPoint conversion uses LibreOffice Impress. For simple PPTX slides, Simplified editable PPTX imports basic text and pictures without LibreOffice. Inspect the result for layout differences.
+3. Choose the narrator and caption source. Voice & pronunciation supports a term dictionary, playback rate, preview and sentence retakes. Use **double asterisks** around a short phrase for slower, louder emphasis and `[pause 0.6]` for pauses. Emphasis makes separate speech chunks, so listen for joins. Check equations, numbers and technical words. To approve drafts before generation, open the deck in the editor and use Draft & review open project.
+4. Smart zoom and pan uses matching text regions and timed laser cues. Captions and presenter overlays stay fixed. Hide the focus layer to suppress a shot. Unmatched regions remain at normal scale. Scientific animation uses MiniLM to select an editable illustration. New options show an EEG alpha burst, an event-related potential and a frequency response. These are illustrative curves, not measured signals.
+5. Choose Generate lecture. Each result gets a separate editable project. With video, subtitles and Moodle enabled, the folder includes lecture.mp4, lecture.srt, chapters.txt, transcript.txt and Moodle-SCORM.zip. Check the result before importing the student ZIP as a SCORM 1.2 activity. The transcript is derived from captions. Share only the student package with learners. Source projects include instructor notes. Publishing does not upload to an LMS.
+6. The Start dashboard shows narrated slide counts, duration, an MP4 presence indicator and recovery status. Use the engineering and neuroscience templates to start a new lecture.
+
+### Editing recordings
+
+- Select an unlocked audio layer or video with audio. Edit → Transcript cuts runs Whisper Tiny. Double-click a passage to seek. Check passages and confirm to ripple-delete the same intervals across the slide. Trim silence uses the same review window with quiet gaps of at least 0.65 seconds and five frames of padding at either end. Undo restores a cut. Locked clips may prevent edits. Source notes remain unchanged, so review scripts before regenerating narration.
+- Edit → Enhance voice creates a separate stereo WAV with high-pass filtering, spectral noise reduction and loudness normalization targeting −16 LUFS. Detach audio first for video. Run sentence retakes before destructive timing changes or enhancement. Original files are retained.
+- Record with the existing teleprompter, then select the camera clip and choose Record → Presenter. Use the original circular crop or install MODNet for local matting and horizontal centering. This runs after recording and creates a 384 × 384 transparent FFV1 overlay. Long clips need additional disk space. Try a short clip before processing an entire lecture.
+- Local startup and exception logs are in `$XDG_STATE_HOME/slidestudio/logs` (normally ~/.local/state/slidestudio/logs). Inspect logs before sharing. Logs are not transmitted.
+
+### Model choices
+
+The main path uses [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), [Qwen3 VL](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct), MiniLM and [Whisper](https://github.com/openai/whisper). The optional [MODNet](https://github.com/ZHKKKe/MODNet) path uses the [Xenova ONNX conversion](https://huggingface.co/Xenova/modnet). Source model licenses include Apache 2.0 for Kokoro, Qwen3 VL and MODNet, and MIT for Whisper. Review the specific voice and conversion terms for your distribution. Optional Manim support remains separate. [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice), [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) and [Piper](https://github.com/OHF-Voice/piper1-gpl) are candidates only. They have not been quality-tested or integrated. This build favors the tested CPU speech pipeline and FFmpeg audio filters.
+
+Run `PYTHONPATH=src QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/director_stress.py /path/to/new-folder` after installing the models for a 50-slide 720p test and single-slide rebuild. The output path must be new.
 
 ## Export and recovery in 1.5
 

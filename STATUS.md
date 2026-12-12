@@ -1,3 +1,7 @@
+# SlideStudio Professional 1.6.0 • AI Lecture Production Edition
+
+Development validation used Qt offscreen, CPU inference and Ubuntu 22.04 FFmpeg 4.4.1. A 50-slide synthetic PPTX with speaker notes completed at 720p with captions, timed camera cues, chapter markers, transcript and SCORM output. Full decode and 49 unchanged narration hashes passed. MODNet produced a transparent presenter overlay from a prerecorded sample. No native Pop!_OS, GPU, live microphone, live camera, FUSE mount, Wayland portal or real Moodle server has been validated. The 1.5.1 compatibility limits below still apply.
+
 # SlideStudio Professional 1.5.1 • Jammy compatibility
 
 The Linux x86-64 packages bundle private CPython 3.12.16 and pinned core Python dependencies. No system Python 3.12 or system venv package is required. The source-only build omits example media. The application still uses system FFmpeg, libseccomp and desktop libraries.
