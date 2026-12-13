@@ -13,7 +13,15 @@ def main():
         raise SystemExit(
             "No active Wayland or X11 session. Run from a Linux desktop terminal."
         )
-    app = QApplication([])
+    from pathlib import Path
+    from PySide6.QtGui import QIcon
+
+    identity = "slidestudio-professional"
+    app = QApplication([identity])
+    app.setApplicationName(identity)
+    app.setApplicationDisplayName("SlideStudio Professional")
+    app.setDesktopFileName(identity)
+    app.setWindowIcon(QIcon(str(Path(__file__).with_name("slidestudio.svg"))))
     win = Studio()
     win.show()
     if "--desktop-check" in sys.argv or "--render-check" in sys.argv:
@@ -26,6 +34,8 @@ def main():
         from .models import CATALOG
 
         app.processEvents()
+        assert app.desktopFileName() == "slidestudio-professional"
+        assert not app.windowIcon().pixmap(64, 64).isNull()
         assert len(CATALOG) == 16 and win.ribbon.count() == 8
         print("SlideStudio Professional 1.7.0 ready")
         win.close()

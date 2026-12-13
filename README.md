@@ -11,6 +11,8 @@ cd ~/slidestudio
 ./install.sh
 ```
 
+Launch **SlideStudio Professional** from Applications. Right-click its dock icon to add it to Favorites. For an optional desktop shortcut after installation run `./install.sh --shortcut`. If prompted, right-click the shortcut and choose **Allow Launching**. Desktop icons must be enabled.
+
 For each update run
 
 ```bash

@@ -34,6 +34,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends --reinstall ../SlideStudio-1.7.0-amd64.deb
           ./install.sh | grep -F "Already installed."
           ./install.sh --status
+          HOME="$RUNNER_TEMP/icon-test" ./install.sh --shortcut
+          test -x "$RUNNER_TEMP/icon-test/Desktop/slidestudio-professional.desktop"
           mkdir dist
           cp ../SlideStudio-1.7.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)

@@ -11,9 +11,24 @@ if [[ $installed =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$installed^{commit}" 2
     git log --oneline "$installed..$commit"
 fi
 case ${1:-} in
+    --shortcut)
+        desktop=$(xdg-user-dir DESKTOP 2>/dev/null || printf '%s' "$HOME/Desktop")
+        entry=/usr/share/applications/slidestudio-professional.desktop
+        [[ -f $entry ]] || { echo "Run ./install.sh first." >&2; exit 1; }
+        [[ -n $desktop && $desktop != "$HOME" && $desktop != "$HOME/" ]] || { echo "Desktop folder disabled." >&2; exit 1; }
+        mkdir -p "$desktop"
+        target="$desktop/slidestudio-professional.desktop"
+        if [[ -e $target || -L $target ]]; then
+            echo "Existing shortcut left unchanged: $target"
+            exit 0
+        fi
+        install -m755 "$entry" "$target"
+        gio set "$target" metadata::trusted true 2>/dev/null || echo "Right-click the icon and choose Allow Launching if prompted."
+        echo "Shortcut created at $target"
+        exit 0 ;;
     --status) git status -sb; exit 0 ;;
     --build-only|'') ;;
-    *) echo "Usage: ./install.sh [--status|--build-only]" >&2; exit 2 ;;
+    *) echo "Usage: ./install.sh [--status|--shortcut|--build-only]" >&2; exit 2 ;;
 esac
 if (( EUID == 0 )); then echo "Run as your desktop user. Only apt needs sudo." >&2; exit 1; fi
 if [[ $(dpkg --print-architecture) != amd64 ]]; then echo "Requires Linux amd64." >&2; exit 1; fi

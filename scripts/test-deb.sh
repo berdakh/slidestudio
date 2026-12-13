@@ -21,3 +21,8 @@ test -s "$target"
 mv "$target" "$tmp/removed"
 "$tmp/usr/bin/slidestudio-professional" --smoke-test
 test -s "$target"
+entry="$tmp/usr/share/applications/slidestudio-professional.desktop"
+grep -qx 'Icon=slidestudio' "$entry"
+grep -qx 'StartupWMClass=slidestudio-professional' "$entry"
+grep -qx 'Terminal=false' "$entry"
+test -s "$tmp/usr/share/icons/hicolor/scalable/apps/slidestudio.svg"

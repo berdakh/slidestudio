@@ -31,21 +31,13 @@ install -m 644 scripts/runtime.lock "$pkg/usr/share/slidestudio/"
 install -Dm644 src/slidestudio/slidestudio.svg "$pkg/usr/share/icons/hicolor/scalable/apps/slidestudio.svg"
 install -m755 scripts/launcher.sh "$pkg/usr/bin/slidestudio-professional"
 chmod 755 "$pkg/usr/bin/slidestudio-professional"
-cat > "$pkg/usr/share/applications/slidestudio-professional.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=SlideStudio Professional
-Exec=/usr/bin/slidestudio-professional
-Icon=slidestudio
-Categories=Education;AudioVideo;
-Terminal=true
-EOF
+sed 's|^Exec=|Exec=/usr/bin/|' scripts/slidestudio.desktop > "$pkg/usr/share/applications/slidestudio-professional.desktop"
 dpkg-deb -Znone --root-owner-group --build "$pkg" ../SlideStudio-1.7.0-amd64.deb
 
 if [[ ${BUILD_APPIMAGE:-0} == 1 ]]; then
     rm -r "$pkg/DEBIAN"
     ln -s usr/bin/slidestudio-professional "$pkg/AppRun"
-    sed 's|Exec=/usr/bin/|Exec=|' "$pkg/usr/share/applications/slidestudio-professional.desktop" > "$pkg/slidestudio.desktop"
+    cp scripts/slidestudio.desktop "$pkg/slidestudio-professional.desktop"
     cp src/slidestudio/slidestudio.svg "$pkg/"
     ln -s slidestudio.svg "$pkg/.DirIcon"
     image=../SlideStudio-1.7.0-x86_64.AppImage

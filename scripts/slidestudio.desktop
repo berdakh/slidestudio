@@ -1,7 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=SlideStudio
-Exec=slidestudio
-Icon=video-display
-Categories=Education;AudioVideo;
+Name=SlideStudio Professional
+GenericName=Lecture Video Editor
+Comment=Create narrated presentations and edit lecture videos
+Exec=slidestudio-professional
+Icon=slidestudio
+StartupWMClass=slidestudio-professional
+Categories=AudioVideo;Video;
+Keywords=slides;lecture;presentation;video;recording;
 Terminal=false
