@@ -111,6 +111,9 @@ class Handles:
         return -1
 
     def press(self, e):
+        if e.button() == Qt.MiddleButton:
+            self.w.canvas.drag_pan = e.position()
+            return
         if e.button() != Qt.LeftButton:
             return
         w = self.w
@@ -189,6 +192,12 @@ class Handles:
         return delta
 
     def move(self, e):
+        c = self.w.canvas
+        if c.drag_pan is not None and e.buttons() & Qt.MiddleButton:
+            c.pan += e.position() - c.drag_pan
+            c.drag_pan = e.position()
+            c.update()
+            return
         w = self.w
         pos = w.point(e)
         if not self.drag:
@@ -255,6 +264,7 @@ class Handles:
         w.tracks.viewport().update()
 
     def release(self, e):
+        self.w.canvas.drag_pan = None
         if not self.drag:
             return
         self.drag = None

@@ -1,3 +1,11 @@
+# SlideStudio Professional 2.0.0 preview
+
+Native PySide6 workspace on the existing project and rendering engine. The branch adds tests for contextual ribbons, six layouts, small windows, independent projects, clipboard transfer, formatting, zoom, sorting, layers and batch operations. Screenshots use Qt offscreen at 1600 × 1000 and 1366 × 768.
+
+During development a synthetic editable 200-slide PowerPoint export with periodic tones completed on CPU at 1280 × 720, 30 fps. FFmpeg decoded all 108,000 frames. The MP4 runs for 3,600 seconds and includes 200 chapters. This exercises long export with simple scenes. It does not measure continuous webcam, complex animation or model throughput.
+
+Ubuntu 22.04 CI is configured for the headless suite and both Linux packages. Physical Pop!_OS 22.04 X11 / Wayland, capture devices, GPU acceleration and optional local model inference still require host validation. Existing project schema and integer-frame timing are unchanged.
+
 # SlideStudio Professional 1.7.0
 
 Development validation used CPU processing with Qt offscreen. The 100 workspace tests include forced process exit after checkpointing, hash-based repair, presenter window rendering with a synthetic camera pixmap, PowerPoint objects, mixer DSP and signal math. Qwen3 VL drafted learning objectives from a frequency example. Kokoro Sky narrated a two-slide animated EEG project with a 720p video and SCORM export.

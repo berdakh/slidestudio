@@ -65,7 +65,11 @@ class Studio(Editor):
 
         setup_professional(self)
         from . import clipboard_ui
+
         clipboard_ui.setup(self)
+        from . import documents
+
+        documents.install(self)
 
     def eventFilter(self, watched, event):
         if (
@@ -179,6 +183,9 @@ class Studio(Editor):
 
     def pick(self, index):
         super().pick(index)
+        from .workspace import sync
+
+        sync(self)
         if self.obj and self.obj.get("detached"):
             for field in ("gain", "mute"):
                 self.fields[field].setEnabled(False)
@@ -298,6 +305,10 @@ class Studio(Editor):
             return
         self.stop()
         super().closeEvent(e)
+        if e.isAccepted():
+            from . import documents
+
+            documents.closed(self)
 
     def publish(self):
         self.stop()
@@ -338,6 +349,10 @@ class Studio(Editor):
             return
         path = Path(name) if separate else Path(name).with_suffix(".mp4")
         d = dict(self.data, slides=self.slides[a - 1 : b])
+        if choice == "Entire lecture":
+            d["slides"] = [s for s in d["slides"] if not s.get("omit")]
+            if not d["slides"]:
+                return self.error("Include at least one slide in the full MP4.")
         from .production_ui import background
 
         background(self, d, path, int(height))

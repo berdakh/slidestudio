@@ -1,7 +1,7 @@
 name: Linux verification
 on:
   push:
-    branches: [main]
+    branches: [main, feature/v2-professional]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -31,13 +31,13 @@ jobs:
           BUILD_APPIMAGE=1 ./install.sh --build-only
           bash scripts/test-deb.sh
           bash scripts/test-appimage.sh
-          sudo apt-get install -y --no-install-recommends --reinstall ../SlideStudio-1.7.0-amd64.deb
+          sudo apt-get install -y --no-install-recommends --reinstall ../SlideStudio-2.0.0-amd64.deb
           ./install.sh | grep -F "Already installed."
           ./install.sh --status
           HOME="$RUNNER_TEMP/icon-test" ./install.sh --shortcut
           test -x "$RUNNER_TEMP/icon-test/Desktop/slidestudio-professional.desktop"
           mkdir dist
-          cp ../SlideStudio-1.7.0-{amd64.deb,x86_64.AppImage} dist/
+          cp ../SlideStudio-2.0.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'

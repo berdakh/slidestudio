@@ -36,7 +36,7 @@ class Manager(QDialog):
         self.data = ac.new()
         self.changed = False
         self.resize(1120, 700)
-        self.setWindowTitle("Academic Course Manager • SlideStudio 1.7.0")
+        self.setWindowTitle("Academic Course Manager • SlideStudio 2.0.0")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 20, 24, 18)
         outer.setSpacing(14)

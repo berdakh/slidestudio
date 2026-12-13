@@ -122,7 +122,7 @@ def palette(w):
 
 
 def workspace(w, head, theme):
-    prefs = w.workspace = QSettings("SlideStudio", "Workspaces17")
+    prefs = w.workspace = QSettings("SlideStudio", "Workspaces20")
     for dock in w.findChildren(QDockWidget):
         dock.setObjectName("panel-" + dock.windowTitle())
     for n, t in enumerate(w.findChildren(QToolBar)):
@@ -143,7 +143,7 @@ def workspace(w, head, theme):
     menu.addAction(
         "Restore layout", lambda: w.restoreState(prefs.value("layout", baseline))
     )
-    menu.addAction(
+    w.baseline_action = menu.addAction(
         "Reset layout", lambda: (prefs.remove("layout"), w.restoreState(baseline))
     )
     if prefs.contains("layout"):

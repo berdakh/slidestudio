@@ -3,18 +3,18 @@ set -euo pipefail
 unset PYTHONHOME PYTHONPATH VIRTUAL_ENV
 export PYTHONNOUSERSITE=1
 base="$(dirname "$(readlink -f "$0")")/../share/slidestudio"
-wheel="$base/slidestudio-1.7.0-py3-none-any.whl"
+wheel="$base/slidestudio-2.0.0-py3-none-any.whl"
 data="${XDG_DATA_HOME:-$HOME/.local/share}/slidestudio"
-envdir="$data/app-1.7.0"
+envdir="$data/app-2.0.0"
 runtime="$data/cpython-3.12.16"
 mkdir -p "$data"
-exec 9>"$data/setup-1.7.0.lock"
+exec 9>"$data/setup-2.0.0.lock"
 flock 9
 fingerprint=$(sha256sum "$wheel" "$base/runtime.lock" | cut -d" " -f1 | sha256sum | cut -d' ' -f1)
 site="$envdir/lib/python3.12/site-packages"
 if [[ ${1:-} == --doctor ]]; then
     if [[ -r "$base/GIT_COMMIT" ]]; then echo "Git commit $(cat "$base/GIT_COMMIT")"; fi
-    echo "SlideStudio 1.7.0 • session ${XDG_SESSION_TYPE:-unknown} • platform ${QT_QPA_PLATFORM:-automatic}"
+    echo "SlideStudio 2.0.0 • session ${XDG_SESSION_TYPE:-unknown} • platform ${QT_QPA_PLATFORM:-automatic}"
     df -h "$data"
     failed=0
     for tool in "$runtime/bin/python3.12" ffmpeg ffprobe; do
@@ -55,7 +55,7 @@ if [[ -f "$envdir/installed" ]]; then
 fi
 if [[ ${1:-} == --repair ]]; then repair=true; shift; fi
 if $repair || [[ ! -x "$envdir/bin/slidestudio" || ! -f "$envdir/installed" || "$(cat "$envdir/installed" 2>/dev/null || true)" != "$fingerprint" ]]; then
-    echo 'Setting up SlideStudio Professional 1.7.0. Installing bundled packages offline.'
+    echo 'Setting up SlideStudio Professional 2.0.0. Installing bundled packages offline.'
     trap 'echo "Setup interrupted. Check disk space and installation files, then run slidestudio-professional --repair" >&2' ERR
     "$runtime/bin/python3.12" -I -m venv "$envdir"
     pip=("$envdir/bin/python" -m pip --disable-pip-version-check)

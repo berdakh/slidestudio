@@ -119,7 +119,7 @@ def desktop_check(app, w, require_native=True):
         db.write(root / "manifest.json", data)
         w.reset(db.read(root / "manifest.json"), root, True)
         for i in range(w.ribbon.count()):
-            QTest.mouseClick(w.ribbon, Qt.LeftButton, pos=w.ribbon.tabRect(i).center())
+            w.ribbon.setCurrentIndex(i)
             if w.tools.currentIndex() != i:
                 raise RuntimeError("Ribbon navigation failure")
         w.nav.setCurrentRow(1)

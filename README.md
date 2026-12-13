@@ -1,11 +1,26 @@
-# SlideStudio Professional 1.7.0 • Linux x86-64
+# SlideStudio Professional 2.0.0 • Linux x86-64
+
+## Try 2.0 on the preview branch
+
+Close the app first. From an existing clean clone on main, run this once.
+
+```bash
+cd ~/slidestudio && git fetch origin && git switch feature/v2-professional && ./install.sh
+```
+
+The branch is separate. Installing it replaces the system launcher and package for 1.7. The 2.0 runtime has its own Python environment. Recheck optional AI components after updating. Work on copies of existing lectures when trying new formatting.
+
+- Select an object and open its contextual tab at the end of the ribbon. Double-click text to type. Ctrl+B, Ctrl+I and Ctrl+U format a selection. Text reveal uses the layer style during playback.
+- Use **Presets** to switch between six layouts. **View** provides grid and ruler controls. Ctrl+wheel zooms and middle-drag pans.
+- **New tab** and **Open tab** keep each project and its undo stack separate. Closing the active project returns to another open project. Select multiple thumbnails with Shift or Ctrl, then drag, duplicate, copy or remove them together.
+- In the right pane, pin the current inspector, search layers or reuse imported media. Use the slide navigator to switch between thumbnails, grid and outline.
 
 ## Try the editor
 
 - **Start → Open starter project** creates a fresh 15-second example with three slides, editable text, a four-note WAV and a waveform video with sound. The bundled source builds the media locally with FFmpeg. No model download is required. Press Play on a slide, then use Save As to keep a copy.
 - The top-right **New Slide** button works when Slide studio is hidden. Use its arrow for layouts or **Video on new slide**. Each chosen media file gets a new slide immediately after the selection. Right-click a video to detach its audio.
 - **Panels** toggles the slide list, inspector and timeline. **Ctrl+F1** or a double-click on a tab collapses the ribbon commands. The compact setting persists. F11 toggles focus mode.
-- Select a thumbnail or canvas object and use Ctrl+C, Ctrl+X and Ctrl+V. Slide and layer copies keep their editable content inside the current project and editor session. Paste external images or plain text onto the canvas. While typing, shortcuts apply to the text editor. Right-click a slide or object for more actions.
+- Select a thumbnail or canvas object and use Ctrl+C, Ctrl+X and Ctrl+V. Slide and layer copies keep their editable content across open project tabs in this session. Paste external images or plain text onto the canvas. While typing, shortcuts apply to the text editor. Right-click a slide or object for more actions.
 - **File → Import slides** inserts a page or inclusive range from PPTX, PPT or PDF into the current project. Choose simplified editable PowerPoint objects or rendered pages. PPT and rendered PowerPoint pages require LibreOffice.
 - **File → Export slides** saves the current frame as PNG, PDF or PPTX. Full-deck PDF and PowerPoint exports use a still from the middle of each slide. PPTX includes speaker notes. These snapshots flatten layers and omit motion and audio. Save the project for editing or export MP4 for playback.
 - Paste one formula in the resizable LaTeX or MathText editor. Optional dollar signs and display delimiters are removed and line breaks become spaces. The restricted LaTeX renderer accepts up to 600 characters and requires a working pdflatex installation.
@@ -17,7 +32,7 @@ On Pop!_OS or Ubuntu 22.04 amd64, install Git and curl once. Use the same checko
 
 ```bash
 sudo apt install git curl
-git clone https://github.com/berdakh/slidestudio.git ~/slidestudio
+git clone --branch feature/v2-professional https://github.com/berdakh/slidestudio.git ~/slidestudio
 cd ~/slidestudio
 ./install.sh
 ```
@@ -41,7 +56,7 @@ Choose either package. Each contains CPython 3.12.16 and the pinned core wheels.
 ### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-1.7.0-amd64.deb
+sudo apt install ./SlideStudio-2.0.0-amd64.deb
 slidestudio-professional
 ```
 
@@ -51,11 +66,11 @@ The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standa
 
 ```sh
 sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
-chmod +x SlideStudio-1.7.0-x86_64.AppImage
-./SlideStudio-1.7.0-x86_64.AppImage
+chmod +x SlideStudio-2.0.0-x86_64.AppImage
+./SlideStudio-2.0.0-x86_64.AppImage
 ```
 
-If FUSE cannot mount the image, run `./SlideStudio-1.7.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+If FUSE cannot mount the image, run `./SlideStudio-2.0.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
 
 ### Verify your desktop
 

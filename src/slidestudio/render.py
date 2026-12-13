@@ -125,11 +125,20 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         elif o["kind"] == "Text":
             if o.get("caption"):
                 p.fillRect(r.adjusted(-18, 0, 18, 0), QColor(8, 15, 30, 215))
-            f = QFont("DejaVu Sans")
+            f = QFont(o.get("family", "DejaVu Sans"))
             f.setPixelSize(o["size"])
-            f.setBold(True)
+            f.setBold(o.get("bold", True))
+            f.setItalic(o.get("italic", False))
+            f.setUnderline(o.get("underline", False))
+            align = {"Center": Qt.AlignHCenter, "Right": Qt.AlignRight}.get(
+                o.get("align"), Qt.AlignLeft
+            )
             p.setFont(f)
-            if o.get("reveals") and len(o["reveals"]) == len(o["text"].splitlines()):
+            if o.get("runs") and not o.get("reveals"):
+                from .typography import draw
+
+                draw(p, o, r, f, align)
+            elif o.get("reveals") and len(o["reveals"]) == len(o["text"].splitlines()):
                 lines = o["text"].splitlines()
                 sizes = [
                     p.boundingRect(r, Qt.TextWordWrap, line or " ").height()
@@ -139,11 +148,13 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                 for line, h, at in zip(lines, sizes, o["reveals"]):
                     if elapsed >= at:
                         p.drawText(
-                            QRectF(r.x(), y, r.width(), h), Qt.TextWordWrap, line
+                            QRectF(r.x(), y, r.width(), h),
+                            align | Qt.TextWordWrap,
+                            line,
                         )
                     y += h
             else:
-                p.drawText(r, Qt.AlignVCenter | Qt.TextWordWrap, o["text"])
+                p.drawText(r, align | Qt.AlignVCenter | Qt.TextWordWrap, o["text"])
         elif o["asset"]:
             path = root / d["assets"][o["asset"]]["path"]
             im = (

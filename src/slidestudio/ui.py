@@ -11,10 +11,31 @@ class Canvas(QWidget):
     def __init__(self, win):
         super().__init__()
         self.win = win
+        self.zoom = 100
+        self.pan = QPointF()
+        self.drag_pan = None
         self.setMinimumSize(320, 180)
+
+    def zoom_to(self, value):
+        self.zoom = value
+        if value <= 100:
+            self.pan = QPointF()
+        self.zoom_slider.setValue(value)
+        self.win.zoom_label.setText("Fit" if value == 100 else f"{value}%")
+        self.update()
+
+    def wheelEvent(self, e):
+        if e.modifiers() & Qt.ControlModifier:
+            self.zoom_to(
+                max(30, min(300, self.zoom + (10 if e.angleDelta().y() > 0 else -10)))
+            )
+            e.accept()
+        else:
+            e.ignore()
 
     def mouseDoubleClickEvent(self, event):
         from .slide_controls import edit_text
+
         if event.button() == Qt.LeftButton:
             edit_text(self.win, event)
 
@@ -24,13 +45,33 @@ class Canvas(QWidget):
             self.rect(),
             QColor("#141414" if getattr(self.win, "dark", False) else "#dfe5ef"),
         )
-        self.scale = min((self.width() - 36) / 1920, (self.height() - 36) / 1080)
+        self.scale = (
+            min((self.width() - 36) / 1920, (self.height() - 36) / 1080)
+            * self.zoom
+            / 100
+        )
         self.origin = QPointF(
             self.width() / 2 - 960 * self.scale, self.height() / 2 - 540 * self.scale
         )
+        self.origin += self.pan
         p.translate(self.origin)
         p.scale(self.scale, self.scale)
         self.win.draw(p)
+        if getattr(self, "grid", False):
+            p.setPen(QPen(QColor(125, 140, 146, 100), 1 / self.scale, Qt.DotLine))
+            for x in range(0, 1920, 80):
+                p.drawLine(x, 0, x, 1080)
+            for y in range(0, 1080, 80):
+                p.drawLine(0, y, 1920, y)
+        if getattr(self, "rulers", False):
+            p.save()
+            p.resetTransform()
+            p.setPen(QColor("#939393"))
+            for x in range(0, 1921, 200):
+                p.drawText(round(self.origin.x() + x * self.scale), 14, str(x))
+            for y in range(0, 1081, 200):
+                p.drawText(1, round(self.origin.y() + y * self.scale), str(y))
+            p.restore()
         if hasattr(self.win, "handles"):
             self.win.handles.draw(p)
         p.end()
@@ -53,7 +94,9 @@ class Window(QMainWindow):
             ("↓", lambda: self.change("down"), "Alt+Down"),
         ]:
             self.action(name, fn, key)
-        self.nav = QListWidget()
+        from .workspace import Navigator
+
+        self.nav = Navigator()
         self.canvas = Canvas(self)
         self.setCentralWidget(self.canvas)
         self.props = QFormLayout()
@@ -124,8 +167,12 @@ class Window(QMainWindow):
             )
             if any(outdated(o, s, self.data) for o in s["layers"]):
                 state = "Outdated"
+            section = s.get("section", "")
+            if s.get("omit"):
+                state = "Skipped"
             self.nav.addItem(
-                f"{n + 1:02}   {s['title'][:22]}\n{s['frames'] / 30:.1f}s   {state}"
+                (section[:18] + "  /  " if section else "")
+                + f"{n + 1:02}   {s['title'][:22]}\n{s['frames'] / 30:.1f}s   {state}"
             )
         self.nav.setCurrentRow(self.i)
         self.nav.blockSignals(False)
@@ -136,7 +183,7 @@ class Window(QMainWindow):
             return
         self.i = i
         self.statusBar().showMessage(
-            f"Slide {i + 1} of {len(self.slides)}     •     1920 × 1080     •     30 fps"
+            "1920 × 1080     •     30 fps"
         )
         self.canvas.update()
 
@@ -215,7 +262,7 @@ class Editor(Window):
             a.setKeyboardTracking(False)
             field(
                 k,
-                dict(frames="Slide frames", offset="Source in", gain="Gain %").get(
+                dict(frames="Slide frames", offset="Source in", gain="Gain %", w="Width", h="Height", rotation="Rotation °", size="Font size", start="Start frame", length="Duration (f)").get(
                     k, k.title()
                 ),
                 a,
@@ -298,6 +345,9 @@ class Editor(Window):
                 p.end()
                 self.thumb_cache[key] = QIcon(pix)
                 self.nav.item(i).setIcon(self.thumb_cache[key])
+            from .workspace import refresh
+
+            refresh(self)
 
     def select(self, i):
         super().select(i)
@@ -361,6 +411,8 @@ class Editor(Window):
             ):
                 return self.pick(self.index)
         self.before()
+        if k == "text":
+            target.pop("runs", None)
         target[k] = value
         if k == "frames":
             for item in self.layers:
@@ -500,6 +552,11 @@ class Editor(Window):
         self.open_path(name, confirmed=True)
 
     def open_path(self, name, confirmed=False):
+        if any(
+            doc is not self and doc.root.resolve() == Path(name).parent.resolve()
+            for doc in getattr(self, "documents", [])
+        ):
+            return self.error("This project is already open in another tab.")
         if not confirmed and not self.confirm():
             return
         try:

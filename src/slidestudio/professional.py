@@ -354,7 +354,7 @@ QPushButton#primary:hover {background:#243f9d}
 QLabel#heading {font-size:12px;color:#4260bc;font-weight:bold;padding:3px}
 QPlainTextEdit {padding:10px;font-size:15px}
 QPlainTextEdit:focus,QLineEdit:focus,QSpinBox:focus {border:1px solid #425bd2}
-QTabBar::tab {background:#f9fafd;border-bottom:3px solid transparent;padding:7px 12px}
+QTabBar::tab {background:#f9fafd;border-bottom:3px solid transparent;padding:6px 6px}
 QTabBar::tab:selected {border-color:#365cd8;color:#254dbb;font-weight:bold}
 QTabWidget::pane {border:0}
 QListWidget::item {padding:6px;border-radius:4px}
@@ -399,6 +399,7 @@ def setup_professional(w):
     w.inspector.addTab(w.narrator, "Narration")
     w.inspector.addTab(prop_widget, "Properties")
     from .slide_controls import sidebar
+
     props.setWidget(sidebar(w))
     props.setWindowTitle("Slide studio")
     props.setMinimumWidth(312)
@@ -479,172 +480,20 @@ def setup_professional(w):
     from .advanced import setup as setup_advanced
 
     setup_advanced(w)
-    groups = {
-        "Home": [
-            "Teaching assistant",
-            "Science lab",
-            "Lecture Director",
-            "Courses",
-            "AI Studio",
-            "Produce lecture",
-            "Chapters",
-            "|",
-            "Open deck",
-            "Project",
-            "Save",
-            "|",
-            "New slide",
-            "Duplicate",
-            "↑",
-            "↓",
-            "|",
-            "Undo",
-            "Redo",
-            "|",
-            "Script",
-            "Quality check",
-        ],
-        "Insert": [
-            "Slide design",
-            "Science lab",
-            "Text",
-            "Rectangle",
-            "Ellipse",
-            "Image",
-            "Import",
-            "Insert or edit equation…",
-            "LaTeX",
-            "Create Manim slide…",
-            "Properties",
-        ],
-        "Narrate": [
-            "Voice Studio",
-            "Teaching assistant",
-            "AI Studio",
-            "Preview voice",
-            "Retake sentence",
-            "Read equation",
-            "Draft scripts",
-            "Voice settings",
-            "Restore script",
-            "Script",
-            "Narrate",
-            "Narrate all slides with scripts…",
-            "|",
-            "Whisper captions for selected clip",
-            "Models",
-        ],
-        "Record": [
-            "Presenter",
-            "Test Wayland",
-            "● Record",
-            "Record from start of slide…",
-            "|",
-            "Import",
-            "Diagnostics",
-        ],
-        "Edit": [
-            "Audio mixer",
-            "Crossfade",
-            "Transcript cuts",
-            "Trim silence",
-            "Enhance voice",
-            "Play / pause",
-            "Play through",
-            "Clip settings",
-            "Marker",
-            "Link",
-            "Ripple delete",
-            "Split",
-            "Detach audio",
-            "Show waveform",
-            "Reduce background noise",
-            "|",
-            "Properties",
-            "Delete layer",
-        ],
-        "Animate": [
-            "Science lab",
-            "Crossfade",
-            "Clip settings",
-            "Set keyframe",
-            "Clear keys",
-            "Slide fade",
-            "Suggest animation…",
-            "Set or remove animation…",
-            "Create Manim slide…",
-        ],
-        "Review": [
-            "Project tools",
-            "Instructor drafts",
-            "Performance",
-            "Quality check",
-            "Diagnostics",
-            "Models",
-            "Versions",
-            "Recover",
-            "Save as",
-        ],
-        "Publish": [
-            "Publishing center",
-            "Lecture Director",
-            "Export queue",
-            "Courses",
-            "Performance",
-            "Produce lecture",
-            "Chapters",
-            "Export SRT",
-            "Quality check",
-            "Save",
-            "Export MP4",
-        ],
-    }
     from .design import Tool, icon
     from .welcome import prefs, show_start
 
     w.dark = False
     w.ribbon = QTabBar()
+    w.ribbon.setStyleSheet("QTabBar::tab {padding:6px 7px;font-size:13px}")
     w.ribbon.setExpanding(False)
+    w.ribbon.setElideMode(Qt.ElideNone)
     w.ribbon.setDrawBase(False)
     w.tools = QStackedWidget()
-    for group, items in groups.items():
-        w.ribbon.addTab(group)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        page = QWidget()
-        row = QHBoxLayout(page)
-        row.setContentsMargins(10, 3, 10, 4)
-        row.setSpacing(2)
-        for label in items:
-            if label == "|":
-                sep = QFrame()
-                sep.setFrameShape(QFrame.VLine)
-                row.addWidget(sep)
-                continue
-            act = w.commands[label]
-            b = Tool(label)
-            friendly = {"↑": "Move slide up", "↓": "Move slide down"}.get(label, label)
-            b.setAccessibleName(friendly)
-            b.setToolTip(friendly + "  " + act.shortcut().toString())
-            b.clicked.connect(lambda _, a=act: a.trigger())
-            if label in ["Produce lecture", "Narrate", "● Record", "Export MP4"]:
-                b.setObjectName("primary")
-            row.addWidget(b)
-        row.addStretch()
-        scroll.setWidget(page)
-        w.tools.addWidget(scroll)
+    from . import workspace
 
-    def switch(i):
-        w.tools.setCurrentIndex(i)
-        group = w.ribbon.tabText(i)
-        if group in ("Insert", "Edit", "Animate"):
-            w.inspector.setCurrentIndex(1)
-        elif group in ("Home", "Narrate", "Record"):
-            w.inspector.setCurrentIndex(0)
-
-    w.ribbon.currentChanged.connect(switch)
+    w.left, w.right = docks["Slides"], props
+    workspace.build(w)
     w.bar.hide()
     top = QToolBar()
     top.setMovable(False)
@@ -660,11 +509,12 @@ def setup_professional(w):
     start.setAccessibleName("Project dashboard")
     start.clicked.connect(lambda: show_start(w))
     head.addWidget(start)
-    brand = QLabel(" SlideStudio  1.7  ")
+    brand = QLabel(" SlideStudio  2.0 ")
     brand.setStyleSheet(
         "background:#243e89;color:white;padding:6px;border-radius:6px;font-size:15px;font-weight:bold"
     )
     head.addWidget(brand)
+
     head.addWidget(w.ribbon, 1)
     export = QPushButton("Export MP4")
     export.setIcon(icon("export", "white"))
@@ -693,12 +543,13 @@ def setup_professional(w):
     head.addWidget(export)
     head.addSpacing(10)
     layout.addLayout(head)
-    w.tools.setFixedHeight(80)
+    w.tools.setFixedHeight(74)
     layout.addWidget(w.tools)
     host.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     top.addWidget(host)
     w.top = top
     academic_ui.workspace(w, head, theme)
+    workspace.panels(w)
     for action in w.bar.actions():
         if action.shortcut():
             w.addAction(action)
@@ -751,14 +602,14 @@ def setup_professional(w):
         lambda: QMessageBox.about(
             w,
             "SlideStudio Professional",
-            "SlideStudio Professional 1.7.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
+            "SlideStudio Professional 2.0.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
         ),
     )
 
 
 def quick_start(w):
     d = QDialog(w)
-    d.setWindowTitle("Getting started • SlideStudio 1.7.0")
+    d.setWindowTitle("Getting started • SlideStudio 2.0.0")
     d.resize(560, 380)
     layout = QVBoxLayout(d)
     info = QTextBrowser()
@@ -780,18 +631,28 @@ def quick_start(w):
     d.deleteLater()
 
 
+STYLE += """
+QPushButton#documentButton {padding:3px 7px;font-size:12px}
+QTabBar#documents::tab {font-size:12px;padding:4px 10px}
+QLabel#groupName {font-size:10px;letter-spacing:1px;color:#777}
+QTabWidget#inspector QTabBar::tab {font-size:12px;padding:7px 3px}
+QToolBar QToolButton {padding:3px}
+QToolBar QToolButton:hover {background:#797979}
+"""
 DARK = """
 QMenu,QToolButton,QTableWidget,QHeaderView::section {background:#282828;color:#efefef}
-QToolButton {padding:4px 12px;border:1px solid #505050;border-radius:4px}
+QToolButton {padding:3px 6px;border:1px solid #505050;border-radius:4px}
 QToolButton:hover,QMenuBar::item:selected,QMenu::item:selected {background:#454545;color:white}
 QToolButton::menu-button {width:13px}
 QToolButton::menu-indicator {subcontrol-position:right center}
+QLabel#groupName {color:#b0b0b0}
 QWidget,QMainWindow,QTabBar::tab {background:#222222;color:#ededed}
 QDockWidget::title,QToolBar,QMenuBar,QMenuBar::item {background:#191919;color:#d9d9d9}
 QLabel#heading,QTabBar::tab:selected {color:#f4f4f4}
 QPushButton,QComboBox,QListWidget,QTreeWidget,QLineEdit,QPlainTextEdit,QSpinBox,QDoubleSpinBox {background:#303030;color:#fafafa;border:1px solid #484848;selection-background-color:#3558a9;selection-color:white}
 QPushButton:hover,QListWidget::item:selected {background:#454545;color:white}
-QPushButton#primary {background:#365ed4}
+QPushButton:checked {border:1px solid #62dab8;color:#62dab8}
+QPushButton#primary {background:#62dab8;color:#122b22} QPushButton#primary:hover {background:#87e7ca;color:#122b22} QTabBar::tab:selected {border-color:#62dab8}
 QSlider::groove:horizontal {background:#494949}
 QMainWindow::separator,QScrollBar:horizontal {background:#111111}
 QTabBar::tab:hover,QListWidget::item:selected {background:#404040;color:white}

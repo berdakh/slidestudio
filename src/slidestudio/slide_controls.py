@@ -61,6 +61,10 @@ def sidebar(w):
     row.addWidget(choices)
     menu = w.slide_layouts = QMenu(choices)
     choices.setMenu(menu)
+    w.pin = QPushButton("Pin")
+    w.pin.setCheckable(True)
+    w.pin.setToolTip("Keep this inspector tab when the ribbon changes")
+    row.addWidget(w.pin)
 
     def insert(name):
         w.stop()
@@ -107,6 +111,9 @@ class InlineText(QPlainTextEdit):
         self.setStyleSheet(
             f'QPlainTextEdit {{background: white; color: #152648; border: 2px solid #3765ed; font: bold {size}px "DejaVu Sans";}}'
         )
+        from .typography import apply
+
+        apply(self.document(), obj)
         self.setGeometry(bounds.adjusted(-3, -3, 3, 3).intersected(w.canvas.rect()))
         self.show()
         self.setFocus()
@@ -133,6 +140,14 @@ class InlineText(QPlainTextEdit):
         return super().event(event)
 
     def keyPressEvent(self, event):
+        if (
+            event.key() in (Qt.Key_B, Qt.Key_I, Qt.Key_U)
+            and event.modifiers() == Qt.ControlModifier
+        ):
+            from .typography import decorate
+
+            decorate(self, event.key())
+            return
         if event.key() == Qt.Key_S and event.modifiers() == Qt.ControlModifier:
             self.finish()
             self.w.save()
@@ -163,11 +178,23 @@ class InlineText(QPlainTextEdit):
         self.deleteLater()
         w, o = self.w, self.obj
         w.statusBar().clearMessage()
-        if apply and w.s is self.page and not o["locked"] and value != o["text"]:
+        from .typography import capture
+
+        runs = capture(self.document())
+        if (
+            apply
+            and w.s is self.page
+            and not o["locked"]
+            and (value != o["text"] or runs != o.get("runs", []))
+        ):
             w.before()
             if o["text"] == w.s["title"] and value.strip():
                 w.s["title"] = value.strip().splitlines()[0][:80]
             o["text"] = value
+            if runs:
+                o["runs"] = runs
+            else:
+                o.pop("runs", None)
             w.redraw()
 
 
