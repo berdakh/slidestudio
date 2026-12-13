@@ -23,6 +23,10 @@ def test_menu_bar(qtbot, tmp_path, monkeypatch):
     w.compact_button.setChecked(False)
     w.menu_button.click()
     assert w.menuBar().isHidden() and w.menu_button.isVisible()
+    w.change("new")
+    QTest.keyClick(w, Qt.Key_Z, Qt.ControlModifier)
+    assert len(w.slides) == 1
+    w.confirm = lambda: True
     QTest.keyClick(w, Qt.Key_F1, Qt.ControlModifier)
     assert w.tools.isHidden()
     QTest.keyClick(w, Qt.Key_M, Qt.ControlModifier | Qt.ShiftModifier)

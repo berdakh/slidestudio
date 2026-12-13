@@ -366,7 +366,13 @@ def setup(w):
     w.ribbon.tabBarDoubleClicked.connect(lambda i: compact.toggle())
     w.menuBar().setCornerWidget(strip, Qt.TopRightCorner)
 
-    # Keep both shortcuts reachable even when the menu corner widget is hidden.
+    # Qt disables shortcuts owned only by hidden menus. Associate the same
+    # actions with the window so Save, Undo and other bindings remain active.
+    for menu in w.menuBar().findChildren(QMenu):
+        for action in menu.actions():
+            if action.shortcuts() and action not in w.actions():
+                w.addAction(action)
+
     view = next(m for m in w.menus if m.title() == "View")
     view.addSeparator()
     menu_action = w.menu_toggle = view.addAction("Menu bar")
