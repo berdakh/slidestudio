@@ -1,7 +1,7 @@
 import pytest
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QPlainTextEdit
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLabel, QPlainTextEdit
 
 from slidestudio import script_editor, tutorial
 from slidestudio.design import Tool
@@ -64,7 +64,8 @@ def test_guide(editor, qtbot):
     assert w.snapshot() == before
 
 
-def test_edit_script(editor):
+@pytest.mark.parametrize("method", ["keyboard", "keypad", "button"])
+def test_edit_script(editor, method):
     w = editor
     text = "Reward prediction error\n\n• A new point\n" + "long paragraph " * 140
     result = []
@@ -80,18 +81,25 @@ def test_edit_script(editor):
                 any("words" in label.text() for label in d.findChildren(QLabel)),
             )
         )
-        QTest.keyClick(box, Qt.Key_Return, Qt.ControlModifier)
+        if method == "button":
+            d.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok).click()
+        elif method == "keypad":
+            QTest.keyClick(box, Qt.Key_Enter, Qt.ControlModifier | Qt.KeypadModifier)
+        else:
+            QTest.keyClick(box, Qt.Key_Return, Qt.ControlModifier)
 
     QTimer.singleShot(80, apply)
-    QTimer.singleShot(
-        2000,
-        w,
+    guard = QTimer(w)
+    guard.setSingleShot(True)
+    guard.timeout.connect(
         lambda: (
             QApplication.activeModalWidget()
             and QApplication.activeModalWidget().reject()
-        ),
+        )
     )
+    guard.start(5000)
     w.commands["Edit script…"].trigger()
+    guard.stop()
     assert result == [(QPlainTextEdit.WidgetWidth, True)]
     assert w.s["notes"] == text == w.narrator.script.toPlainText()
 

@@ -1,7 +1,7 @@
 """Reusable plain-text editor for notes and long narration prompts."""
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QKeySequence, QShortcut, QTextOption
+from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -9,6 +9,20 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QVBoxLayout,
 )
+
+
+class ScriptBox(QPlainTextEdit):
+    def keyPressEvent(self, event):
+        # Accept the key in the focused editor even before the window manager
+        # activates the dialog's shortcut context.
+        if (
+            event.key() in (Qt.Key_Return, Qt.Key_Enter)
+            and (event.modifiers() & ~Qt.KeypadModifier) == Qt.ControlModifier
+        ):
+            event.accept()
+            self.window().accept()
+            return
+        super().keyPressEvent(event)
 
 
 def edit(w, title, prompt, initial):
@@ -29,7 +43,7 @@ def edit(w, title, prompt, initial):
     heading.setStyleSheet("font-size:18px;font-weight:bold")
     heading.setText(f"Slide {w.i + 1} of {len(w.slides)}   ·   {prompt}")
     layout.addWidget(heading)
-    box = QPlainTextEdit()
+    box = ScriptBox()
     box.setAccessibleName(title)
     box.setLineWrapMode(QPlainTextEdit.WidgetWidth)
     box.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
@@ -71,8 +85,6 @@ def edit(w, title, prompt, initial):
     buttons.accepted.connect(d.accept)
     buttons.rejected.connect(d.reject)
     layout.addWidget(buttons)
-    for seq in ("Ctrl+Return", "Ctrl+Enter"):
-        QShortcut(QKeySequence(seq), d, activated=d.accept)
     box.setFocus()
     accepted = bool(d.exec())
     if not d.isMaximized():
