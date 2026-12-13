@@ -18,6 +18,7 @@ The branch is separate. Installing it replaces the system launcher and package f
 
 - Select an object and open its contextual tab at the end of the ribbon. Double-click text to type. Ctrl+B, Ctrl+I and Ctrl+U format a selection. Text reveal uses the layer style during playback.
 - Use **Presets** to switch between six layouts. **View** provides grid and ruler controls. Ctrl+wheel zooms and middle-drag pans.
+- Toggle the top menu with **Ctrl+Shift+M**, **View → Menu bar** or the **Menu** button on the bottom bar. **Ctrl+F1** independently collapses the ribbon. The menu preference follows you across projects and restarts.
 - **New tab** and **Open tab** keep each project and its undo stack separate. Closing the active project returns to another open project. Select multiple thumbnails with Shift or Ctrl, then drag, duplicate, copy or remove them together.
 - In the right pane, pin the current inspector, search layers or reuse imported media. Use the slide navigator to switch between thumbnails, grid and outline.
 

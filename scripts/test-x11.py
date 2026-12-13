@@ -1,6 +1,7 @@
 """Run only under CI's isolated Xvfb display. No recording is retained."""
 
 import os
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -39,3 +40,19 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     print("X11 screen capture and full decode passed", meta["frames"])
 w.close()
+
+# Run the narrated click sequence in a fresh process with a bounded wait.
+
+with tempfile.TemporaryDirectory() as tmp:
+    subprocess.run(
+        [sys.executable, "tests/test_tab_switch.py", tmp],
+        env={
+            **os.environ,
+            "QT_QPA_PLATFORM": "xcb",
+            "XDG_CONFIG_HOME": tmp + "/cfg",
+            "XDG_STATE_HOME": tmp + "/state",
+        },
+        check=True,
+        timeout=60,
+    )
+    print("X11 narrated new-tab regression passed")

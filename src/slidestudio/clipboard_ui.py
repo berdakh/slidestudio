@@ -353,16 +353,46 @@ def setup(w):
         pm.addAction(dock.toggleViewAction())
     compact = w.compact_button = tool("Hide ribbon")
     compact.setCheckable(True)
-    compact.setShortcut("Ctrl+F1")
+    w.ribbon_shortcut = QShortcut(QKeySequence("Ctrl+F1"), w, activated=compact.toggle)
     compact.setToolTip("Show or hide the command ribbon (Ctrl+F1)")
 
     def collapse(on):
         w.tools.setVisible(not on)
         compact.setText("Show ribbon" if on else "Hide ribbon")
-        compact.setShortcut("Ctrl+F1")
         w.workspace.setValue("compact", on)
 
     compact.toggled.connect(collapse)
     compact.setChecked(w.workspace.value("compact", False, type=bool))
     w.ribbon.tabBarDoubleClicked.connect(lambda i: compact.toggle())
     w.menuBar().setCornerWidget(strip, Qt.TopRightCorner)
+
+    # Keep both shortcuts reachable even when the menu corner widget is hidden.
+    view = next(m for m in w.menus if m.title() == "View")
+    view.addSeparator()
+    menu_action = w.menu_toggle = view.addAction("Menu bar")
+    menu_action.setCheckable(True)
+    menu_action.setShortcut("Ctrl+Shift+M")
+    w.addAction(menu_action)
+    w.commands["Menu bar"] = menu_action
+    button = w.menu_button = QToolButton()
+    button.setDefaultAction(menu_action)
+    button.setText("Menu")
+    button.setAccessibleName("Toggle menu bar")
+    button.setToolTip("Show or hide the top menu bar (Ctrl+Shift+M)")
+    w.statusBar().insertPermanentWidget(0, button)
+
+    def show_menu(visible):
+        from PySide6.QtCore import QSignalBlocker
+
+        w.workspace.setValue("menuVisible", visible)
+        for doc in getattr(w, "documents", [w]):
+            with QSignalBlocker(doc.menu_toggle):
+                doc.menu_toggle.setChecked(visible)
+            doc.menu_button.setChecked(visible)
+            doc.menu_button.setText("Menu" if visible else "Show menu")
+            doc.menuBar().setVisible(visible)
+
+    menu_action.toggled.connect(show_menu)
+    menu_action.setChecked(w.workspace.value("menuVisible", True, type=bool))
+    if not menu_action.isChecked():
+        show_menu(False)

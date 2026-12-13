@@ -126,6 +126,8 @@ class Studio(Editor):
         self.tick.stop()
         for p, a in self.players.values():
             p.stop()
+            p.setAudioOutput(None)
+            p.setSource(QUrl())
             p.deleteLater()
         self.players.clear()
         self.meters.clear()

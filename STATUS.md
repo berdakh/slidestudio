@@ -1,3 +1,7 @@
+# 2.1 narrated tabs and menu visibility
+
+A repeated new-tab click during narration stalled the offscreen Qt editor during audio teardown. The regression test uses two synthetic 90-second tracks, clicks New tab during playback, checks recovery data, switches back and closes the new tab in a subprocess with a timeout. The menu shortcut and separate ribbon shortcut are exercised offscreen. The X11 workflow repeats the tab scenario on Xvfb. These tests do not certify physical audio devices.
+
 # 2.1 Manim installer
 
 The packaged interpreter can default to Clang on a GCC-only system. Manim installation now selects the system GCC and G++ from build-essential for this subprocess only. A local CPython 3.12.16 extension compiled, linked and imported with this configuration. The Linux verification job checks the packaged Manim render.

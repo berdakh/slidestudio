@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -29,20 +29,49 @@ def install(w):
     tabs.setElideMode(Qt.ElideRight)
     tabs.setMinimumWidth(80)
     row.addWidget(tabs, 1)
+    w.tab_buttons = []
     for title, fn in [
         ("+ New tab", lambda: new(w)),
         ("Open tab…", lambda: open_tab(w)),
     ]:
         b = QPushButton(title)
         b.setObjectName("documentButton")
-        b.clicked.connect(fn)
+        w.tab_buttons.append(b)
+        b.clicked.connect(lambda checked=False, action=fn: request(w, action))
         row.addWidget(b)
     stack.addWidget(w.takeCentralWidget(), 1)
     w.setCentralWidget(center)
-    tabs.currentChanged.connect(lambda i: switch(w, i))
-    tabs.tabCloseRequested.connect(lambda i: close(w, i))
+    tabs.currentChanged.connect(lambda i: request(w, lambda: switch(w, i)))
+    tabs.tabCloseRequested.connect(lambda i: request(w, lambda: close(w, i)))
     w.windowTitleChanged.connect(lambda *_: refresh(w))
     refresh(w)
+
+
+def request(w, action):
+    # Let the current mouse event finish and Qt dispose of stopped media
+    # players before showing another window. Never spin a nested event loop.
+    if getattr(w, "changing_tab", False):
+        return
+    w.changing_tab = True
+    w.stop()
+    editor = getattr(w.canvas, "editor", None)
+    if editor is not None:
+        editor.finish()
+    if w.dirty:
+        w.backup()
+    for button in w.tab_buttons:
+        button.setEnabled(False)
+
+    def perform():
+        try:
+            if w.isVisible():
+                action()
+        finally:
+            w.changing_tab = False
+            for button in w.tab_buttons:
+                button.setEnabled(True)
+
+    QTimer.singleShot(0, w, perform)
 
 
 def refresh(w):
@@ -77,6 +106,7 @@ def new(w, path=None):
                 return doc
     from .studio import Studio
 
+    w.stop()
     other = Studio()
     if path:
         other.open_path(str(path))
