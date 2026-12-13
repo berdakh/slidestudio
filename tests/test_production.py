@@ -188,11 +188,11 @@ def test_obsolete_audio_and_conflicts(tmp_path):
 
 
 def test_dark(w):
-    btn = next(b for b in w.findChildren(QPushButton) if b.text() == "Dark mode")
+    btn = next(b for b in w.findChildren(QPushButton) if b.text() == "Light mode")
     btn.click()
-    assert w.dark and btn.text() == "Light mode"
+    assert not w.dark and btn.text() == "Dark mode"
     btn.click()
-    assert not w.dark
+    assert w.dark
 
 
 def test_equation_ui(w, monkeypatch):

@@ -61,10 +61,10 @@ def test_example(editor, example_root):
 
 
 def test_persist_theme(editor, qtbot):
-    next(b for b in editor.findChildren(QPushButton) if b.text() == "Dark mode").click()
+    next(b for b in editor.findChildren(QPushButton) if b.text() == "Light mode").click()
     w = Studio()
     qtbot.addWidget(w)
-    assert w.dark and all(b.dark for b in w.tools.findChildren(Tool))
+    assert not w.dark and all(not b.dark for b in w.tools.findChildren(Tool))
 
 
 def test_recent_cancel(editor, tmp_path):

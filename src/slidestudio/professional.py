@@ -688,7 +688,7 @@ def setup_professional(w):
         w.tracks.viewport().update()
 
     theme.toggled.connect(toggle)
-    theme.setChecked(prefs().value("dark", False, type=bool))
+    theme.setChecked(prefs().value("dark", True, type=bool))
     head.addWidget(theme)
     head.addWidget(export)
     head.addSpacing(10)
