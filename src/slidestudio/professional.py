@@ -152,8 +152,8 @@ class Narrator(QWidget):
         self.bound = None
         self.group = False
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 8, 14, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(14, 3, 14, 3)
+        layout.setSpacing(2)
         self.heading = QLabel()
         self.heading.setObjectName("heading")
         layout.addWidget(self.heading)
@@ -161,7 +161,7 @@ class Narrator(QWidget):
         self.script.setPlaceholderText(
             "Write what the narrator should say on this slide…"
         )
-        self.script.setMinimumHeight(64)
+        self.script.setMinimumHeight(46)
         layout.addWidget(self.script, 1)
         self.script.textChanged.connect(self.changed)
         self.stats = QLabel()
@@ -398,7 +398,8 @@ def setup_professional(w):
     prop_widget.setParent(None)
     w.inspector.addTab(w.narrator, "Narration")
     w.inspector.addTab(prop_widget, "Properties")
-    props.setWidget(w.inspector)
+    from .slide_controls import sidebar
+    props.setWidget(sidebar(w))
     props.setWindowTitle("Slide studio")
     props.setMinimumWidth(312)
     w.resizeDocks([docks["Slides"], props], [248, 335], Qt.Horizontal)
@@ -766,7 +767,7 @@ def quick_start(w):
     <p><b>2. Prepare the script.</b> Edit speaker notes on the right. Review → Models installs optional local AI components.</p>
     <p><b>3. Produce and review.</b> Choose Produce lecture, then check the timing and captions. Review → Quality check lists potential issues.</p>
     <p><b>4. Publish.</b> Save with Ctrl+S and use Export MP4. Keep the whole project folder for future editing.</p>
-    <p><b>Canvas</b> • Shift-click to select several layers and drag to move them. Use the corners to resize and the circle to rotate. Hold Shift for proportional sizing or 15° turns. Alt bypasses alignment guides.</p>
+    <p><b>Canvas</b> • Double-click text to edit. Click outside or use Ctrl+Enter to apply, Esc to cancel. Use New Slide or Layout above Narration. Shift-click to select several layers and drag to move them. Use the corners to resize and the circle to rotate. Hold Shift for proportional sizing or 15° turns. Alt bypasses alignment guides.</p>
     <p><b>Timeline</b> • L locks, M mutes and S solos. Double-click a visual clip to add a keyframe. Drag its diamond to retime it or right-click it to remove it. Workspace → Send timeline to display lets you choose a monitor.</p>
     <p><b>AI Studio</b> • Add slides or saved projects, select voice and subtitles, then choose an output folder. Reuse the same folder for incremental builds. Review AI drafts and transcriptions before sharing.</p>
     <p><b>Courses</b> • Save a semester folder, import produced lectures and review quiz drafts. Export student SCORM and instructor XML separately. Insert → LaTeX uses optional TeX Live.</p>

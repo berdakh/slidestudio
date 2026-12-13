@@ -285,6 +285,9 @@ class Studio(Editor):
         super().reset(d, root, saved)
 
     def closeEvent(self, e):
+        editor = getattr(self.canvas, "editor", None)
+        if editor is not None:
+            editor.finish()
         if getattr(self, "job", None) or (
             hasattr(self, "exports") and self.exports.waiting
         ):

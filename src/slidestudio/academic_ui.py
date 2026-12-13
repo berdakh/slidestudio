@@ -133,7 +133,8 @@ def workspace(w, head, theme):
             if a not in w.actions():
                 w.addAction(a)
     baseline = w.saveState()
-    menu = w.menuBar().addMenu("Workspace")
+    menu = w.workspace_menu
+    menu.addSeparator()
     search = button("Find   Ctrl+K", lambda: palette(w))
     search.setAccessibleName("Find a command")
     head.addWidget(search)
@@ -183,7 +184,8 @@ def workspace(w, head, theme):
     contrast.setChecked(prefs.value("contrast", False, type=bool))
     menu.addSeparator()
     for dock in w.findChildren(QDockWidget):
-        menu.addAction(dock.toggleViewAction())
+        if dock.toggleViewAction() not in menu.actions():
+            menu.addAction(dock.toggleViewAction())
 
 
 def science(w):

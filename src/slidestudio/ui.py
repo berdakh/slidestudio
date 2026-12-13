@@ -13,6 +13,11 @@ class Canvas(QWidget):
         self.win = win
         self.setMinimumSize(320, 180)
 
+    def mouseDoubleClickEvent(self, event):
+        from .slide_controls import edit_text
+        if event.button() == Qt.LeftButton:
+            edit_text(self.win, event)
+
     def paintEvent(self, e):
         p = QPainter(self)
         p.fillRect(

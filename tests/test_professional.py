@@ -322,3 +322,49 @@ for f in (socket.AF_INET,socket.AF_INET6):
  raise AssertionError('IP socket unexpectedly allowed')
 """
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_workspace_and_layouts(win, qtbot):
+    menus = [a for a in win.menuBar().actions() if a.text() == "Workspace"]
+    assert len(menus) == 1
+    labels = [a.text() for a in menus[0].menu().actions()]
+    assert "Detach timeline" in labels and "Save layout" in labels
+    assert labels.count("Timeline") == 1
+    win.s["bg"] = "#161e3b"
+    qtbot.mouseClick(win.add_slide_button, Qt.LeftButton)
+    assert win.i == 1 and len(win.layers) == 2
+    assert win.layers[0]["color"] == "#ffffff"
+    for action, count in zip(win.slide_layouts.actions(), (2, 2, 3, 1, 0)):
+        action.trigger()
+        assert len(win.layers) == count
+        db.validate(win.data)
+        win.history(False)
+        assert win.i == 1
+
+
+def test_inline_template(win, qtbot):
+    from slidestudio import welcome
+    welcome.template(win, False, "Engineering")
+    win.nav.setCurrentRow(2)
+    qtbot.wait(60)
+    def click(o):
+        p = win.canvas.origin + QPoint(o["x"]+55, o["y"]+60) * win.canvas.scale
+        qtbot.mouseDClick(win.canvas, Qt.LeftButton, pos=p.toPoint())
+        return win.canvas.editor
+    edit = click(win.layers[2])
+    qtbot.keyClicks(edit, "New simulation")
+    qtbot.keyClick(edit, Qt.Key_Return, Qt.ControlModifier)
+    assert win.s["title"] == win.layers[2]["text"] == "New simulation"
+    win.history(False)
+    assert win.s["title"] == "Simulation"
+    edit = click(win.layers[3])
+    qtbot.keyClicks(edit, "discard")
+    qtbot.keyClick(edit, Qt.Key_Escape)
+    assert win.layers[3]["text"] == "Add your main point here"
+    edit = click(win.layers[3])
+    qtbot.keyClicks(edit, "First")
+    qtbot.keyClick(edit, Qt.Key_Return)
+    qtbot.keyClicks(edit, "Second")
+    qtbot.mouseClick(win.add_slide_button, Qt.LeftButton)
+    assert win.slides[2]["layers"][3]["text"] == "First\nSecond"
+    assert win.i == 3 and len(win.slides) == 5
