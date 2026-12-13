@@ -64,6 +64,8 @@ class Studio(Editor):
         from .professional import setup_professional
 
         setup_professional(self)
+        from . import clipboard_ui
+        clipboard_ui.setup(self)
 
     def eventFilter(self, watched, event):
         if (

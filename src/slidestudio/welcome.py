@@ -141,7 +141,7 @@ class Start(QDialog):
         self.settings = prefs()
         self.pins = self.settings.value("pins", [], type=list)
         self.recent = self.settings.value("recent", [], type=list)
-        accent = "#9ec1ff" if w.dark else "#2857d3"
+        accent = "#eeeeee" if w.dark else "#2857d3"
         outer = QVBoxLayout(self)
         outer.setContentsMargins(28, 22, 28, 22)
         outer.setSpacing(14)
@@ -173,9 +173,11 @@ class Start(QDialog):
             layout.addWidget(b)
             return b
 
+        from .starter import open_sample
+        action(top,"Open starter project  •  15 s",lambda:open_sample(w)).setObjectName("primary")
         action(top, "Back to editor", self.reject)
         outer.addWidget(
-            heading("Start a lecture", 30, "#e7efff" if w.dark else "#13284e")
+            heading("Start a lecture", 30, "#ffffff" if w.dark else "#13284e")
         )
         row = QHBoxLayout()
         outer.addLayout(row)

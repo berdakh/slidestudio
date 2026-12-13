@@ -43,7 +43,7 @@ def run(w, request, callback):
         if getattr(w, "ai_device", "auto") == "cpu":
             env.insert("SLIDESTUDIO_AI", "cpu")
         process.setProcessEnvironment(env)
-        if mode == "course":
+        if mode in ("course", "snapshots"):
             env.insert("QT_QPA_PLATFORM", "offscreen")
             process.setProcessEnvironment(env)
         if mode in ("draft", "produce", "audit", "course", "presenter"):

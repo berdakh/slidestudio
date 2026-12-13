@@ -121,7 +121,7 @@ class Tool(QPushButton):
 
     def recolor(self, dark):
         self.dark = dark
-        c = "#95baff" if dark else "#2855ce"
+        c = "#dedede" if dark else "#2855ce"
         if self.kind in ("magic", "mic", "audio"):
             c = "#c8a3ff" if dark else "#7741c7"
         if self.kind == "trash" or self.text() == "● Record":
@@ -135,12 +135,12 @@ class Tool(QPushButton):
         p.setRenderHint(QPainter.Antialiasing)
         if self.underMouse() or self.hasFocus() or self.isDown():
             p.setPen(QColor("#6396ff") if self.hasFocus() else Qt.NoPen)
-            p.setBrush(QColor("#314667" if self.dark else "#e5eeff"))
+            p.setBrush(QColor("#414141" if self.dark else "#e5eeff"))
             p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 8, 8)
         self.icon().paint(p, (self.width() - 24) // 2, 7, 24, 24)
         f = p.font()
         f.setPixelSize(12)
         p.setFont(f)
-        p.setPen(QColor("#ebf2ff" if self.dark else "#243650"))
+        p.setPen(QColor("#eeeeee" if self.dark else "#243650"))
         p.drawText(0, 33, self.width(), 24, Qt.AlignCenter, self.caption)
         p.end()

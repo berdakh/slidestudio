@@ -39,7 +39,7 @@ class Ruler(QWidget):
         w = self.w
         p = QPainter(self)
         x, k, first = w.lanes.mapping()
-        p.setPen(QColor("#adbee0" if getattr(w, "dark", False) else "#526684"))
+        p.setPen(QColor("#bbbbbb" if getattr(w, "dark", False) else "#526684"))
         p.drawText(10, 18, "LAYER   /   " + str(len(w.layers)))
         step = next(
             (
@@ -167,14 +167,14 @@ class Lanes(QStyledItemDelegate):
         p.fillRect(
             r,
             QColor(
-                ("#324b74" if idx.row() == w.index else "#1d2c43")
+                ("#414141" if idx.row() == w.index else "#242424")
                 if dark
                 else "#eaf0ff"
                 if idx.row() == w.index
                 else "#ffffff"
             ),
         )
-        p.setPen(QColor("#d8e6ff" if dark else "#2e4361"))
+        p.setPen(QColor("#eeeeee" if dark else "#2e4361"))
         title = (
             ("Linked · " if o.get("group") else "")
             + ("Solo · " if o.get("solo") else "")
@@ -200,7 +200,7 @@ class Lanes(QStyledItemDelegate):
                 QColor(
                     ("#455ed1", "#b93856", "#087767")[i]
                     if on
-                    else "#334865"
+                    else "#383838"
                     if dark
                     else "#e4ecf7"
                 )
@@ -210,7 +210,7 @@ class Lanes(QStyledItemDelegate):
             p.drawText(box, Qt.AlignCenter, label)
         p.setClipRect(x, r.y(), r.width() - x, r.height())
         p.fillRect(
-            x, r.y(), r.width() - x, 49, QColor("#101c30" if dark else "#eef2fa")
+            x, r.y(), r.width() - x, 49, QColor("#161616" if dark else "#eef2fa")
         )
         a = x + (o["start"] - first) * k
         b = a + k * o["length"]
@@ -223,12 +223,12 @@ class Lanes(QStyledItemDelegate):
                 if o.get("tool") == "Laser"
                 else "#a1e3ce"
                 if audio
-                else "#c1d2ff"
+                else ("#686868" if dark else "#c1d2ff")
             )
             if not o["hidden"]
             else QColor("#cdd3df")
         )
-        p.setPen(QColor("#4363cf" if idx.row() == w.index else "#96abc3"))
+        p.setPen(QColor("#4363cf" if idx.row() == w.index else ("#858585" if dark else "#96abc3")))
         p.drawRoundedRect(QRectF(a, r.y() + 3, max(2, b - a), 44), 5, 5)
         if o.get("times"):
             p.setPen(QColor("#197261"))

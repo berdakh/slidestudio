@@ -80,7 +80,9 @@ class Tile(QRunnable):
                     d.clear()
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
-        self.bus.ready.emit(self.key, result)
+        from shiboken6 import isValid
+        if isValid(self.bus):
+            self.bus.ready.emit(self.key, result)
 
 
 class Tiles(QObject):

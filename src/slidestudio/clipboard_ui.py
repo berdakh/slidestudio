@@ -1,0 +1,267 @@
+"""Canvas, thumbnail and clipboard commands for the active project."""
+
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PySide6.QtCore import QMimeData, Qt, QPointF
+from PySide6.QtGui import QImage, QColor, QKeySequence, QShortcut
+from PySide6.QtWidgets import QApplication, QMenu
+from . import persistence as db, slide_io
+from .domain import layer, duplicate, uid
+from .handles import active, evaluate, rect, transform, lens
+from .slide_controls import InlineText
+
+MIME = "application/x-slidestudio-selection"
+
+
+def selected(w):
+    return w.handles.objects() or ([w.obj] if w.obj else [])
+
+
+def remove(w, items):
+    if not items or any(o["locked"] for o in items):
+        return
+    ids = {o["id"] for o in items}
+    w.before()
+    w.layers[:] = [o for o in w.layers if o["id"] not in ids]
+    w.refresh()
+
+
+def copy(w, page=False, cut=False):
+    w.stop()
+    items = selected(w)
+    if not page and (not items or (cut and any(o["locked"] for o in items))):
+        return
+    token = uid().encode()
+    mime = QMimeData()
+    mime.setData(MIME, token)
+    if page:
+        mime.setText(w.s["title"])
+    elif len(items) == 1 and items[0]["kind"] == "Image" and items[0]["asset"]:
+        mime.setImageData(
+            QImage(str(w.root / w.data["assets"][items[0]["asset"]]["path"]))
+        )
+    else:
+        mime.setText("\n".join(o["text"] for o in items if o["kind"] == "Text"))
+    w.clipboard_data = (token, w.data["id"], page, deepcopy(w.s if page else items))
+    QApplication.clipboard().setMimeData(mime)
+    if cut:
+        if page:
+            w.change("remove")
+        else:
+            remove(w, items)
+
+
+def paste(w):
+    w.stop()
+    m = QApplication.clipboard().mimeData()
+    if not m:
+        return
+    saved = getattr(w, "clipboard_data", None)
+    if saved and bytes(m.data(MIME)) == saved[0] and saved[1] == w.data["id"]:
+        _, _, page, items = saved
+        copies = duplicate(items if page else dict(w.s, layers=items))
+        if any(
+            o["asset"] and o["asset"] not in w.data["assets"] for o in copies["layers"]
+        ):
+            return w.error("The source media is unavailable. Copy the item again.")
+        w.before()
+        if page:
+            w.i += 1
+            w.slides.insert(w.i, copies)
+        else:
+            groups = {}
+            for o in copies["layers"]:
+                if o.get("group"):
+                    o["group"] = groups.setdefault(o["group"], uid())
+                if o["kind"] in ("Text", "Rectangle", "Ellipse", "Image"):
+                    for obj in [o, *o.get("keys", [])]:
+                        if obj["x"] + obj["w"] + 24 <= 1920:
+                            obj["x"] += 24
+                        if obj["y"] + obj["h"] + 24 <= 1080:
+                            obj["y"] += 24
+                w.s["frames"] = max(w.s["frames"], o["start"] + o["length"])
+                w.layers.append(o)
+        w.refresh()
+        return
+    image = QApplication.clipboard().image() if m.hasImage() else QImage()
+    if image.isNull() and m.hasUrls():
+        for url in m.urls():
+            if url.isLocalFile():
+                image = QImage(url.toLocalFile())
+                if not image.isNull():
+                    break
+    if not image.isNull():
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp) / "Clipboard.png"
+            if not image.save(str(p)):
+                return w.error("Cannot save clipboard image.")
+            size = image.size().scaled(1440, 810, Qt.KeepAspectRatio)
+            key = db.ingest(w.root, p, w.data, {})
+            w.insert(
+                dict(
+                    layer("Image", "Pasted image"),
+                    asset=key,
+                    w=max(1, size.width()),
+                    h=max(1, size.height()),
+                    x=(1920 - size.width()) // 2,
+                    y=(1080 - size.height()) // 2,
+                )
+            )
+    elif m.hasText() and m.text().strip():
+        insert_text(w, m.text())
+    else:
+        w.statusBar().showMessage("Copy a slide, object, image or text first.", 4000)
+
+
+def insert_text(w, text="Your text"):
+    color = "#ffffff" if QColor(w.s["bg"]).lightness() < 128 else "#182848"
+    w.insert(dict(layer(text=text), size=54, h=450, y=300, color=color))
+
+
+def slides_menu(w, menu):
+    menu.addAction("New slide", w.add_slide_button.click)
+    menu.addMenu(w.slide_layouts)
+    menu.addAction("Video on new slide…", lambda: w.add_media(True))
+    menu.addAction("Import slides…", lambda: slide_io.import_slides(w))
+    export = menu.addMenu("Export slides")
+    for ext, label in ((".png", "PNG"), (".pptx", "PowerPoint"), (".pdf", "PDF")):
+        export.addAction(
+            "Current slide • " + label,
+            lambda checked=False, e=ext: slide_io.export_slides(w, e, True),
+        )
+        if ext != ".png":
+            export.addAction(
+                "All slides • " + label,
+                lambda checked=False, e=ext: slide_io.export_slides(w, e, False),
+            )
+    export.addAction("Video…", w.publish)
+
+
+def context(w, page, pos):
+    w.stop()
+    parent = w.nav.viewport() if page else w.canvas
+    if page:
+        row = w.nav.indexAt(pos).row()
+        if row >= 0:
+            w.nav.setCurrentRow(row)
+    else:
+        point = (QPointF(pos) - w.canvas.origin) / w.canvas.scale
+        for i in reversed(range(len(w.layers))):
+            o = w.layers[i]
+            if not active(o, w.t):
+                continue
+            v = evaluate(o, w.t)
+            tr = transform(v, w.t) * lens(w, o)
+            if rect(v).contains(tr.inverted()[0].map(point)):
+                if o["id"] not in w.handles.ids:
+                    w.tracks.setCurrentRow(i)
+                break
+        else:
+            w.tracks.setCurrentRow(-1)
+    menu = QMenu(parent)
+    if page or w.obj:
+        menu.addAction("Cut", lambda: copy(w, page, True)).setEnabled(
+            page or not w.obj["locked"]
+        )
+        menu.addAction("Copy", lambda: copy(w, page))
+    menu.addAction("Paste", lambda: paste(w))
+    if page:
+        menu.addAction("Duplicate slide", lambda: w.change("copy"))
+        menu.addAction("Delete slide", lambda: w.change("remove"))
+    else:
+        o = w.obj
+        if o:
+            if o["kind"] == "Text" and not o["locked"]:
+
+                def edit():
+                    v = evaluate(o, w.t)
+                    r = (transform(v, w.t) * lens(w, o)).mapRect(rect(v))
+                    r.moveTopLeft(w.canvas.origin + r.topLeft() * w.canvas.scale)
+                    r.setSize(r.size() * w.canvas.scale)
+                    w.canvas.editor = InlineText(w, o, r.toAlignedRect())
+
+                menu.addAction("Edit text", edit)
+            if o.get("formula"):
+                menu.addAction(
+                    "Edit equation…",
+                    w.commands[
+                        "LaTeX" if o.get("latex") else "Insert or edit equation…"
+                    ].trigger,
+                )
+            if o["kind"] == "Video":
+                menu.addAction("Detach audio", w.detach_audio)
+            menu.addAction("Bring forward", lambda: w.move(1))
+            menu.addAction("Send backward", lambda: w.move(-1))
+            menu.addAction(
+                "Delete selection", lambda: remove(w, selected(w))
+            ).setEnabled(not o["locked"])
+        menu.addSeparator()
+        menu.addAction("Insert text box", lambda: insert_text(w))
+        menu.addAction("Insert image…", w.import_image)
+        menu.addAction("Video on this slide…", lambda: w.add_media(False))
+        menu.addAction("Slide background…", lambda: w.color(True))
+    menu.addSeparator()
+    slides_menu(w, menu)
+    menu.exec(parent.mapToGlobal(pos))
+    menu.deleteLater()
+
+
+def setup(w):
+    w.slide_layouts.setTitle("New slide with layout")
+    w.canvas.setFocusPolicy(Qt.StrongFocus)
+    for widget, page in ((w.canvas, False), (w.nav, True)):
+        widget.setContextMenuPolicy(Qt.CustomContextMenu)
+        widget.customContextMenuRequested.connect(
+            lambda pos, p=page: context(w, p, pos)
+        )
+        for key, fn in (
+            ("Ctrl+C", lambda p=page: copy(w, p)),
+            ("Ctrl+X", lambda p=page: copy(w, p, True)),
+            ("Ctrl+V", lambda: paste(w)),
+        ):
+            shortcut = QShortcut(QKeySequence(key), widget)
+            shortcut.setContext(Qt.WidgetShortcut)
+            shortcut.activated.connect(fn)
+    file_menu = next(m for m in w.menus if m.title() == "File")
+    file_menu.addSeparator()
+    slides_menu(w, file_menu)
+    from PySide6.QtWidgets import QWidget, QHBoxLayout, QToolButton, QDockWidget
+
+    strip = w.corner_strip = QWidget(w.menuBar())
+    row = QHBoxLayout(strip)
+    row.setContentsMargins(0, 0, 6, 0)
+    row.setSpacing(4)
+
+    def tool(label):
+        b = QToolButton()
+        b.setText(label)
+        b.setAccessibleName(label)
+        row.addWidget(b)
+        return b
+
+    new = tool("＋ New Slide")
+    new.setMenu(w.slide_layouts)
+    new.setPopupMode(QToolButton.MenuButtonPopup)
+    new.clicked.connect(w.add_slide_button.click)
+    panels = tool("Panels")
+    pm = QMenu(panels)
+    panels.setMenu(pm)
+    panels.setPopupMode(QToolButton.InstantPopup)
+    for dock in w.findChildren(QDockWidget):
+        pm.addAction(dock.toggleViewAction())
+    compact = w.compact_button = tool("Hide ribbon")
+    compact.setCheckable(True)
+    compact.setShortcut("Ctrl+F1")
+    compact.setToolTip("Show or hide the command ribbon (Ctrl+F1)")
+
+    def collapse(on):
+        w.tools.setVisible(not on)
+        compact.setText("Show ribbon" if on else "Hide ribbon")
+        compact.setShortcut("Ctrl+F1")
+        w.workspace.setValue("compact", on)
+
+    compact.toggled.connect(collapse)
+    compact.setChecked(w.workspace.value("compact", False, type=bool))
+    w.ribbon.tabBarDoubleClicked.connect(lambda i: compact.toggle())
+    w.menuBar().setCornerWidget(strip, Qt.TopRightCorner)

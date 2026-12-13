@@ -209,14 +209,8 @@ def setup(w):
         old = w.obj if w.obj and w.obj.get("formula") else None
         if old and old["locked"]:
             return w.error("Unlock the equation first.")
-        expr, ok = QInputDialog.getText(
-            w,
-            "Equation",
-            "LaTeX math expression, no dollar signs"
-            if latex
-            else "MathText, without dollar signs",
-            text=old["formula"] if old else r"E=hf",
-        )
+        from .slide_controls import equation_editor
+        expr, ok = equation_editor(w, latex, old["formula"] if old else "E=hf")
         if not ok or not expr.strip():
             return
 

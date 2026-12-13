@@ -22,7 +22,7 @@ class Canvas(QWidget):
         p = QPainter(self)
         p.fillRect(
             self.rect(),
-            QColor("#0d1522" if getattr(self.win, "dark", False) else "#dfe5ef"),
+            QColor("#141414" if getattr(self.win, "dark", False) else "#dfe5ef"),
         )
         self.scale = min((self.width() - 36) / 1920, (self.height() - 36) / 1080)
         self.origin = QPointF(

@@ -682,7 +682,7 @@ def setup_professional(w):
         w.setStyleSheet(STYLE + (DARK if enabled else ""))
         brand.setStyleSheet(
             "font-size:16px;font-weight:bold;color:"
-            + ("#a2c6ff" if enabled else "#2d46a4")
+            + ("#eeeeee" if enabled else "#2d46a4")
         )
         w.canvas.update()
         w.tracks.viewport().update()
@@ -781,13 +781,18 @@ def quick_start(w):
 
 
 DARK = """
-QWidget,QMainWindow,QTabBar::tab {background:#141f31;color:#d9e6fc}
-QDockWidget::title,QToolBar,QMenuBar,QMenuBar::item {background:#0f1826;color:#bed3f3}
-QLabel#heading,QTabBar::tab:selected {color:#91baff}
-QPushButton,QComboBox,QListWidget,QTreeWidget,QLineEdit,QPlainTextEdit,QSpinBox,QDoubleSpinBox {background:#20314a;color:#ebf3ff;border:1px solid #374f6f;selection-background-color:#3558a9;selection-color:white}
-QPushButton:hover,QListWidget::item:selected {background:#324c78;color:white}
+QMenu,QToolButton,QTableWidget,QHeaderView::section {background:#282828;color:#efefef}
+QToolButton {padding:4px 12px;border:1px solid #505050;border-radius:4px}
+QToolButton:hover,QMenuBar::item:selected,QMenu::item:selected {background:#454545;color:white}
+QToolButton::menu-button {width:13px}
+QToolButton::menu-indicator {subcontrol-position:right center}
+QWidget,QMainWindow,QTabBar::tab {background:#222222;color:#ededed}
+QDockWidget::title,QToolBar,QMenuBar,QMenuBar::item {background:#191919;color:#d9d9d9}
+QLabel#heading,QTabBar::tab:selected {color:#f4f4f4}
+QPushButton,QComboBox,QListWidget,QTreeWidget,QLineEdit,QPlainTextEdit,QSpinBox,QDoubleSpinBox {background:#303030;color:#fafafa;border:1px solid #484848;selection-background-color:#3558a9;selection-color:white}
+QPushButton:hover,QListWidget::item:selected {background:#454545;color:white}
 QPushButton#primary {background:#365ed4}
-QSlider::groove:horizontal {background:#354765}
-QMainWindow::separator,QScrollBar:horizontal {background:#0c1626}
-QTabBar::tab:hover,QListWidget::item:selected {background:#284068;color:white}
+QSlider::groove:horizontal {background:#494949}
+QMainWindow::separator,QScrollBar:horizontal {background:#111111}
+QTabBar::tab:hover,QListWidget::item:selected {background:#404040;color:white}
 """

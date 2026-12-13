@@ -142,7 +142,7 @@ def test_real_latex(tmp_path, qtbot, monkeypatch):
     w.confirm = lambda: True
     w.error = lambda msg: pytest.fail(str(msg))
     formula = r"X_k=\sum_{n=0}^{N-1} x_n e^{-i 2\pi k n/N}"
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (formula, True))
+    monkeypatch.setattr("slidestudio.slide_controls.equation_editor", lambda *a, **k: (formula, True))
     w.commands["LaTeX"].trigger()
     assert w.obj["formula"] == formula and w.obj["latex"]
     assert db.check_assets(w.root, w.data) == 1

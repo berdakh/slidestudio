@@ -146,6 +146,9 @@ def deck(folder, path, editable=False):
 
 
 def process(mode, folder, **args):
+    if mode == "snapshots":
+        from .slide_io import snapshots
+        return snapshots(**args)
     if mode == "lab_match":
         from .lab import EXAMPLES
         from .ai import animate

@@ -1,9 +1,17 @@
 """Slide layout gallery and on-canvas text editing."""
+
 from shiboken6 import isValid
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QMenu, QPlainTextEdit,
-    QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QMenu,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 from .domain import layer, slide, duplicate
 from .handles import active, evaluate, lens, rect, transform
 
@@ -12,12 +20,18 @@ def new_layout(w, name):
     source = w.s
     s = slide()
     s["bg"] = source["bg"]
-    s["layers"] = duplicate(dict(source, layers=[o for o in source["layers"] if o.get("master")]))["layers"]
+    s["layers"] = duplicate(
+        dict(source, layers=[o for o in source["layers"] if o.get("master")])
+    )["layers"]
     for o in s["layers"]:
         o.update(start=0, offset=0, length=s["frames"])
     fg = "#ffffff" if QColor(s["bg"]).lightness() < 128 else "#17284b"
+
     def text(value, x, y, width, height, size):
-        s["layers"].append(dict(layer(text=value), x=x, y=y, w=width, h=height, size=size, color=fg))
+        s["layers"].append(
+            dict(layer(text=value), x=x, y=y, w=width, h=height, size=size, color=fg)
+        )
+
     if name != "Blank":
         s["title"] = "Slide title"
         cover = name == "Title slide"
@@ -47,6 +61,7 @@ def sidebar(w):
     row.addWidget(choices)
     menu = w.slide_layouts = QMenu(choices)
     choices.setMenu(menu)
+
     def insert(name):
         w.stop()
         s = new_layout(w, name)
@@ -54,18 +69,30 @@ def sidebar(w):
         w.i += 1
         w.slides.insert(w.i, s)
         w.refresh()
+
     w.add_slide_button.clicked.connect(lambda: insert("Title and content"))
-    for name in ("Title and content", "Title slide", "Two columns", "Title only", "Blank"):
+    for name in (
+        "Title and content",
+        "Title slide",
+        "Two columns",
+        "Title only",
+        "Blank",
+    ):
         pix = QPixmap(64, 40)
         pix.fill(QColor("#e4ebff"))
         with QPainter(pix) as p:
             p.setWindow(0, 0, 1920, 1080)
             for o in new_layout(w, name)["layers"]:
                 if not o.get("master"):
-                    p.fillRect(rect(o), QColor("#3856c9" if o["size"] > 70 else "#9eb5ee"))
-        menu.addAction(QIcon(pix), name).triggered.connect(lambda checked=False, n=name: insert(n))
+                    p.fillRect(
+                        rect(o), QColor("#3856c9" if o["size"] > 70 else "#9eb5ee")
+                    )
+        menu.addAction(QIcon(pix), name).triggered.connect(
+            lambda checked=False, n=name: insert(n)
+        )
     menu.addSeparator()
     menu.addAction("Duplicate current slide", lambda: w.change("copy"))
+    menu.addAction("Video on new slide…", lambda: w.add_media(True))
     return panel
 
 
@@ -77,17 +104,25 @@ class InlineText(QPlainTextEdit):
         self.setAccessibleName("Edit slide text")
         self.setPlainText(obj["text"])
         size = max(14, round(obj["size"] * w.canvas.scale))
-        self.setStyleSheet(f'QPlainTextEdit {{background: white; color: #152648; border: 2px solid #3765ed; font: bold {size}px "DejaVu Sans";}}')
-        self.setGeometry(bounds.adjusted(-3,-3,3,3).intersected(w.canvas.rect()))
+        self.setStyleSheet(
+            f'QPlainTextEdit {{background: white; color: #152648; border: 2px solid #3765ed; font: bold {size}px "DejaVu Sans";}}'
+        )
+        self.setGeometry(bounds.adjusted(-3, -3, 3, 3).intersected(w.canvas.rect()))
         self.show()
         self.setFocus()
         self.selectAll()
         QApplication.instance().installEventFilter(self)
-        w.statusBar().showMessage("Enter for a new line   •   Ctrl+Enter to apply   •   Esc to cancel")
+        w.statusBar().showMessage(
+            "Enter for a new line   •   Ctrl+Enter to apply   •   Esc to cancel"
+        )
 
     def eventFilter(self, watched, event):
         if event.type() == QEvent.MouseButtonPress and isinstance(watched, QWidget):
-            if watched is not self and not self.isAncestorOf(watched) and watched.window() is self.window():
+            if (
+                watched is not self
+                and not self.isAncestorOf(watched)
+                and watched.window() is self.window()
+            ):
                 self.finish()
         return super().eventFilter(watched, event)
 
@@ -104,7 +139,10 @@ class InlineText(QPlainTextEdit):
             return
         if event.key() == Qt.Key_Escape:
             self.finish(False)
-        elif event.key() in (Qt.Key_Return, Qt.Key_Enter) and event.modifiers() & Qt.ControlModifier:
+        elif (
+            event.key() in (Qt.Key_Return, Qt.Key_Enter)
+            and event.modifiers() & Qt.ControlModifier
+        ):
             self.finish()
         else:
             super().keyPressEvent(event)
@@ -153,3 +191,49 @@ def edit_text(w, event):
         bounds.setSize(bounds.size() * w.canvas.scale)
         w.canvas.editor = InlineText(w, o, bounds.toAlignedRect())
         return
+
+
+def equation_editor(w, latex, initial):
+    from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel
+
+    dialog = QDialog(w)
+    dialog.setWindowTitle("LaTeX equation" if latex else "MathText equation")
+    dialog.resize(840, 430)
+    dialog.setSizeGripEnabled(True)
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(
+        QLabel("Paste one math expression. Line breaks are combined when rendering.")
+    )
+    box = QPlainTextEdit(initial)
+    box.setStyleSheet(
+        "QPlainTextEdit { font: 19px 'DejaVu Sans Mono'; padding: 12px; }"
+    )
+    box.setAccessibleName("Equation source")
+    box.setTabChangesFocus(True)
+    layout.addWidget(box, 1)
+    row = QHBoxLayout()
+    layout.addLayout(row)
+    for title, fn in (
+        ("Paste", box.paste),
+        ("Select all", box.selectAll),
+        ("Clear", box.clear),
+    ):
+        button = QPushButton(title)
+        button.setAutoDefault(False)
+        button.clicked.connect(fn)
+        row.addWidget(button)
+    row.addStretch()
+    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons.button(QDialogButtonBox.Ok).setText("Apply equation")
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    row.addWidget(buttons)
+    box.selectAll()
+    box.setFocus()
+    ok = dialog.exec()
+    text = box.toPlainText().strip()
+    for start, end in [(r"\[", r"\]"), (r"\(", r"\)"), ("$$", "$$"), ("$", "$")]:
+        if text.startswith(start) and text.endswith(end):
+            text = text[len(start) : -len(end)].strip()
+            break
+    return " ".join(text.splitlines()).replace("\t", " "), ok
