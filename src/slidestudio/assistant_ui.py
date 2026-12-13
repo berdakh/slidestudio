@@ -1,7 +1,7 @@
 import json, sys, tempfile
 from . import script_editor
 from pathlib import Path
-from PySide6.QtCore import QProcess, Qt, QProcessEnvironment
+from PySide6.QtCore import QProcess, Qt, QProcessEnvironment, QTimer, QElapsedTimer
 from PySide6.QtWidgets import QInputDialog, QProgressDialog, QMessageBox
 from .domain import layer
 from .ai import effects, root
@@ -38,7 +38,13 @@ def run(w, request, callback):
         path = Path(folder)
         (path / "request.json").write_text(json.dumps(request))
         dialog = QProgressDialog("Processing locally…", "Cancel", 0, 0, w)
-        dialog.setWindowTitle("SlideStudio • Local AI")
+        elapsed = QElapsedTimer()
+        elapsed.start()
+        timer = QTimer(dialog)
+        timer.timeout.connect(lambda: dialog.setWindowTitle(
+            f"SlideStudio • Local task • {elapsed.elapsed() // 1000} s"))
+        timer.start(1000)
+        dialog.setWindowTitle("SlideStudio • Local task")
         process = QProcess()
         env = QProcessEnvironment.systemEnvironment()
         if getattr(w, "ai_device", "auto") == "cpu":
@@ -47,7 +53,7 @@ def run(w, request, callback):
         if mode in ("course", "snapshots"):
             env.insert("QT_QPA_PLATFORM", "offscreen")
             process.setProcessEnvironment(env)
-        if mode in ("draft", "produce", "audit", "course", "presenter"):
+        if mode in ("draft", "produce", "audit", "course", "presenter", "batch", "deck"):
             process.readyReadStandardOutput.connect(
                 lambda: dialog.setLabelText(
                     bytes(process.readAllStandardOutput())
@@ -58,8 +64,12 @@ def run(w, request, callback):
         process.finished.connect(lambda *args: dialog.accept())
         process.start(sys.executable, ["-m", "slidestudio.ai", folder])
         if not process.waitForStarted():
+            dialog.deleteLater()
             return w.error(process.errorString())
-        if not dialog.exec():
+        accepted = dialog.exec()
+        timer.stop()
+        dialog.deleteLater()
+        if not accepted:
             process.kill()
             process.waitForFinished()
             return

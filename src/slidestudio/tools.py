@@ -73,6 +73,7 @@ def deck(folder, path, editable=False):
             "Page count changed during conversion. Export a PDF to preserve slide order."
         )
     for i in range(count):
+        print(f"Importing slide {i + 1} of {count}", flush=True)
         s = slide()
         s.update(title=f"Slide {i + 1}", notes="", deck=True)
         if ppt:
@@ -216,6 +217,7 @@ def process(mode, folder, **args):
         from .ai import narrate
 
         for i, text in enumerate(args["scripts"]):
+            print(f"Narrating slide {i + 1} of {len(args['scripts'])}", flush=True)
             narrate(
                 text,
                 args["voice"],

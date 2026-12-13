@@ -3,7 +3,7 @@ from .studio import Studio, QApplication
 
 def main():
     import sys, os
-    from .diagnostic_log import enable
+    from .diagnostic_log import enable, watch
 
     from .x11 import configure
     configure(sys.argv)
@@ -20,6 +20,7 @@ def main():
 
     identity = "slidestudio-professional"
     app = QApplication([identity])
+    watch(app)
     app.setApplicationName(identity)
     app.setApplicationDisplayName("SlideStudio Professional")
     app.setDesktopFileName(identity)

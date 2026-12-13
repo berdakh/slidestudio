@@ -479,3 +479,4 @@ describe("Assign shortcut", "Bind the chosen key combination to the selected com
 describe("Run", "Run the selected command in the editor.")
 describe("Hide", "Hide this window without stopping the current task.")
 describe("Browse", "Choose a path using the file picker.")
+describe("System health and recovery", "Check memory, delayed responses and export jobs, or reopen an autosaved lecture.")

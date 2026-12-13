@@ -1,3 +1,11 @@
+# 2.1 Linux reliability checks
+
+Support targets are Pop!_OS 22.04 and Ubuntu 22.04 on x86-64. The Ubuntu workflow exercises a virtual X11 display. Physical camera and microphone timing, Wayland portal approval, GPU encoding and model inference on a particular laptop need separate hardware checks.
+
+On a local CPU-only Linux worker, a 50-slide alternating dark/light presentation passed background, transparent text box and shape pixel checks in both editable and LibreOffice-rendered modes. A 13-slide H.264/AAC export passed all 13 flash and tone onset checks. Local tests also exercised an interrupted save, interrupted media copy, a damaged latest draft and fallback to the previous draft.
+
+A synthetic 180-second recording during a simultaneous CPU HD encode had a nine-frame endpoint spread. That exceeds our six-frame target. The editor now warns on this condition and keeps the original clips. Endpoint spread is a duration check, separate from the export flash and tone test. Run the capture check separately before recording important work.
+
 # 2.1 workspace help and script editor
 
 Tests cover the full ribbon toggle, keyboard restoration, saved preferences, tutorial search and navigation, hover text, and editing notes with Apply, Cancel and Undo. Long text dialogs share an editor sized to the available screen. Layout measurements are from Qt offscreen rendering.

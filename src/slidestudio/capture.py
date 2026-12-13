@@ -177,9 +177,11 @@ def insert_segments(w, segments, base, corner, inks=None, replace=False):
     staged = {"assets": {}}
     clips = []
     cursor = base
+    spread = 0
     for segment_no, segment in enumerate(segments):
         group = uid()
         end = cursor
+        ends = []
         for kind, path, offset in segment:
             meta = media.probe(path)
             key = db.ingest(w.root, path, staged, meta)
@@ -192,7 +194,10 @@ def insert_segments(w, segments, base, corner, inks=None, replace=False):
                     y=1030 - o["h"] if "Bottom" in corner else 50,
                 )
             clips.append(o)
-            end = max(end, o["start"] + o["length"])
+            ends.append(o["start"] + o["length"])
+            end = max(end, ends[-1])
+        if ends:
+            spread = max(spread, max(ends) - min(ends))
         if inks:
             for stroke in inks[segment_no]:
                 duration = (
@@ -224,6 +229,11 @@ def insert_segments(w, segments, base, corner, inks=None, replace=False):
     w.index = len(w.layers) - 1
     w.redraw()
     w.backup()
+    if spread > 6:
+        w.statusBar().showMessage(
+            f"Recording tracks end up to {spread} frames apart. Check sync before export. Originals kept.",
+            20000,
+        )
 
 
 class Recorder(QDialog):

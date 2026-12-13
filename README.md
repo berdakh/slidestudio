@@ -1,5 +1,11 @@
 # SlideStudio Professional 2.1.0 • Linux x86-64
 
+## Linux health and recovery
+
+On Pop!_OS 22.04 or Ubuntu 22.04, open **Help → System health and recovery** for editor memory use, queued exports, saved versions and recoverable drafts. The window refreshes counters every two seconds. Click **Refresh drafts** to rescan. **Copy system summary** copies only the counters, runtime versions and display backend shown above the buttons. No project text, paths or logs are copied. Nothing is uploaded.
+
+A delayed editor heartbeat of ten seconds or longer is recorded locally in the editor log. This helps diagnose stalls and does not restart the editor. If a recording ends with more than six frames between the shortest and longest track endpoints, review the timeline before publishing. Different end times alone do not measure lip sync.
+
 ## Learn the workspace
 
 Open **Help → Tutorial and command guide** (Shift+F1) for 12 short lessons. Search by command or topic while keeping the editor available. Hover over a ribbon control or menu command for a hint. F1 still opens Quick start.
@@ -227,11 +233,12 @@ The package upgrades the existing application and uses a separate app-1.1 runtim
 
 The repository includes the Python modules, tests, dependency lock, launcher and packaging scripts. Use an x86-64 Linux system with CPython 3.12. The included wheel hashes target this platform. The source installation steps appear below. Build with `bash scripts/build-deb.sh`, then check the package with `bash scripts/test-deb.sh`. Run `bash scripts/test.sh` for the core suite or add `--ai` after setting up the models.
 
-With the prepared environment, run the Full HD test from the source directory. Choose a new output filename. It cycles the same three narrated example topics with timed reveals and stepwise progress animation for an hour.
+With the prepared environment, run the Full HD test from the source directory. Choose a new output filename. It cycles three example topics with timed reveals, a white flash and a synthetic tone every six seconds for one hour. No sample WAV or model weights are needed. A successful run checks 108,000 frames, 50 chapter starts and all 600 tone onsets within one frame of their matching flash. The extra chapter check samples each image and verifies audio levels.
 
 ```sh
 export QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD/src"
 .venv/bin/python scripts/full_hd.py lecture-1080p.mp4
+.venv/bin/python scripts/check_hour.py lecture-1080p.mp4
 ```
 
 ## 0.9 • Performance

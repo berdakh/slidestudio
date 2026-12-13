@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-22.04
-    timeout-minutes: 40
+    timeout-minutes: 100
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -21,17 +21,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libseccomp2 libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libpulse0 fonts-dejavu-core squashfs-tools xvfb xauth libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libx11-xcb1
-      - run: |
+      - name: Offline editor and media tests
+        id: suite
+        run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes -r scripts/runtime.lock
           .venv/bin/python -m pip install '.[test]'
-          bash scripts/test.sh
+          PYTEST_ADDOPTS="--junitxml=$RUNNER_TEMP/results.xml" bash scripts/test.sh
       - name: X11 desktop, recording and decode
+        id: desktop
         run: |
           export SLIDESTUDIO_TEST_XVFB=1 XDG_SESSION_TYPE=x11
           xvfb-run -a -s "-screen 0 1600x900x24 -nolisten tcp" .venv/bin/python -m slidestudio --x11 --desktop-check
           xvfb-run -a -s "-screen 0 1600x900x24 -nolisten tcp" .venv/bin/python scripts/test-x11.py
-      - if: github.event_name != 'pull_request'
+      - name: Debian and AppImage installation
+        id: packages
+        if: github.event_name != 'pull_request'
         run: |
           BUILD_APPIMAGE=1 ./install.sh --build-only
           bash scripts/test-deb.sh
@@ -45,7 +50,8 @@ jobs:
           cp ../SlideStudio-2.1.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)
       - name: Test optional AI runtimes and render Manim in the installed Debian package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/v2-professional'
+        id: optional
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/v2-professional'
         run: |
           sudo apt-get install -y --no-install-recommends pciutils build-essential pkg-config libcairo2-dev libpango1.0-dev libsndfile1 espeak-ng
           export XDG_DATA_HOME="$RUNNER_TEMP/setup-check"
@@ -59,3 +65,31 @@ jobs:
           path: dist/
           retention-days: 7
           compression-level: 0
+      - name: Three-minute synthetic recording
+        id: capture
+        if: github.event_name != 'pull_request'
+        run: .venv/bin/python scripts/soak.py
+      - name: One hour of 1080p video, chapters and sync
+        id: hour
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          .venv/bin/python scripts/full_hd.py "$RUNNER_TEMP/lecture.mp4"
+          .venv/bin/python scripts/check_hour.py "$RUNNER_TEMP/lecture.mp4"
+      - name: Linux verification summary
+        if: always()
+        run: |
+          {
+            echo '## Ubuntu 22.04 verification'
+            echo '| Check | Result |'
+            echo '| --- | --- |'
+            echo '| Offline tests | ${{ steps.suite.outcome }} |'
+            echo '| Virtual X11 recording and tabs | ${{ steps.desktop.outcome }} |'
+            echo '| Debian and AppImage | ${{ steps.packages.outcome }} |'
+            echo '| Optional runtimes and Manim | ${{ steps.optional.outcome }} |'
+            echo '| Three-minute simulated recording | ${{ steps.capture.outcome }} |'
+            echo '| 60-minute HD export and sync | ${{ steps.hour.outcome }} |'
+            echo
+            if test -f "$RUNNER_TEMP/results.xml"; then
+              python -c 'import sys, xml.etree.ElementTree as ET; print(ET.parse(sys.argv[1]).find("testsuite").attrib)' "$RUNNER_TEMP/results.xml"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

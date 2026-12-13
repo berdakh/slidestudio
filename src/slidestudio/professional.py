@@ -23,9 +23,18 @@ def recover(w, startup=False):
         0,
         False,
     )
-    if not ok or not w.confirm():
+    if ok:
+        restore_draft(w, Path(choice))
+
+
+def restore_draft(w, root):
+    from . import documents
+    for i, other in enumerate(w.documents):
+        if other is not w and other.root.resolve() == root.resolve():
+            documents.request(w, lambda: documents.switch(w, i))
+            return
+    if not w.confirm():
         return
-    root = Path(choice)
     try:
         source, data = db.recoverable(root)
         w.reset(data, root, (root / "manifest.json").exists())
@@ -603,6 +612,9 @@ def setup_professional(w):
     settings_menu.addAction(w.commands["Performance"])
     settings_menu.addAction(w.commands["Models"])
     help_menu = w.help_menu = w.menuBar().addMenu("Help")
+    from .reliability import show_health
+    title = "System health and recovery"
+    w.commands[title] = help_menu.addAction(title, lambda: show_health(w))
     help_menu.addAction("Quick start", lambda: quick_start(w), "F1")
     help_menu.addAction(
         "About SlideStudio",
