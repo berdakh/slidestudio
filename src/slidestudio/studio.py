@@ -70,6 +70,9 @@ class Studio(Editor):
         from . import documents
 
         documents.install(self)
+        from . import tutorial
+
+        tutorial.install(self)
 
     def eventFilter(self, watched, event):
         if (

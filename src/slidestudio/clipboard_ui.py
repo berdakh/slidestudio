@@ -299,6 +299,11 @@ def context(w, page, pos):
         menu.addAction("Slide background…", lambda: w.color(True))
     menu.addSeparator()
     slides_menu(w, menu)
+    from .tutorial import menu_tips
+
+    menu_tips(menu)
+    for submenu in menu.findChildren(QMenu):
+        menu_tips(submenu)
     menu.exec(parent.mapToGlobal(pos))
     menu.deleteLater()
 
@@ -351,14 +356,14 @@ def setup(w):
     panels.setPopupMode(QToolButton.InstantPopup)
     for dock in w.findChildren(QDockWidget):
         pm.addAction(dock.toggleViewAction())
-    compact = w.compact_button = tool("Hide ribbon")
+    compact = w.compact_button = tool("Tabs only")
     compact.setCheckable(True)
     w.ribbon_shortcut = QShortcut(QKeySequence("Ctrl+F1"), w, activated=compact.toggle)
     compact.setToolTip("Show or hide the command ribbon (Ctrl+F1)")
 
     def collapse(on):
         w.tools.setVisible(not on)
-        compact.setText("Show ribbon" if on else "Hide ribbon")
+        compact.setText("Expand ribbon" if on else "Tabs only")
         w.workspace.setValue("compact", on)
 
     compact.toggled.connect(collapse)
@@ -402,3 +407,34 @@ def setup(w):
     menu_action.setChecked(w.workspace.value("menuVisible", True, type=bool))
     if not menu_action.isChecked():
         show_menu(False)
+
+    # The whole toolbar includes the tab names, branding and the command strip.
+    # The dock's own action also follows layout restores and F11 focus mode.
+    w.top.setWindowTitle("Ribbon")
+    ribbon = w.full_ribbon = w.top.toggleViewAction()
+    ribbon.setShortcut("Ctrl+Shift+R")
+    view.addAction(ribbon)
+    w.addAction(ribbon)
+    w.commands["Ribbon"] = ribbon
+    toggle = w.ribbon_button = QToolButton()
+    toggle.setDefaultAction(ribbon)
+    toggle.setAccessibleName("Toggle entire ribbon")
+    toggle.setToolTip("Hide or show the entire ribbon (Ctrl+Shift+R)")
+    w.statusBar().insertPermanentWidget(1, toggle)
+
+    def sync_ribbon(visible):
+        w.workspace.setValue("ribbonVisible", visible)
+        for doc in w.documents:
+            if doc is not w and not hasattr(doc, "prior_layout"):
+                doc.top.setVisible(visible)
+
+    ribbon.triggered.connect(sync_ribbon)
+
+    def ribbon_visibility(visible):
+        toggle.setText("Ribbon" if visible else "Show ribbon")
+        compact.setVisible(visible)
+
+    w.top.visibilityChanged.connect(ribbon_visibility)
+    if w.workspace.contains("ribbonVisible"):
+        w.top.setVisible(w.workspace.value("ribbonVisible", True, type=bool))
+    ribbon_visibility(not w.top.isHidden())

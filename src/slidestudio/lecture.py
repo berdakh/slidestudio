@@ -1,4 +1,5 @@
 import shutil, subprocess
+from . import script_editor
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from PySide6.QtGui import QImage
@@ -158,7 +159,7 @@ def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=
 def narrate(w, batch=False):
     w.stop()
     if not batch:
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w,
             "Narration • " + w.s["title"],
             "Script for this slide",
@@ -212,10 +213,10 @@ def setup(w):
 
     def notes():
         w.stop()
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w, "Speaker notes", w.s["title"], w.s.get("notes", "")
         )
-        if ok:
+        if ok and text != w.s.get("notes", ""):
             w.before()
             w.s["notes"] = text
             w.redraw()

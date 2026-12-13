@@ -1,5 +1,6 @@
 """Academic workspaces and local production tools."""
 
+from . import script_editor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtCore import Qt, QSettings
@@ -336,7 +337,7 @@ def drafts(w):
         w, "Instructor drafts", "Select", list(items), 0, False
     )
     if ok:
-        text, ok = QInputDialog.getMultiLineText(w, "Instructor draft", key, items[key])
+        text, ok = script_editor.edit(w, "Instructor draft", key, items[key])
         if ok:
             w.before()
             items[key] = text

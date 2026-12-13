@@ -1,5 +1,6 @@
 """Lecture production commands and nonblocking MP4 rendering."""
 
+from . import script_editor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtCore import QUrl
@@ -161,7 +162,7 @@ def build(w):
 
 def preview(w, voice=None, settings=None):
     lines = prod.sentences(w.s.get("notes", ""))
-    text, ok = QInputDialog.getMultiLineText(
+    text, ok = script_editor.edit(
         w,
         "Preview voice",
         "Sample speech",
@@ -265,7 +266,7 @@ def equation(w):
     )
     if not ok or not expr.strip():
         return
-    words, ok = QInputDialog.getMultiLineText(
+    words, ok = script_editor.edit(
         w,
         "Review spoken equation",
         "Edit before appending to the script",

@@ -1,4 +1,5 @@
 import json, sys, tempfile
+from . import script_editor
 from pathlib import Path
 from PySide6.QtCore import QProcess, Qt, QProcessEnvironment
 from PySide6.QtWidgets import QInputDialog, QProgressDialog, QMessageBox
@@ -118,7 +119,7 @@ def setup(w):
 
     def voice():
         w.stop()
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w,
             "Kokoro",
             "Narration script",

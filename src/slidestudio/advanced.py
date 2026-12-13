@@ -301,7 +301,10 @@ def setup(w):
             key = w.lanes.key_at(o, p.x(), p.y() - w.tracks.visualRect(index).y())
             if key and p.x() >= w.lanes.mapping()[0] and not o["locked"]:
                 m = QMenu(w)
+                from .tutorial import menu_tips
+
                 remove = m.addAction("Remove keyframe")
+                menu_tips(m)
                 if m.exec(w.tracks.viewport().mapToGlobal(p)) == remove:
                     w.before()
                     o["keys"].remove(key)

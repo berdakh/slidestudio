@@ -1,3 +1,7 @@
+# 2.1 workspace help and script editor
+
+Tests cover the full ribbon toggle, keyboard restoration, saved preferences, tutorial search and navigation, hover text, and editing notes with Apply, Cancel and Undo. Long text dialogs share an editor sized to the available screen. Layout measurements are from Qt offscreen rendering.
+
 # 2.1 narrated tabs and menu visibility
 
 A repeated new-tab click during narration stalled the offscreen Qt editor during audio teardown. The regression test uses two synthetic 90-second tracks, clicks New tab during playback, checks recovery data, switches back and closes the new tab in a subprocess with a timeout. The menu shortcut and separate ribbon shortcut are exercised offscreen. The X11 workflow repeats the tab scenario on Xvfb. These tests do not certify physical audio devices.

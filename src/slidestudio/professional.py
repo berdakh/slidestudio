@@ -602,7 +602,7 @@ def setup_professional(w):
     w.commands["GPU and AI Setup"] = settings_menu.addAction("GPU && AI Setup…", lambda: show_setup(w))
     settings_menu.addAction(w.commands["Performance"])
     settings_menu.addAction(w.commands["Models"])
-    help_menu = w.menuBar().addMenu("Help")
+    help_menu = w.help_menu = w.menuBar().addMenu("Help")
     help_menu.addAction("Quick start", lambda: quick_start(w), "F1")
     help_menu.addAction(
         "About SlideStudio",

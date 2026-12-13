@@ -1,5 +1,12 @@
 # SlideStudio Professional 2.1.0 • Linux x86-64
 
+## Learn the workspace
+
+Open **Help → Tutorial and command guide** (Shift+F1) for 12 short lessons. Search by command or topic while keeping the editor available. Hover over a ribbon control or menu command for a hint. F1 still opens Quick start.
+
+- **Lecture → Edit script** opens a resizable writing window. Ctrl+Enter applies changes and Esc cancels. Regenerate existing narration after changing the script.
+- **Ribbon** on the bottom bar or **Ctrl+Shift+R** hides both the tabs and commands. Use the same control to restore them. **Ctrl+F1** collapses just the icons. **Ctrl+Shift+M** toggles the menu separately.
+
 ## Narration pacing and PowerPoint import
 
 In **Narrate → Voice** (Voice settings), set pauses for the current project. The defaults are 0.90 seconds between slides, 0.60 before a new paragraph and 0.35 before a bullet or numbered point. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
