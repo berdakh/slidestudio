@@ -121,3 +121,101 @@ def test_settings(qtbot, monkeypatch, tmp_path):
     assert dialog.mode == "scan"
     dialog.reject()
     w.confirm = lambda: True
+
+
+def test_progress(qtbot, monkeypatch):
+    import json
+    import time
+
+    monkeypatch.setattr(setup_ui.QProcess, "start", lambda *a: None)
+    panel = setup_ui.Setup(None)
+    qtbot.addWidget(panel)
+    panel.consume("› Qwen3 VL files\n".encode())
+    raw = (
+        engine.PROGRESS
+        + json.dumps(["Downloading", "writer/qwen.gguf", 1, 3, 1000000, 4000000])
+        + "\n"
+    ).encode()
+    panel.consume(raw[:20])
+    panel.consume(raw[20:])
+    panel.start_file = time.monotonic() - 5
+    panel.tick()
+    assert panel.progress.value() == 250
+    assert "File ETA" in panel.stats.text()
+    assert "Qwen3 VL" in panel.activity.text()
+    assert "PROGRESS" not in panel.log.toPlainText()
+    panel.last_change -= 20
+    panel.tick()
+    assert "No new data" in panel.stats.text() and "ETA" not in panel.stats.text()
+    panel.transfer("Downloading", "writer/qwen.gguf", 1, 3, 1100000, 0)
+    assert panel.progress.maximum() == 0 and "ETA" not in panel.stats.text()
+    panel.transfer("Verifying", "writer/qwen.gguf", 1, 3, 0, 0)
+    assert "MiB" not in panel.stats.text()
+    panel.finish(0)
+    assert not panel.timer.isActive() and panel.progress.isHidden()
+
+
+def test_transfer_cancel_and_retry(tmp_path, monkeypatch):
+    import hashlib
+    import io
+
+    stop = tmp_path / "stop"
+    monkeypatch.setattr(models, "root", tmp_path)
+    monkeypatch.setattr(models.shutil, "which", lambda _: None)
+    monkeypatch.setitem(models.GROUPS, "Tiny", ("tiny", "", ["test.bin"], ""))
+    payload = b"abc" * 200000
+    monkeypatch.setitem(
+        models.CATALOG,
+        "test.bin",
+        ("https://example.invalid", hashlib.sha256(payload).hexdigest()),
+    )
+
+    def source(*args, **kwargs):
+        stream = io.BytesIO(payload)
+        stream.headers = {"Content-Length": str(len(payload))}
+        return stream
+
+    monkeypatch.setattr(models.urllib.request, "urlopen", source)
+
+    def cancel(stage, file, index, count, done, total):
+        if done:
+            stop.touch()
+
+    with pytest.raises(InterruptedError):
+        models.fetch("Tiny", stop=stop, progress=cancel)
+    assert list(tmp_path.iterdir()) == [stop]
+    stop.unlink()
+    events = []
+    models.fetch("Tiny", stop=stop, progress=lambda *args: events.append(args))
+    assert events[-2][-2:] == (len(payload), len(payload))
+    assert events[-1][0] == "Verifying"
+    assert (tmp_path / "test.bin").read_bytes() == payload
+
+
+def test_curl_transfer(tmp_path, monkeypatch):
+    headers = tmp_path / "headers"
+    headers.write_bytes(
+        b"HTTP/1.1 302 Found\r\nContent-Length: 1\r\n\r\nHTTP/2 200\r\n"
+    )
+    assert models.response_size(headers) == 0
+    headers.write_bytes(
+        b"HTTP/2 302\r\nx-linked-size: 7\r\n\r\nHTTP/2 200\r\ntransfer-encoding: chunked\r\n"
+    )
+    assert models.response_size(headers) == 7
+    fake = tmp_path / "curl"
+    fake.write_text("""#!/bin/sh
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --dump-header) shift; printf 'HTTP/2 200\\r\\ncontent-length: 6\\r\\n\\r\\n' > "$1" ;;
+        -o) shift; printf abc > "$1"; sleep 1; printf def >> "$1" ;;
+    esac
+    shift
+done
+""")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    out = tmp_path / "part"
+    events = []
+    models.download("https://example.invalid", out, lambda *args: events.append(args))
+    assert (3, 6) in events and events[-1] == (6, 6)
+    assert out.read_bytes() == b"abcdef"

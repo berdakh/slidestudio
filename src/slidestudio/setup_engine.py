@@ -1,6 +1,7 @@
 """Process boundary for optional runtime installation, hardware probes and self-tests."""
 
 import fcntl
+import json
 import os
 import shutil
 import subprocess
@@ -199,6 +200,13 @@ def inference(name, folder):
     print(result.stdout.strip().splitlines()[-1])
 
 
+PROGRESS = "SLIDESTUDIO_PROGRESS "
+
+
+def report_progress(*fields):
+    print(PROGRESS + json.dumps(fields), flush=True)
+
+
 def run(mode, stop, approved=()):
     failures = []
 
@@ -208,6 +216,8 @@ def run(mode, stop, approved=()):
         print("\n›", label, flush=True)
         try:
             fn()
+        except InterruptedError:
+            raise
         except (
             OSError,
             RuntimeError,
@@ -271,7 +281,9 @@ def run(mode, stop, approved=()):
         for name in ORDER:
             if name != "Manim" and not step(
                 name + " files",
-                lambda n=name: models.fetch(n, verify=mode != "install"),
+                lambda n=name: models.fetch(
+                    n, verify=mode != "install", stop=stop, progress=report_progress
+                ),
             ):
                 continue
             step(name + " test", lambda n=name: inference(n, folder))
@@ -301,7 +313,7 @@ def main():
         try:
             return run(args.mode, args.stop, args.approved)
         except InterruptedError:
-            print("Stopped after the current step.")
+            print("Stopped. Completed files are kept.")
             return 2
 
 

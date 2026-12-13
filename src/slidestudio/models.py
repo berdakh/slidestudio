@@ -1,8 +1,17 @@
 """Model catalog and verified installer, usable without a running Qt application."""
 
-from pathlib import Path
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
 from importlib.util import find_spec
-import sys, hashlib, json, os, tempfile, urllib.request, subprocess, shutil
+from pathlib import Path
+
 from .ai import root
 
 CATALOG = json.loads(Path(__file__).with_suffix(".json").read_text())
@@ -68,8 +77,100 @@ def available(name):
     )
 
 
-def fetch(name, verify=False):
-    for file in GROUPS[name][2]:
+def response_size(headers):
+    """Read only the last response. Redirect bodies are not the model."""
+    if not headers.exists():
+        return 0
+    raw = headers.read_bytes()
+    final = raw.rsplit(b"HTTP/", 1)[-1].splitlines()
+    if not final or final[0].split()[1:2] != [b"200"]:
+        return 0
+    for line in final[1:]:
+        key, _, value = line.partition(b":")
+        if key.lower() == b"content-length" and value.strip().isdigit():
+            return int(value)
+    # A model host can supply the artifact size on the redirect before a chunked response.
+    for line in reversed(raw.splitlines()):
+        key, _, value = line.partition(b":")
+        if key.lower() == b"x-linked-size" and value.strip().isdigit():
+            return int(value)
+    return 0
+
+
+def download(url, part, update):
+    if shutil.which("curl"):
+        headers = part.with_name("headers")
+        command = [
+            "curl",
+            "-fsSL",
+            "--proto",
+            "=https",
+            "--connect-timeout",
+            "30",
+            "--speed-limit",
+            "1",
+            "--speed-time",
+            "90",
+            "--retry",
+            "2",
+            "--dump-header",
+            str(headers),
+            "-o",
+            str(part),
+            url,
+        ]
+        with subprocess.Popen(command) as proc:
+            try:
+                while proc.poll() is None:
+                    update(
+                        part.stat().st_size if part.exists() else 0,
+                        response_size(headers),
+                    )
+                    try:
+                        proc.wait(timeout=0.4)
+                    except subprocess.TimeoutExpired:
+                        pass
+                if proc.returncode:
+                    raise RuntimeError(
+                        f"Download failed (curl {proc.returncode}). Check your connection and retry."
+                    )
+                update(part.stat().st_size, response_size(headers))
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+        return
+    with urllib.request.urlopen(url, timeout=60) as src, part.open("xb") as dst:
+        total = int(src.headers.get("Content-Length") or 0)
+        while chunk := src.read1(256 * 1024):
+            dst.write(chunk)
+            update(dst.tell(), total)
+        if total and dst.tell() != total:
+            raise RuntimeError("Incomplete download. Check your connection and retry.")
+
+
+def fetch(name, verify=False, *, stop=None, progress=None):
+    files = GROUPS[name][2]
+
+    def check_stop():
+        if stop and stop.exists():
+            raise InterruptedError
+
+    def notify(stage, done=0, total=0):
+        check_stop()
+        if progress:
+            progress(stage, file, index, len(files), done, total)
+
+    def update(done, total):
+        nonlocal last
+        check_stop()
+        now = time.monotonic()
+        if now - last >= 0.3 or (total and done == total):
+            notify("Downloading", done, total)
+            last = now
+
+    for index, file in enumerate(files, 1):
+        last = 0
+        notify("Checking")
         url, expected = CATALOG[file]
         path = root / file
         print("Checking", file, flush=True)
@@ -85,29 +186,9 @@ def fetch(name, verify=False):
         with tempfile.TemporaryDirectory(dir=path.parent) as temp:
             part = Path(temp) / "download"
             print("Downloading", file, flush=True)
-            if shutil.which("curl"):
-                subprocess.run(
-                    [
-                        "curl",
-                        "-fsSL",
-                        "--proto",
-                        "=https",
-                        "--retry",
-                        "2",
-                        "--max-time",
-                        "900",
-                        "-o",
-                        str(part),
-                        url,
-                    ],
-                    check=True,
-                )
-            else:
-                with (
-                    urllib.request.urlopen(url, timeout=180) as src,
-                    part.open("xb") as dst,
-                ):
-                    shutil.copyfileobj(src, dst)
+            notify("Downloading")
+            download(url, part, update)
+            notify("Verifying")
             if digest(part) != expected:
                 raise ValueError("Checksum mismatch for " + file)
             os.link(part, path)

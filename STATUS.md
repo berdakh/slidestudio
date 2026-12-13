@@ -1,3 +1,7 @@
+# 2.1 setup progress
+
+Local tests cover progress messages split across reads, unknown sizes, stalls, redirected responses, cancellation, retry and verification with simulated downloads. Transfer speed and time remaining depend on the network and server. These checks do not download live model weights.
+
 # 2.1 PowerPoint and pacing update
 
 Offline tests use synthetic PPTX files, a deterministic 24 kHz voice and sample-level silence checks. They cover slide master and local backgrounds, transparent shapes, text runs, notes, bullet and paragraph delays, manual overrides, caption positions, retakes and incremental build timing. Model quality and physical desktop devices require separate validation.
