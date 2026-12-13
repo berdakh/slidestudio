@@ -109,6 +109,8 @@ class Studio(Editor):
         self.slider.setRange(0, self.s["frames"] - 1)
         self.slider.setValue(self.t)
         self.slider.blockSignals(False)
+        if hasattr(self,"lanes"):
+            self.lanes.ruler.update()
         self.clock.setText(
             f"{self.t} f   •   {self.t / 30:.2f} / {self.s['frames'] / 30:.2f} s"
         )

@@ -134,14 +134,14 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                 o.get("align"), Qt.AlignLeft
             )
             p.setFont(f)
-            if o.get("runs") and not o.get("reveals"):
+            if (o.get("runs") or o.get("spacing",100)!=100) and not o.get("reveals"):
                 from .typography import draw
 
                 draw(p, o, r, f, align)
             elif o.get("reveals") and len(o["reveals"]) == len(o["text"].splitlines()):
                 lines = o["text"].splitlines()
                 sizes = [
-                    p.boundingRect(r, Qt.TextWordWrap, line or " ").height()
+                    p.boundingRect(r, Qt.TextWordWrap, line or " ").height()*o.get("spacing",100)/100
                     for line in lines
                 ]
                 y = r.center().y() - sum(sizes) / 2

@@ -65,9 +65,21 @@ def decorate(editor, key):
         )
         fmt.setFontWeight(QFont.Normal if bold else QFont.Bold)
     elif key == Qt.Key_I:
-        fmt.setFontItalic(not old.fontItalic())
+        fmt.setFontItalic(
+            not (
+                old.fontItalic()
+                if old.hasProperty(QTextFormat.FontItalic)
+                else editor.obj.get("italic", False)
+            )
+        )
     else:
-        fmt.setFontUnderline(not old.fontUnderline())
+        fmt.setFontUnderline(
+            not (
+                old.fontUnderline()
+                if old.hasProperty(QTextFormat.TextUnderlineStyle)
+                else editor.obj.get("underline", False)
+            )
+        )
     editor.mergeCurrentCharFormat(fmt)
 
 
@@ -83,9 +95,19 @@ def draw(p, o, r, font, align):
     fmt = QTextCharFormat()
     fmt.setForeground(p.pen().color())
     c.mergeCharFormat(fmt)
+    if o.get("spacing", 100) != 100:
+        from PySide6.QtGui import QTextBlockFormat
+
+        block = QTextBlockFormat()
+        block.setLineHeight(o["spacing"], QTextBlockFormat.ProportionalHeight.value)
+        c.mergeBlockFormat(block)
     apply(doc, o)
     p.save()
     p.setClipRect(r, Qt.IntersectClip)
     p.translate(r.x(), r.center().y() - doc.size().height() / 2)
     doc.drawContents(p)
     p.restore()
+
+
+def clear(editor):
+    editor.textCursor().setCharFormat(QTextCharFormat())

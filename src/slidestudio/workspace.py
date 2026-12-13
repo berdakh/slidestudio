@@ -57,7 +57,7 @@ PAGES = {
     "Record": [
         ("Capture", "● Record|Record from start of slide…|Presenter"),
         ("Sources", "Import|Video slide|Media"),
-        ("System", "Test Wayland|Diagnostics"),
+        ("System", "Test X11|Test Wayland|Diagnostics"),
     ],
     "Edit": [
         ("Playback", "Play / pause|Play through|Marker|Jump to marker"),
@@ -201,6 +201,8 @@ def align(w):
         "Bottom",
         "Distribute horizontally",
         "Distribute vertically",
+        "Equal horizontal gaps",
+        "Equal vertical gaps",
     ]
     choice, ok = QInputDialog.getItem(
         w, "Align objects", "Align selection to slide or distribute", choices, 0, False
@@ -208,7 +210,7 @@ def align(w):
     if not ok:
         return
     i = choices.index(choice)
-    x = i in (0, 1, 2, 6)
+    x = i in (0, 1, 2, 6, 8)
     key, size, length = ("x", "w", 1920) if x else ("y", "h", 1080)
     if i >= 6 and len(items) < 3:
         return w.statusBar().showMessage("Shift-select at least three objects")
@@ -216,6 +218,19 @@ def align(w):
     if i < 6:
         for o in items:
             o[key] = round((length - o[size]) * (i % 3) / 2)
+    elif i >= 8:
+        items.sort(key=lambda o: o[key])
+        space = (
+            items[-1][key]
+            + items[-1][size]
+            - items[0][key]
+            - sum(o[size] for o in items)
+        )
+        gap = space / (len(items) - 1)
+        pos = items[0][key]
+        for item in items:
+            item[key] = round(pos)
+            pos += item[size] + gap
     else:
         items.sort(key=lambda o: o[key] + o[size] / 2)
         centers = [o[key] + o[size] / 2 for o in items]
@@ -297,7 +312,16 @@ def commands(w):
                 k: v
                 for k, v in w.obj.items()
                 if k
-                in ("color", "size", "family", "bold", "italic", "underline", "align")
+                in (
+                    "color",
+                    "size",
+                    "family",
+                    "bold",
+                    "italic",
+                    "underline",
+                    "align",
+                    "spacing",
+                )
             }
 
     def crop():
@@ -313,7 +337,7 @@ def commands(w):
             edit(w, crop=value)
 
     def layout():
-        w.slide_layouts.exec(w.mapToGlobal(w.rect().center()))
+        w.gallery.exec(w.mapToGlobal(w.rect().center()))
 
     from PySide6.QtWidgets import QApplication
 
@@ -371,19 +395,10 @@ def commands(w):
     lookup.update(
         {
             "Cut": "split",
-            "Paste": "copy",
             "Copy": "copy",
-            "Layout": "deck",
             "Video slide": "video",
             "Media": "photo",
-            "Layers": "list",
-            "Color": "oval",
-            "Background": "box",
             "Font": "text",
-            "Bold": "text",
-            "Italic": "text",
-            "Underline": "text",
-            "Align": "sliders",
             "Import slides": "folder",
             "Edit equation": "math",
             "Slides PPTX": "deck",
@@ -393,7 +408,6 @@ def commands(w):
             "Lower": "down",
             "Replace": "folder",
             "Fit": "box",
-            "Grid": "box",
             "Rulers": "sliders",
         }
     )
@@ -438,6 +452,11 @@ def page(w, groups):
     host = QWidget()
     row = bar(host)
     for title, labels in groups:
+        if groups is PAGES["Home"] and title == "Insert":
+            from .formatting import FormatBar
+
+            w.formatbar = FormatBar(w)
+            row.addWidget(w.formatbar)
         box = QWidget()
         stack = QVBoxLayout(box)
         stack.setContentsMargins(3, 0, 3, 1)
@@ -575,7 +594,19 @@ def navigation(w):
     nav.setDragDropMode(QAbstractItemView.InternalMove)
     nav.setDefaultDropAction(Qt.MoveAction)
 
+    w.thumb_size = QSlider(Qt.Horizontal)
+    w.thumb_size.setRange(72, 184)
+    w.thumb_size.setValue(w.workspace.value("thumbnailSize", 106, type=int))
+    w.thumb_size.setAccessibleName("Thumbnail width")
+    sizes = QHBoxLayout()
+    sizes.addWidget(QLabel("Size"))
+    sizes.addWidget(w.thumb_size)
+    v.addLayout(sizes)
+
     def display():
+        width = w.thumb_size.value()
+        w.workspace.setValue("thumbnailSize", width)
+        w.thumb_size.setEnabled(w.views.currentIndex() != 2)
         i = w.views.currentIndex()
         nav.setViewMode(QListView.IconMode if i == 1 else QListView.ListMode)
         nav.setMovement(QListView.Static)
@@ -584,14 +615,23 @@ def navigation(w):
         nav.setAcceptDrops(True)
         nav.setDropIndicatorShown(True)
         nav.setResizeMode(QListView.Adjust)
-        nav.setGridSize(QSize(111, 119) if i == 1 else QSize())
+        nav.setGridSize(
+            QSize(width + 10, round(width * 9 / 16) + 66) if i == 1 else QSize()
+        )
         # A zero-sized selected icon makes Qt paint on a null pixmap.
-        nav.setIconSize([QSize(106, 60), QSize(92, 52), QSize(1, 1)][i])
+        nav.setIconSize(
+            [
+                QSize(width, round(width * 9 / 16)),
+                QSize(width, round(width * 9 / 16)),
+                QSize(1, 1),
+            ][i]
+        )
         nav.setWordWrap(True)
         nav.setWrapping(i == 1)
         nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         nav.doItemsLayout()
 
+    w.thumb_size.valueChanged.connect(display)
     w.views.currentIndexChanged.connect(display)
     display()
     w.filter_slides.textChanged.connect(lambda: filter_slides(w))
@@ -609,8 +649,9 @@ def browser(w, assets):
     search = QLineEdit()
     search.setPlaceholderText("Search media" if assets else "Search this slide")
     v.addWidget(search)
-    items = QListWidget()
-    items.setIconSize(QSize(52, 34))
+    from .media_bin import MediaBin, place
+
+    items = MediaBin(w) if assets else QListWidget()
     items.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     v.addWidget(items)
 
@@ -618,6 +659,9 @@ def browser(w, assets):
         for j in range(items.count()):
             o = items.item(j)
             o.setHidden(search.text().casefold() not in o.text().casefold())
+
+        if assets:
+            items.previews()
 
     search.textChanged.connect(find)
     items.filter_rows = find
@@ -627,34 +671,8 @@ def browser(w, assets):
         def insert():
             if not items.currentItem():
                 return
-            key = items.currentItem().data(Qt.UserRole)
-            a = w.data["assets"][key]
-            if "frames" in a:
-                o = media.clip(a, key, a["name"], 0)
-                w.before()
-                w.layers.append(o)
-                w.s["frames"] = max(w.s["frames"], o["length"])
-                w.refresh()
-            else:
-                from PySide6.QtGui import QImageReader
-
-                size = (
-                    QImageReader(str(w.root / a["path"]))
-                    .size()
-                    .scaled(1320, 800, Qt.KeepAspectRatio)
-                )
-                if size.width() < 1:
-                    return w.error("Media unavailable")
-                w.insert(
-                    dict(
-                        domain.layer("Image", a["name"]),
-                        asset=key,
-                        w=size.width(),
-                        h=size.height(),
-                        x=(1920 - size.width()) // 2,
-                        y=(1080 - size.height()) // 2,
-                    )
-                )
+            if not items.currentItem().isHidden():
+                place(w, items.currentItem().data(Qt.UserRole))
 
         items.itemDoubleClicked.connect(lambda _: insert())
         v.addWidget(button("Insert on slide", insert))
@@ -712,7 +730,7 @@ def refresh(w):
                 item.setText(a["name"] + f"\n{a['frames'] / 30:.1f} seconds")
                 item.setIcon(icon("video" if a.get("width") else "audio", "#58bda6"))
             else:
-                item.setIcon(QIcon(str(w.root / a["path"])))
+                item.setIcon(icon("photo", "#5888db"))
             w.library.addItem(item)
         w.library.setCurrentRow(max(0, selected))
         w.library.filter_rows()
@@ -734,6 +752,7 @@ def refresh(w):
 def sync(w):
     if not getattr(w, "workspace_ready", False):
         return
+    w.formatbar.sync()
     o = w.obj
     k = kind(o)
     if k != w.context_kind:
@@ -804,6 +823,7 @@ def panels(w):
     w.selection_name.setObjectName("heading")
     w.props.insertRow(0, w.selection_name)
     w.inspector.currentChanged.connect(lambda: refresh(w))
+    panel_switches(w)
     w.info = QLabel()
     w.statusBar().addPermanentWidget(w.info)
     zoom = QSlider(Qt.Horizontal)
@@ -811,7 +831,7 @@ def panels(w):
     zoom.setRange(30, 300)
     zoom.setValue(100)
     w.canvas.zoom_slider = zoom
-    w.zoom_label = button("Fit", lambda: w.canvas.zoom_to(100))
+    w.zoom_label = button("Fit 100%", lambda: w.canvas.zoom_to(100))
     zoom.valueChanged.connect(w.canvas.zoom_to)
     w.statusBar().addPermanentWidget(zoom)
     w.statusBar().addPermanentWidget(w.zoom_label)
@@ -861,3 +881,29 @@ def quick(w, head):
     w.layouts.setMaximumWidth(135)
     w.layouts.textActivated.connect(lambda n: preset(w, n) if n in PRESETS else None)
     head.addWidget(w.layouts)
+
+
+def inspect_selection(w):
+    if hasattr(w, "pin") and not w.pin.isChecked():
+        w.inspector.setCurrentIndex(1)
+
+
+def panel_switches(w):
+    for title, dock in [
+        ("Slides", w.left),
+        ("Timeline", w.timeline_dock),
+        ("Inspector", w.right),
+    ]:
+        b = QToolButton()
+        b.setText(title)
+        b.setCheckable(True)
+        b.setChecked(not dock.isHidden())
+        b.setAccessibleName("Toggle " + title)
+        b.setToolTip("Show or hide " + title.lower())
+        b.clicked.connect(
+            lambda checked=False, button=b, panel=dock: panel.setVisible(
+                button.isChecked()
+            )
+        )
+        dock.visibilityChanged.connect(b.setChecked)
+        w.statusBar().addPermanentWidget(b)

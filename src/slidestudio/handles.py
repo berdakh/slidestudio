@@ -142,6 +142,9 @@ class Handles:
                     self.ids = ids
                     w.canvas.update()
                     return
+                from .workspace import inspect_selection
+
+                inspect_selection(w)
                 ids.add(o["id"])
                 w.tracks.setCurrentRow(i)
                 self.ids = ids
@@ -180,12 +183,30 @@ class Handles:
             if o["id"] not in self.ids and active(o, w.t)
         ]
         for axis, edges in enumerate(axes(box)):
+            # Equal spacing between the nearest objects on opposite sides.
+            close = [
+                t
+                for t in targets[1:]
+                if t[1 - axis][0] < axes(box)[1 - axis][2]
+                and t[1 - axis][2] > axes(box)[1 - axis][0]
+            ]
+            left = max(
+                (t[axis][2] for t in close if t[axis][2] <= edges[0]), default=None
+            )
+            right = min(
+                (t[axis][0] for t in close if t[axis][0] >= edges[2]), default=None
+            )
             _, diff, x = min(
                 (abs(dst - src), dst - src, dst)
                 for dsts in targets
                 for dst in dsts[axis]
                 for src in edges
             )
+            if left is not None and right is not None:
+                equal = (left + right) / 2 - edges[1]
+                if abs(equal) <= abs(diff) and abs(equal) * w.canvas.scale <= 6:
+                    self.guides.extend([(axis, left), (axis, right)])
+                    diff, x = equal, (left + right) / 2
             if abs(diff) * w.canvas.scale <= 6:
                 self.guides.append((axis, x))
                 delta += QPointF(0, diff) if axis else QPointF(diff, 0)

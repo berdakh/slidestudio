@@ -340,7 +340,9 @@ def setup(w):
 
     quick(w, row)
     new = tool("＋ New Slide")
-    new.setMenu(w.slide_layouts)
+    new.setMenu(w.gallery)
+    new.setVisible(w.right.isHidden())
+    w.right.visibilityChanged.connect(lambda visible:new.setVisible(not visible))
     new.setPopupMode(QToolButton.MenuButtonPopup)
     new.clicked.connect(w.add_slide_button.click)
     panels = tool("Panels")

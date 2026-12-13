@@ -364,10 +364,10 @@ QSlider::sub-page:horizontal {background:#456bea}
 QSlider::handle:horizontal {background:#365acb;width:13px;margin:-4px 0;border-radius:6px}
 QStatusBar {padding:2px}
 QMainWindow::separator {background:#e4eaf4;width:5px;height:5px}
-QDockWidget::title {background:#fff;color:#14284a;padding:9px 14px}
+QDockWidget::title {background:#f3f5f9;color:#14284a;padding:5px 10px}
 QWidget {background:#fff}
-QMenuBar,QMenuBar::item {background:#162740;color:#eef5ff}
-QMenuBar::item:selected {background:#3455ca}
+QMenuBar,QMenuBar::item {background:#f1f4f9;color:#213450}
+QMenuBar::item:selected {background:#3455ca;color:white}
 QTabBar::tab {background:#fff;padding:10px 13px}
 QTabBar::tab:hover {background:#edf3ff}
 QScrollBar:horizontal {height:10px;background:#eef2fa}
@@ -382,7 +382,7 @@ def setup_professional(w):
     w.setStyleSheet(STYLE)
     w.setWindowIcon(QIcon(str(Path(__file__).with_name("slidestudio.svg"))))
     w.resize(1450, 910)
-    w.setWindowTitle("SlideStudio Professional  •  New lecture")
+    w.setWindowTitle("New lecture")
     docks = {dock.windowTitle(): dock for dock in w.findChildren(QDockWidget)}
     w.menus = w.menuBar().findChildren(QMenu)
     w.commands = {a.text(): a for m in w.menus for a in m.actions()}
@@ -406,6 +406,7 @@ def setup_professional(w):
     w.resizeDocks([docks["Slides"], props], [248, 335], Qt.Horizontal)
     w.resizeDocks([docks["Timeline"]], [212], Qt.Vertical)
     from .capture import check_wayland
+    from .x11 import check as check_x11
 
     from . import authoring, production_ui as production
     from . import performance
@@ -455,6 +456,7 @@ def setup_professional(w):
         "Draft scripts": lambda: authoring.write(w),
         "Voice settings": lambda: authoring.settings(w),
         "Restore script": lambda: authoring.restore(w),
+        "Test X11": lambda: check_x11(w),
         "Test Wayland": lambda: check_wayland(w),
         "Quality check": lambda: Inspection(w).exec(),
         "Models": lambda: Manager(w).exec(),
@@ -473,7 +475,7 @@ def setup_professional(w):
     extra.update(academic_ui.actions(w))
     for label, fn in extra.items():
         a = QAction(label, w)
-        a.triggered.connect(lambda _, f=fn: f())
+        a.triggered.connect(lambda checked=False, f=fn: f())
         w.commands[label] = a
     w.commands["Export queue"].setShortcut("Ctrl+Shift+E")
     w.addAction(w.commands["Export queue"])
@@ -509,7 +511,7 @@ def setup_professional(w):
     start.setAccessibleName("Project dashboard")
     start.clicked.connect(lambda: show_start(w))
     head.addWidget(start)
-    brand = QLabel(" SlideStudio  2.0 ")
+    brand = QLabel(" SlideStudio  2.1 ")
     brand.setStyleSheet(
         "background:#243e89;color:white;padding:6px;border-radius:6px;font-size:15px;font-weight:bold"
     )
@@ -520,7 +522,7 @@ def setup_professional(w):
     export.setIcon(icon("export", "white"))
     export.setObjectName("primary")
     export.clicked.connect(w.publish)
-    theme = QPushButton("Dark mode")
+    theme = w.theme_button = QPushButton("Dark mode")
     theme.setCheckable(True)
 
     def toggle(enabled):
@@ -602,14 +604,14 @@ def setup_professional(w):
         lambda: QMessageBox.about(
             w,
             "SlideStudio Professional",
-            "SlideStudio Professional 2.0.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
+            "SlideStudio Professional 2.1.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
         ),
     )
 
 
 def quick_start(w):
     d = QDialog(w)
-    d.setWindowTitle("Getting started • SlideStudio 2.0.0")
+    d.setWindowTitle("Getting started • SlideStudio 2.1.0")
     d.resize(560, 380)
     layout = QVBoxLayout(d)
     info = QTextBrowser()
@@ -637,7 +639,14 @@ QTabBar#documents::tab {font-size:12px;padding:4px 10px}
 QLabel#groupName {font-size:10px;letter-spacing:1px;color:#777}
 QTabWidget#inspector QTabBar::tab {font-size:12px;padding:7px 3px}
 QToolBar QToolButton {padding:3px}
-QToolBar QToolButton:hover {background:#797979}
+QToolButton {padding:3px 5px;border:1px solid #d1d9e5;background:#f9fbff;color:#274269;border-radius:4px}
+QToolButton:hover {background:#e1ebff}
+QToolButton:checked {background:#e0eaff;color:#174dad;border-color:#87a8f3}
+QToolButton:disabled {color:#8794a4}
+QToolButton#formatButton {padding:0px 1px}
+QToolButton#layoutArrow {padding:9px 16px 9px 6px}
+QFrame#selectionTools {border:1px solid #94a3b8;border-radius:5px;background:#f0f3fa}
+QToolBar QToolButton:hover {background:#d6e3fa}
 """
 DARK = """
 QMenu,QToolButton,QTableWidget,QHeaderView::section {background:#282828;color:#efefef}
@@ -653,7 +662,14 @@ QPushButton,QComboBox,QListWidget,QTreeWidget,QLineEdit,QPlainTextEdit,QSpinBox,
 QPushButton:hover,QListWidget::item:selected {background:#454545;color:white}
 QPushButton:checked {border:1px solid #62dab8;color:#62dab8}
 QPushButton#primary {background:#62dab8;color:#122b22} QPushButton#primary:hover {background:#87e7ca;color:#122b22} QTabBar::tab:selected {border-color:#62dab8}
+QToolButton:checked {background:#20473e;color:#97f1d5;border-color:#408d79}
+QToolButton:disabled {color:#8a8a8a}
+QFrame#selectionTools {background:#323232;border-color:#646464}
 QSlider::groove:horizontal {background:#494949}
+QSlider::sub-page:horizontal,QSlider::handle:horizontal {background:#53c7a6}
+QScrollBar::handle:horizontal {background:#737373}
+QListWidget::item:selected {border-color:#62dab8}
+QLineEdit:focus,QPlainTextEdit:focus,QSpinBox:focus {border-color:#62dab8}
 QMainWindow::separator,QScrollBar:horizontal {background:#111111}
 QTabBar::tab:hover,QListWidget::item:selected {background:#404040;color:white}
 """

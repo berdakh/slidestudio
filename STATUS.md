@@ -1,3 +1,9 @@
+# SlideStudio Professional 2.1.0 preview
+
+The 2.1 checks cover layer formatting, floating emphasis, both color themes, pinned inspectors, layout previews, thumbnail size, panel toggles, equal gaps, image placement, X11 selection and monitor offsets. Ubuntu 22.04 CI runs the native desktop check on Xvfb and records and decodes a temporary virtual screen before testing the packages. No test recording is uploaded. See the workflow result for each commit.
+
+The supplied Pop!_OS diagnostics show X11, capture devices and a successful software encoder probe on 2.0. These observations do not verify physical 2.1 desktop permissions, microphone synchronization, cameras, GPU encoding or Wayland portal approval. Optional local model tests require separate weights and runtimes. Long export results below are from 2.0.
+
 # SlideStudio Professional 2.0.0 preview
 
 Native PySide6 workspace on the existing project and rendering engine. The branch adds tests for contextual ribbons, six layouts, small windows, independent projects, clipboard transfer, formatting, zoom, sorting, layers and batch operations. Screenshots use Qt offscreen at 1600 × 1000 and 1366 × 768.

@@ -17,7 +17,7 @@ def enable():
         log.addHandler(handler)
         log.setLevel(logging.INFO)
         log.info(
-            "2.0.0 • Python %s • %s",
+            "2.1.0 • Python %s • %s",
             sys.version.split()[0],
             os.getenv("XDG_SESSION_TYPE", "unknown"),
         )

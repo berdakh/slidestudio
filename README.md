@@ -1,6 +1,6 @@
-# SlideStudio Professional 2.0.0 • Linux x86-64
+# SlideStudio Professional 2.1.0 • Linux x86-64
 
-## Try 2.0 on the preview branch
+## Try 2.1 on the preview branch
 
 Close the app first. From an existing clean clone on main, run this once.
 
@@ -8,12 +8,22 @@ Close the app first. From an existing clean clone on main, run this once.
 cd ~/slidestudio && git fetch origin && git switch feature/v2-professional && ./install.sh
 ```
 
-The branch is separate. Installing it replaces the system launcher and package for 1.7. The 2.0 runtime has its own Python environment. Recheck optional AI components after updating. Work on copies of existing lectures when trying new formatting.
+The branch is separate. Installing it replaces the system launcher and package for earlier releases. The 2.1 runtime has its own Python environment. Recheck optional AI components after updating. Work on copies of existing lectures when trying new formatting.
 
 - Select an object and open its contextual tab at the end of the ribbon. Double-click text to type. Ctrl+B, Ctrl+I and Ctrl+U format a selection. Text reveal uses the layer style during playback.
 - Use **Presets** to switch between six layouts. **View** provides grid and ruler controls. Ctrl+wheel zooms and middle-drag pans.
 - **New tab** and **Open tab** keep each project and its undo stack separate. Closing the active project returns to another open project. Select multiple thumbnails with Shift or Ctrl, then drag, duplicate, copy or remove them together.
 - In the right pane, pin the current inspector, search layers or reuse imported media. Use the slide navigator to switch between thumbnails, grid and outline.
+
+## 2.1 editing and X11
+
+On the preview branch use `git pull --ff-only && ./install.sh`. Launch normally on Pop!_OS 22.04. For an explicit native X11 check run `slidestudio-professional --x11 --desktop-check`. This tests Qt, preview and rendering without recording your screen. Use Record → Test X11 to consent to a one-frame screen test. The frame is discarded. Record lists X11 monitors separately when available. In Wayland sessions launch normally and use the system screen chooser. The launcher does not switch sessions.
+
+- Click an object or timeline clip to inspect it. Pin keeps the current pane open. The three status bar toggles reclaim canvas space, including when the ribbon is hidden. Adjust thumbnails with Size.
+- Use Home for whole-layer type, color, alignment and line spacing. Double-click text and select a range for floating emphasis controls. Ctrl+Enter commits and Escape cancels.
+- Use Layout beside New Slide for visual previews. Blank on the ribbon inserts an empty slide. Shift-select objects and use Align for equal gaps. Alt-drag temporarily bypasses snapping.
+- Media supports dragging an imported item onto the canvas. Movies and sounds appear on their own layers. The timeline shows video thumbnails, attached sound, separate waveforms and a color per clip type.
+- Review → Models installs optional Kokoro and Whisper weights and their Python runtimes including ONNX Runtime. These downloads require internet access. Inference runs locally. Manim is a separate optional dependency for scene rendering.
 
 ## Try the editor
 
@@ -56,7 +66,7 @@ Choose either package. Each contains CPython 3.12.16 and the pinned core wheels.
 ### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-2.0.0-amd64.deb
+sudo apt install ./SlideStudio-2.1.0-amd64.deb
 slidestudio-professional
 ```
 
@@ -66,11 +76,11 @@ The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standa
 
 ```sh
 sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
-chmod +x SlideStudio-2.0.0-x86_64.AppImage
-./SlideStudio-2.0.0-x86_64.AppImage
+chmod +x SlideStudio-2.1.0-x86_64.AppImage
+./SlideStudio-2.1.0-x86_64.AppImage
 ```
 
-If FUSE cannot mount the image, run `./SlideStudio-2.0.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+If FUSE cannot mount the image, run `./SlideStudio-2.1.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
 
 ### Verify your desktop
 

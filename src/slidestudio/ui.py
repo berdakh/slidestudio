@@ -15,13 +15,29 @@ class Canvas(QWidget):
         self.pan = QPointF()
         self.drag_pan = None
         self.setMinimumSize(320, 180)
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self,e):
+        if e.source() is getattr(self.win,"library",None) and e.mimeData().hasFormat("application/x-studio-asset"):
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dropEvent(self,e):
+        if e.source() is self.win.library and e.mimeData().hasFormat("application/x-studio-asset"):
+            from .media_bin import place
+            place(self.win,bytes(e.mimeData().data("application/x-studio-asset")).decode(),self.win.point(e))
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
 
     def zoom_to(self, value):
         self.zoom = value
         if value <= 100:
             self.pan = QPointF()
         self.zoom_slider.setValue(value)
-        self.win.zoom_label.setText("Fit" if value == 100 else f"{value}%")
+        self.win.zoom_label.setText("Fit 100%" if value == 100 else f"{value}%")
         self.update()
 
     def wheelEvent(self, e):
@@ -45,8 +61,9 @@ class Canvas(QWidget):
             self.rect(),
             QColor("#141414" if getattr(self.win, "dark", False) else "#dfe5ef"),
         )
+        margin=36 if getattr(self,"rulers",False) else (12 if self.height()<540 else 22)
         self.scale = (
-            min((self.width() - 36) / 1920, (self.height() - 36) / 1080)
+            min((self.width() - margin) / 1920, (self.height() - margin) / 1080)
             * self.zoom
             / 100
         )
@@ -207,7 +224,7 @@ class Editor(Window):
         self.index = -1
         self.decoder = None
         super().__init__()
-        self.setWindowTitle("SlideStudio • New lecture")
+        self.setWindowTitle("New lecture")
         for group, items in {
             "File": [
                 ("New", self.new, "Ctrl+N"),
@@ -530,7 +547,7 @@ class Editor(Window):
         self.redo_stack.clear()
         self.i = 0
         self.dirty = False
-        self.setWindowTitle("SlideStudio • " + root.name)
+        self.setWindowTitle(root.name if saved else d["title"])
         self.refresh()
         if saved:
             from .welcome import remember
@@ -638,7 +655,7 @@ class Editor(Window):
 
             remember(root, self)
             self.dirty = False
-            self.setWindowTitle("SlideStudio • " + root.name)
+            self.setWindowTitle(root.name)
             self.statusBar().showMessage("Saved to " + str(root))
             return True
         except Exception as e:

@@ -1,6 +1,6 @@
 from pathlib import Path
 import os, subprocess, time, shutil, tempfile, sys, json
-from . import wayland
+from . import wayland, x11
 from PySide6.QtWidgets import (
     QDialog,
     QFormLayout,
@@ -21,9 +21,7 @@ def devices(size):
     formats = query(["ffmpeg", "-hide_banner", "-devices"])
     if (
         "x11grab" in formats
-        and os.getenv("DISPLAY")
-        and not os.getenv("WAYLAND_DISPLAY")
-        and os.getenv("XDG_SESSION_TYPE") != "wayland"
+        and x11.native()
     ):
         options["Screen"]["Primary X11 display"] = [
             "-f",
@@ -529,8 +527,7 @@ def record(w):
     if not w.saved and not w.save():
         return
     try:
-        size = w.screen().size() * w.screen().devicePixelRatio()
-        opts = devices(f"{size.width()}x{size.height()}")
+        opts = x11.sources(w)
         panel = Recorder(w, opts)
         if panel.exec():
             insert_segments(

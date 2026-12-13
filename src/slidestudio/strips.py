@@ -81,6 +81,7 @@ class Tile(QRunnable):
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
         from shiboken6 import isValid
+
         if isValid(self.bus):
             self.bus.ready.emit(self.key, result)
 
@@ -132,12 +133,12 @@ class Tiles(QObject):
                     QRect(px, y + 4, max(1, round(a + (frame + step) * k) - px), 42), im
                 )
 
-    def peaks(self, p, o, path, a, b, k, left, right, y):
+    def peaks(self, p, o, path, a, b, k, left, right, y, compact=False):
         from .editing import envelope, allowed
 
         quiet = o["mute"] or not allowed(self.w.s, o)
-        p.setPen(QColor("#8897a4" if quiet else "#087768"))
-        mid = y + 25
+        p.setPen(QColor("#8897a4" if quiet else ("#66e6b9" if compact else "#087768")))
+        mid = y + (38 if compact else 25)
         manual = self.w.peaks.get(o["asset"])
         coarse = (right - left) / k > BLOCK * 12
         span = BLOCK * 20 if coarse else BLOCK
@@ -162,9 +163,13 @@ class Tiles(QObject):
                 i = int((start - block) * density)
                 peak = max(data[i : i + max(1, round(density / k))], default=0)
             power = peak / 255 * o["gain"] / 100 * envelope(o, t)
-            h = round(19 * min(1, power) ** 0.56)
+            h = round((7 if compact else 19) * min(1, power) ** 0.56)
             if power > 1:
                 p.setPen(QColor("#c53e4c"))
             p.drawLine(px, mid - h, px, mid + h)
             if power > 1:
-                p.setPen(QColor("#8897a4" if quiet else "#087768"))
+                p.setPen(
+                    QColor(
+                        "#8897a4" if quiet else ("#66e6b9" if compact else "#087768")
+                    )
+                )

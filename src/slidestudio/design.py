@@ -68,13 +68,64 @@ groups = {
     "link": "Link",
     "clock": "Project tools|Recover|Versions",
 }
+paths.update(
+    {
+        "layout": "M2 4H22V20H2Z M2 10H22M11 10V20",
+        "layers": "M2 8L12 3L22 8L12 13Z M2 12L12 17L22 12M2 16L12 21L22 16",
+        "paste": "M7 5H4V21H20V5H17M8 3H16V7H8Z M8 12H16M8 16H14",
+        "align": "M3 3V21M7 5H21V10H7ZM7 14H16V19H7Z",
+        "crop": "M6 2V18H22M2 6H18V22",
+        "pause": "M6 4H9V20H6ZM15 4H18V20H15Z",
+        "speed": "M3 17A10 10 0 1 1 21 17 M12 14L17 8M6 17H18",
+        "wave": "M2 12H6L9 4L13 20L17 8L19 12H22",
+        "bold": "M6 3H13A4 4 0 0 1 13 12H6ZM6 12H15A4 4 0 0 1 15 21H6Z",
+        "italic": "M10 4H20M4 20H14M15 4L9 20",
+        "underline": "M6 3V11A6 6 0 0 0 18 11V3M4 21H20",
+        "color": "M5 16L12 3L19 16M8 11H16M3 21H21",
+        "grid": "M3 3H21V21H3ZM3 12H21M12 3V21",
+    }
+)
+groups.update(
+    {
+        "layout": "Layout",
+        "layers": "Layers",
+        "paste": "Paste",
+        "align": "Align",
+        "crop": "Crop|Reset crop",
+        "pause": "Freeze",
+        "speed": "Speed",
+        "wave": "Transcript cuts",
+        "bold": "Bold",
+        "italic": "Italic",
+        "underline": "Underline",
+        "color": "Color|Background",
+        "grid": "Grid",
+    }
+)
 lookup = {k: g for g, items in groups.items() for k in items.split("|")}
+lookup.update(
+    {
+        "Video slide": "video",
+        "Copy": "copy",
+        "Cut": "split",
+        "Media": "photo",
+        "Replace": "folder",
+        "Mute": "audio",
+        "Solo": "mic",
+        "Import slides": "deck",
+        "Slide PNG": "photo",
+        "Font": "text",
+        "Raise": "up",
+        "Lower": "down",
+        "Test X11": "deck",
+    }
+)
 short = {
     "↑": "Up",
     "↓": "Down",
     "Produce lecture": "Produce",
     "Quality check": "Check",
-    "New slide": "New slide",
+    "New slide": "Blank",
     "Insert or edit equation…": "Equation",
     "Create Manim slide…": "Manim",
     "Preview voice": "Preview",
@@ -121,7 +172,20 @@ class Tool(QPushButton):
 
     def recolor(self, dark):
         self.dark = dark
-        c = "#dedede" if dark else "#2855ce"
+        c = "#94bcff" if dark else "#2855ce"
+        if self.kind in ("photo", "video", "play", "export", "layers", "save", "wave"):
+            c = "#61d8b8" if dark else "#008271"
+        if self.kind in (
+            "split",
+            "paste",
+            "folder",
+            "clock",
+            "key",
+            "speed",
+            "crop",
+            "layout",
+        ):
+            c = "#fac17c" if dark else "#af5c12"
         if self.kind in ("magic", "mic", "audio"):
             c = "#c8a3ff" if dark else "#7741c7"
         if self.kind == "trash" or self.text() == "● Record":

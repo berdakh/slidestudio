@@ -20,24 +20,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libseccomp2 libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libpulse0 fonts-dejavu-core squashfs-tools
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libseccomp2 libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libpulse0 fonts-dejavu-core squashfs-tools xvfb xauth libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libx11-xcb1
       - run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes -r scripts/runtime.lock
           .venv/bin/python -m pip install '.[test]'
           bash scripts/test.sh
+      - name: X11 desktop, recording and decode
+        run: |
+          export SLIDESTUDIO_TEST_XVFB=1 XDG_SESSION_TYPE=x11
+          xvfb-run -a -s "-screen 0 1600x900x24 -nolisten tcp" .venv/bin/python -m slidestudio --x11 --desktop-check
+          xvfb-run -a -s "-screen 0 1600x900x24 -nolisten tcp" .venv/bin/python scripts/test-x11.py
       - if: github.event_name != 'pull_request'
         run: |
           BUILD_APPIMAGE=1 ./install.sh --build-only
           bash scripts/test-deb.sh
           bash scripts/test-appimage.sh
-          sudo apt-get install -y --no-install-recommends --reinstall ../SlideStudio-2.0.0-amd64.deb
+          sudo apt-get install -y --no-install-recommends --reinstall ../SlideStudio-2.1.0-amd64.deb
           ./install.sh | grep -F "Already installed."
           ./install.sh --status
           HOME="$RUNNER_TEMP/icon-test" ./install.sh --shortcut
           test -x "$RUNNER_TEMP/icon-test/Desktop/slidestudio-professional.desktop"
           mkdir dist
-          cp ../SlideStudio-2.0.0-{amd64.deb,x86_64.AppImage} dist/
+          cp ../SlideStudio-2.1.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
