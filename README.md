@@ -1,4 +1,4 @@
-# SlideStudio Professional 1.6.0 • Linux x86-64
+# SlideStudio Professional 1.7.0 • Linux x86-64
 
 ## Pop!_OS 22.04 and Ubuntu 22.04
 
@@ -7,7 +7,7 @@ Choose either package. Each contains CPython 3.12.16 and the pinned core wheels.
 ### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-1.6.0-amd64.deb
+sudo apt install ./SlideStudio-1.7.0-amd64.deb
 slidestudio-professional
 ```
 
@@ -17,11 +17,11 @@ The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standa
 
 ```sh
 sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
-chmod +x SlideStudio-1.6.0-x86_64.AppImage
-./SlideStudio-1.6.0-x86_64.AppImage
+chmod +x SlideStudio-1.7.0-x86_64.AppImage
+./SlideStudio-1.7.0-x86_64.AppImage
 ```
 
-If FUSE cannot mount the image, run `./SlideStudio-1.6.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+If FUSE cannot mount the image, run `./SlideStudio-1.7.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
 
 ### Verify your desktop
 
@@ -32,6 +32,23 @@ After setup, run `slidestudio-professional --doctor` and `slidestudio-profession
 On a Linux amd64 build machine with Python 3.12, pip, curl, dpkg-deb and squashfs-tools, run `BUILD_APPIMAGE=1 bash scripts/build-deb.sh`. Both artifacts are written one folder above the repository. The build checks SHA-256 pins for the standalone interpreter, AppImage runtime and core dependency wheels. If the continuous runtime changes, put the verified fedfad5 binary at `$SLIDESTUDIO_CACHE/runtime-x86_64` or review the new runtime before updating the pin. Run `bash scripts/test-deb.sh` and `bash scripts/test-appimage.sh`.
 
 The GitHub checkout contains source and example metadata only. Packages work without private example media. The core tests create temporary fixtures for absent examples. Long sample export scripts require the original narrated examples.
+
+## 1.7 • Academic editing and production
+
+Use **Ctrl+K** to find the commands below. Older schema 1 projects keep their original layer defaults. Save a copy before editing. Older releases may ignore effects added in 1.7.
+
+1. **Workspace** saves and restores panel layouts, offers high contrast and toggles focus with F11. Select an enabled command in Find, enter a free Ctrl/Alt/Meta combination and assign it. Assign an empty key to unbind.
+2. **Timeline** adds smooth, eased and held keyframes and a wipe in clip settings. Select the incoming clip and use Crossfade to select an earlier overlapping unlocked clip. This applies opposing fades across the overlap.
+3. **Voice Studio** previews the English spoken form of common quantities and abbreviations. Check ranges, minus signs, formulas and dates carefully. Save edits before invoking another feature. Generate a sentence-timed take before retaking a sentence at a different speed. New Kokoro choices include Sky, Nicole and George. Whisper differences are review prompts, not proof of a numerical error.
+4. **Slide design** applies layouts or propagates marked static elements and a background. Editable PPTX import adds basic shapes and table cells with simple colors. Office Math may become plain text or be omitted. Use rendered pages for complex equations and slide masters. Saving creates a SlideStudio project, without writing back to PowerPoint.
+5. **Science lab** adds 16 editable animations. MiniLM optionally selects a preset from a description. Import a numeric CSV with optional header or a real NPY array, one sample per row. Select a one-based column, sample rate and passband. The ideal FFT bin mask operates on the whole record. Traces scale independently and retain extrema at reduced resolution. Only the drawn traces and settings are saved. Keep your raw data separately. Four sentences synchronize the four traces during production.
+6. **Teaching assistant** uses local Qwen3 VL for ten tasks, including quiz drafts, worked examples and translation. Review calculations and answers before applying. Instructor drafts are saved in the project and portable backups.
+7. **Audio mixer** shows input peaks and adjusts gain, mute and solo. Apply EQ, gate or compression to audio clips to make new WAV copies. Detach video audio first. Preview the applied mix after closing the mixer.
+8. **Recording studio** can mirror slides, live ink and an optional camera preview onto a chosen display. The prompter stays on the control panel. The audience view omits embedded video playback. Use a rehearsal to confirm display selection and privacy before screen capture.
+9. **Project tools** compares versions, checkpoints edits, finds missing media by SHA-256 and creates ZIPs of the current manifest and referenced assets. Extract into an empty folder before opening manifest.json. Backups exclude edit history and unused files.
+10. **Publishing center** queues 720p, 1080p and UHD copies in a new directory. Captions supply SRT, WebVTT and transcript output. Review youtube.txt for chapter eligibility. Use Lecture Director for series and Moodle SCORM. No remote upload is performed.
+
+With PYTHONPATH=src and the development environment active, run `python scripts/lab_example.py OUTPUT_DIR` with local models. For synthetic CPU endurance checks run `python scripts/endurance17.py long.mp4 360` or `python scripts/endurance17.py uhd.mp4 2160` using new output names. These export sparse audio and static slides, then verify frame counts, audio length, chapters and full decode.
 
 ## 1.6 • AI Lecture Production Edition
 

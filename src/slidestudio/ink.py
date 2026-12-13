@@ -97,4 +97,17 @@ class Pad(QWidget):
                     dict(o, start=now - (t - o["start"]), length=10**9)
                 )
         paint(p, scene, w.data, w.root, now)
+        if (
+            getattr(self, "for_audience", False)
+            and self.panel.mirror_camera.isChecked()
+        ):
+            pic = self.panel.camera.pixmap()
+            if pic and not pic.isNull():
+                corner = self.panel.corner.currentText()
+                pic = pic.scaledToWidth(420)
+                p.drawPixmap(
+                    1450 if "right" in corner else 50,
+                    1030 - pic.height() if "Bottom" in corner else 50,
+                    pic,
+                )
         p.end()

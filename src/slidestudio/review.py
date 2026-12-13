@@ -257,6 +257,27 @@ def speech_review(data, root):
             score = SequenceMatcher(
                 None, words(s.get("notes", "")), words(heard), autojunk=False
             ).ratio()
+            if o.get("voice", "a")[:1] in ("a", "b"):
+                from .speech import academic
+
+                expected = re.sub(r"\[pause [\d.]+\]", "", s.get("notes", ""))
+                score = SequenceMatcher(
+                    None,
+                    words(academic(expected)),
+                    words(academic(heard)),
+                    autojunk=False,
+                ).ratio()
+                if re.search(r"\d", expected) and words(academic(expected)) != words(
+                    academic(heard)
+                ):
+                    issues.append(
+                        (
+                            i,
+                            j,
+                            "Review",
+                            f"Check quantities • Whisper heard {heard[:180]}",
+                        )
+                    )
             if score < 0.65:
                 issues.append(
                     (

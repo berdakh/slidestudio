@@ -75,7 +75,7 @@ def synthesizer():
 
 
 def narrate(text, voice, path, speed=1.0, terms=""):
-    from .speech import parts
+    from .speech import parts, academic
 
     chunks = list(parts(text, terms))
     model = synthesizer()
@@ -90,6 +90,8 @@ def narrate(text, voice, path, speed=1.0, terms=""):
             else:
                 import re
 
+                if voice[0] in "ab":
+                    chunk = academic(chunk)
                 for j, part in enumerate(re.split(r"\*\*([^*]+)\*\*", chunk)):
                     if not part.strip() or not any(c.isalnum() for c in part):
                         continue

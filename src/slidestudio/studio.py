@@ -9,6 +9,7 @@ class Studio(Editor):
     def __init__(self):
         self.continuous = False
         self.players = {}
+        self.meters = {}
         self.tick = QTimer()
         self.tick.setInterval(20)
         super().__init__()
@@ -119,6 +120,7 @@ class Studio(Editor):
             p.stop()
             p.deleteLater()
         self.players.clear()
+        self.meters.clear()
 
     def toggle(self):
         if self.tick.isActive():
@@ -150,6 +152,10 @@ class Studio(Editor):
                     self.players[key] = (p, a)
                     a.setVolume(min(1, o["gain"] / 100))
                     p.setAudioOutput(a)
+                    if hasattr(self, "mixer") and self.mixer.isVisible():
+                        from .mixer import observe
+
+                        observe(self, p, key)
                     p.setSource(QUrl.fromLocalFile(str(self.root / meta["path"])))
                     p.setPosition(round((t - o["start"] + o["offset"]) * 1000 / 30))
                     p.play()

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-deb=../SlideStudio-1.6.0-amd64.deb
-test "$(dpkg-deb -f "$deb" Version)" = '1.6.0'
+deb=../SlideStudio-1.7.0-amd64.deb
+test "$(dpkg-deb -f "$deb" Version)" = '1.7.0'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 dpkg-deb -x "$deb" "$tmp"
@@ -15,7 +15,7 @@ PIP_NO_INDEX=1 "$tmp/usr/bin/slidestudio-professional" --smoke-test
 PIP_NO_INDEX=1 "$tmp/usr/bin/slidestudio-professional" --render-check
 
 "$tmp/usr/bin/slidestudio-professional" --doctor
-target="$XDG_DATA_HOME/slidestudio/app-1.6.0/lib/python3.12/site-packages/pptx/__init__.py"
+target="$XDG_DATA_HOME/slidestudio/app-1.7.0/lib/python3.12/site-packages/pptx/__init__.py"
 test -s "$target"
 mv "$target" "$tmp/removed"
 "$tmp/usr/bin/slidestudio-professional" --smoke-test

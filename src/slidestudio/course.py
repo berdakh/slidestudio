@@ -44,7 +44,7 @@ def fingerprint(s, data, settings):
         layers.append(layerdata)
     return digest(
         [
-            1.3,
+            1.7,
             settings,
             s.get("title"),
             s.get("notes", ""),

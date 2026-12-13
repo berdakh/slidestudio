@@ -278,6 +278,8 @@ class Recorder(QDialog):
         self.camera.setFixedSize(320, 180)
         self.camera.setStyleSheet("background:#132643;color:#cbd8f6;border-radius:8px")
         form.addRow(self.camera)
+        self.mirror_camera = QCheckBox("Show camera on audience display")
+        form.addRow(self.mirror_camera)
         right = QVBoxLayout()
         columns.addLayout(right, 1)
         right.addWidget(QLabel("TELEPROMPTER   /   " + w.s["title"][:38]))
@@ -290,6 +292,9 @@ class Recorder(QDialog):
 
         self.pad = Pad(self)
         right.addWidget(self.pad)
+        right.addWidget(
+            QPushButton("Show or hide audience display", clicked=lambda: audience(self))
+        )
         tools = QHBoxLayout()
         for label in ("Pen", "Highlighter", "Laser", "Clear"):
             b = QPushButton(label)
@@ -512,6 +517,8 @@ class Recorder(QDialog):
                 )
 
     def done(self, result):
+        if getattr(self, "audience", None):
+            self.audience.close()
         self.timer.stop()
         self.state = "finished" if result else "cancelled"
         super().done(result)
@@ -616,3 +623,45 @@ def check_wayland(w):
             )
         except Exception as e:
             w.error(e)
+
+
+def audience(panel):
+    """Mirror only the presentation surface. Notes and controls stay private."""
+    from PySide6.QtWidgets import QApplication, QInputDialog
+    from .ink import Pad
+
+    if getattr(panel, "audience", None) and panel.audience.isVisible():
+        panel.audience.close()
+        return
+    screens = QApplication.screens()
+    names = [
+        f"{n + 1}   {s.name()}   {s.size().width()}×{s.size().height()}"
+        for n, s in enumerate(screens)
+    ]
+    name, ok = QInputDialog.getItem(
+        panel,
+        "Audience display",
+        "Choose a screen",
+        names,
+        next((i for i, s in enumerate(screens) if s != panel.screen()), 0),
+        False,
+    )
+    if not ok:
+        return
+    screen = screens[names.index(name)]
+    if getattr(panel, "audience", None):
+        panel.audience.deleteLater()
+    view = panel.audience = Pad(panel)
+    view.for_audience = True
+    view.setWindowFlag(Qt.Window, True)
+    view.setWindowTitle("SlideStudio • Audience")
+    view.setAttribute(Qt.WA_TransparentForMouseEvents)
+    view.setGeometry(screen.availableGeometry())
+    view.winId()
+    view.windowHandle().setScreen(screen)
+    if len(screens) > 1 and screen != panel.screen():
+        view.showFullScreen()
+    else:
+        view.resize(720, 405)
+        view.show()
+    panel.timer.timeout.connect(view.update)

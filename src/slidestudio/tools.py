@@ -83,6 +83,9 @@ def deck(folder, path, editable=False):
         if editable:
             scale = min(1920 / ppt.slide_width, 1080 / ppt.slide_height)
             for j, shape in enumerate(page.shapes):
+                from .decks import office_layers
+
+                s["layers"].extend(office_layers(shape, ppt, scale))
                 if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
                     img = shape.image
                     source = folder / f"image{i}-{j}.{img.ext}"
@@ -95,6 +98,10 @@ def deck(folder, path, editable=False):
                     obj = layer("Text", shape.text)
                     runs = shape.text_frame.paragraphs[0].runs
                     size = runs[0].font.size if runs else None
+                    if runs:
+                        from .decks import color
+
+                        obj["color"] = color(runs[0].font.color, obj["color"])
                     obj["size"] = (
                         max(12, round(size * scale))
                         if size
@@ -139,6 +146,21 @@ def deck(folder, path, editable=False):
 
 
 def process(mode, folder, **args):
+    if mode == "lab_match":
+        from .lab import EXAMPLES
+        from .ai import animate
+
+        return animate(
+            args["prompt"], {k: k + " scientific animation" for k in EXAMPLES}
+        )
+    if mode == "mixdown":
+        from .mixer import process as mixdown
+
+        return mixdown(folder, **args)
+    if mode in ("portable", "relink"):
+        from . import projects
+
+        return getattr(projects, mode)(**args)
     if mode in ("enhance", "presenter", "pauses"):
         from . import finishing
 

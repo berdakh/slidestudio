@@ -17,6 +17,9 @@ voices = [
     "French • ff_siwis",
     "Italian • if_sara",
     "Portuguese • pf_dora",
+    "US English • af_sky",
+    "US English • af_nicole",
+    "UK English • bm_george",
 ]
 
 
@@ -50,7 +53,10 @@ def open_deck(w):
             w,
             "PowerPoint",
             "Import style",
-            ["Rendered pages • LibreOffice", "Editable text and pictures • simplified"],
+            [
+                "Rendered pages • LibreOffice",
+                "Editable text, pictures, tables and basic shapes",
+            ],
             0,
             False,
         )

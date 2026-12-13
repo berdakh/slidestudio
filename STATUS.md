@@ -1,3 +1,9 @@
+# SlideStudio Professional 1.7.0
+
+Development validation used CPU processing with Qt offscreen. The 100 workspace tests include forced process exit after checkpointing, hash-based repair, presenter window rendering with a synthetic camera pixmap, PowerPoint objects, mixer DSP and signal math. Qwen3 VL drafted learning objectives from a frequency example. Kokoro Sky narrated a two-slide animated EEG project with a 720p video and SCORM export.
+
+During development the CPU export pipeline completed synthetic editable PowerPoint workloads with occasional tone tracks. A 200-slide 640×360 run produced 324,000 frames over three hours. A 30-slide 3840×2160 run produced 54,000 frames over 30 minutes. Both passed full decode, chapter timing, audio duration and frame count checks. These exercise static rendering, not sustained camera footage. No native Pop!_OS desktop, physical second monitor, GPU, live devices, Wayland portal, FUSE mount or LMS server was available. Project schema remains 1. Historical projects have not been exhaustively tested.
+
 # SlideStudio Professional 1.6.0 • AI Lecture Production Edition
 
 Development validation used Qt offscreen, CPU inference and Ubuntu 22.04 FFmpeg 4.4.1. A 50-slide synthetic PPTX with speaker notes completed at 720p with captions, timed camera cues, chapter markers, transcript and SCORM output. Full decode and 49 unchanged narration hashes passed. MODNet produced a transparent presenter overlay from a prerecorded sample. No native Pop!_OS, GPU, live microphone, live camera, FUSE mount, Wayland portal or real Moodle server has been validated. The 1.5.1 compatibility limits below still apply.

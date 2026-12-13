@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-image=../SlideStudio-1.6.0-x86_64.AppImage
+image=../SlideStudio-1.7.0-x86_64.AppImage
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export PIP_NO_INDEX=1 XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state"

@@ -32,7 +32,7 @@ jobs:
           bash scripts/test-deb.sh
           bash scripts/test-appimage.sh
           mkdir dist
-          cp ../SlideStudio-1.6.0-{amd64.deb,x86_64.AppImage} dist/
+          cp ../SlideStudio-1.7.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'

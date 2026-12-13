@@ -22,15 +22,20 @@ def panel(w):
     d = QDialog(w)
     d.setWindowTitle("Clip settings")
     form = QFormLayout(d)
+    curve = QComboBox()
+    curve.addItems(["Linear", "Smooth", "Ease in", "Ease out", "Hold"])
+    curve.setCurrentText(o.get("curve", "Linear"))
+    form.addRow("Keyframe interpolation", curve)
     fields = {}
     for key, label, default, limit in [
         ("fade_in", "Fade in • frames", 0, o["length"]),
         ("fade_out", "Fade out • frames", 0, o["length"]),
         ("opacity", "Opacity %", 100, 100),
+        ("wipe", "Wipe in • frames", 0, o["length"]),
         ("crop", "Crop each edge %", 0, 45),
     ]:
         if (
-            key == "opacity"
+            key in ("opacity", "wipe")
             and o["kind"] == "Audio"
             or key == "crop"
             and o["kind"] not in ("Image", "Video")
@@ -51,6 +56,7 @@ def panel(w):
     form.addRow(buttons)
     if d.exec():
         w.before()
+        o["curve"] = curve.currentText()
         o.update(
             {
                 key: b.isChecked() if isinstance(b, QCheckBox) else b.value()

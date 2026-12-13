@@ -20,7 +20,8 @@ def still(s):
             or o["start"]
             or o["length"] < s["frames"]
             or any(
-                o.get(k) for k in ("motion", "keys", "reveals", "fade_in", "fade_out")
+                o.get(k)
+                for k in ("wipe", "motion", "keys", "reveals", "fade_in", "fade_out")
             )
         )
         for o in s["layers"]
@@ -39,7 +40,7 @@ def step(data):
             if o["hidden"] or o["kind"] == "Audio":
                 continue
             if o["kind"] in ("Video", "Ink") or any(
-                o.get(k) for k in ("motion", "keys", "fade_in", "fade_out")
+                o.get(k) for k in ("wipe", "motion", "keys", "fade_in", "fade_out")
             ):
                 return 1
             if (

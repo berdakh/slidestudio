@@ -63,7 +63,7 @@ def test_shortcuts(editor, qtbot):
     QTimer.singleShot(80, close)
     qtbot.keyClick(w.narrator.script, Qt.Key_F1)
     qtbot.wait(120)
-    assert called and "1.6.0" in called[0]
+    assert called and "1.7.0" in called[0]
 
 
 def test_exact_build_frames(qapp, tmp_path):

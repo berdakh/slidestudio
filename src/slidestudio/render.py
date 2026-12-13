@@ -93,6 +93,11 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         if o.get("motion") == "fade":
             p.setOpacity(p.opacity() * min(1, elapsed / 24))
         p.setWorldTransform(transform(o, t), True)
+        if o.get("wipe"):
+            fraction = min(1, (t - o["start"] + 1) / o["wipe"])
+            p.setClipRect(
+                QRectF(r.x(), r.y(), r.width() * fraction, r.height()), Qt.IntersectClip
+            )
         c = QColor(o["color"])
         p.setPen(c)
         if o["kind"] == "Ink":
@@ -107,7 +112,7 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                     p.setPen(
                         QPen(
                             c,
-                            46 if o["tool"] == "Highlighter" else 9,
+                            46 if o["tool"] == "Highlighter" else o.get("stroke", 9),
                             Qt.SolidLine,
                             Qt.RoundCap,
                             Qt.RoundJoin,

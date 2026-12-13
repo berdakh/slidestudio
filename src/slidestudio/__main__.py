@@ -27,7 +27,7 @@ def main():
 
         app.processEvents()
         assert len(CATALOG) == 16 and win.ribbon.count() == 8
-        print("SlideStudio Professional 1.6.0 ready")
+        print("SlideStudio Professional 1.7.0 ready")
         win.close()
         return
     from .professional import recover

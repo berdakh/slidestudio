@@ -466,6 +466,9 @@ def setup_professional(w):
         "Project": w.open_project,
         "New project": w.new,
     }
+    from . import academic_ui
+
+    extra.update(academic_ui.actions(w))
     for label, fn in extra.items():
         a = QAction(label, w)
         a.triggered.connect(lambda _, f=fn: f())
@@ -477,6 +480,8 @@ def setup_professional(w):
     setup_advanced(w)
     groups = {
         "Home": [
+            "Teaching assistant",
+            "Science lab",
             "Lecture Director",
             "Courses",
             "AI Studio",
@@ -499,6 +504,8 @@ def setup_professional(w):
             "Quality check",
         ],
         "Insert": [
+            "Slide design",
+            "Science lab",
             "Text",
             "Rectangle",
             "Ellipse",
@@ -510,6 +517,8 @@ def setup_professional(w):
             "Properties",
         ],
         "Narrate": [
+            "Voice Studio",
+            "Teaching assistant",
             "AI Studio",
             "Preview voice",
             "Retake sentence",
@@ -534,6 +543,8 @@ def setup_professional(w):
             "Diagnostics",
         ],
         "Edit": [
+            "Audio mixer",
+            "Crossfade",
             "Transcript cuts",
             "Trim silence",
             "Enhance voice",
@@ -552,6 +563,9 @@ def setup_professional(w):
             "Delete layer",
         ],
         "Animate": [
+            "Science lab",
+            "Crossfade",
+            "Clip settings",
             "Set keyframe",
             "Clear keys",
             "Slide fade",
@@ -560,6 +574,8 @@ def setup_professional(w):
             "Create Manim slide…",
         ],
         "Review": [
+            "Project tools",
+            "Instructor drafts",
             "Performance",
             "Quality check",
             "Diagnostics",
@@ -569,6 +585,7 @@ def setup_professional(w):
             "Save as",
         ],
         "Publish": [
+            "Publishing center",
             "Lecture Director",
             "Export queue",
             "Courses",
@@ -642,8 +659,10 @@ def setup_professional(w):
     start.setAccessibleName("Project dashboard")
     start.clicked.connect(lambda: show_start(w))
     head.addWidget(start)
-    brand = QLabel(" SlideStudio   ")
-    brand.setStyleSheet("color:#2d46a4;font-size:16px;font-weight:bold")
+    brand = QLabel(" SlideStudio  1.7  ")
+    brand.setStyleSheet(
+        "background:#243e89;color:white;padding:6px;border-radius:6px;font-size:15px;font-weight:bold"
+    )
     head.addWidget(brand)
     head.addWidget(w.ribbon, 1)
     export = QPushButton("Export MP4")
@@ -678,6 +697,7 @@ def setup_professional(w):
     host.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
     top.addWidget(host)
     w.top = top
+    academic_ui.workspace(w, head, theme)
     for action in w.bar.actions():
         if action.shortcut():
             w.addAction(action)
@@ -730,14 +750,14 @@ def setup_professional(w):
         lambda: QMessageBox.about(
             w,
             "SlideStudio Professional",
-            "SlideStudio Professional 1.6.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
+            "SlideStudio Professional 1.7.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
         ),
     )
 
 
 def quick_start(w):
     d = QDialog(w)
-    d.setWindowTitle("Getting started • SlideStudio 1.6.0")
+    d.setWindowTitle("Getting started • SlideStudio 1.7.0")
     d.resize(560, 380)
     layout = QVBoxLayout(d)
     info = QTextBrowser()

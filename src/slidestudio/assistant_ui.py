@@ -19,6 +19,7 @@ def run(w, request, callback):
         "produce": "Kokoro",
         "motion": "MiniLM",
         "diagram": "MiniLM",
+        "lab_match": "MiniLM",
         "science": "MiniLM",
         "captions": "Whisper Small"
         if request.get("size") == "small"

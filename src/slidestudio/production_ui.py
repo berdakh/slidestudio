@@ -201,7 +201,7 @@ def preview(w, voice=None, settings=None):
     )
 
 
-def retake(w):
+def retake(w, rate=None):
     voices = [o for o in w.layers if o.get("narration")]
     if len(voices) != 1 or not voices[0].get("produced"):
         return w.error("Use Produce lecture first to create a sentence-timed take.")
@@ -250,7 +250,7 @@ def retake(w):
         o["focus"],
         o["subtitled"],
         o["revealed"],
-        retake=dict(old=old, retake=idx, script="\n".join(lines)),
+        retake=dict(old=old, sentence_speed=rate, retake=idx, script="\n".join(lines)),
     )
 
 

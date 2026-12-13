@@ -132,6 +132,15 @@ def evaluate(o, t):
             b = q
             break
     f = (frame - a["time"]) / max(1, b["time"] - a["time"])
+    curve = o.get("curve")
+    if curve == "Smooth":
+        f = f * f * (3 - 2 * f)
+    elif curve == "Ease in":
+        f = f * f
+    elif curve == "Ease out":
+        f = 1 - (1 - f) ** 2
+    elif curve == "Hold":
+        f = 0
     return dict(
         o,
         **{

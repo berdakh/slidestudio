@@ -208,7 +208,10 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                         if voice[0] in "ab"
                         else line
                     )
-                    narrate(spoken, voice, tmp, **speech)
+                    prefs = dict(speech)
+                    if i == page.get("retake") and page.get("sentence_speed"):
+                        prefs["speed"] = page["sentence_speed"]
+                    narrate(spoken, voice, tmp, **prefs)
                     with wave.open(str(tmp), "rb") as source:
                         f.writeframes(source.readframes(source.getnframes()))
                 timings.append([start, f.getnframes()])
@@ -221,6 +224,24 @@ def decorate(s, clip, result, captions=True, reveal=True):
 
     lines = sentences(result["script"])
     times = result["times"]
+    # Map each trace to a spoken sentence, or divide shorter scripts evenly.
+    if times:
+        for o in s["layers"]:
+            if "lab_panel" not in o or o["locked"]:
+                continue
+            panel = o["lab_panel"]
+            if len(times) >= 4:
+                first = times[panel * len(times) // 4][0]
+                last = times[(panel + 1) * len(times) // 4 - 1][1]
+            else:
+                first, last = [times[-1][1] * j / 4 for j in (panel, panel + 1)]
+            points = o["points"]
+            x0 = points[0][1]
+            width = max(1, points[-1][1] - x0)
+            o["points"] = [
+                [round((first + (last - first) * (x - x0) / width) / 800), x, y]
+                for _, x, y in points
+            ]
     anchors = result["anchors"]
     picks = result["picks"]
     clip.update(

@@ -45,3 +45,38 @@ def subtitles(data):
         f"{i}\n{stamp(a)} --> {stamp(b)}\n{text}\n\n"
         for i, (a, b, text) in enumerate(sorted(cues), 1)
     )
+
+
+def delivery(data, parent, title):
+    import tempfile
+    from pathlib import Path
+    from html import escape
+
+    name = re.sub(r"[^\w .-]", "_", title).strip(" .")[:75] or "Lecture"
+    dest = Path(tempfile.mkdtemp(prefix=name + "-", dir=parent))
+    (dest / "chapters.txt").write_text(timestamps(data))
+    # Keep chapter boundaries on distinct seconds, and avoid sub-ten-second sections.
+    markers = []
+    total = sum(s["frames"] for s in data["slides"]) // 30
+    for start, _, label in chapters(data):
+        sec = start // 30
+        if not markers or sec - markers[-1][0] >= 10 and total - sec >= 10:
+            markers.append((sec, label))
+    (dest / "youtube.txt").write_text(
+        "".join(f"{stamp(sec * 30)[:8]} {label}\n" for sec, label in markers)
+    )
+    srt = subtitles(data)
+    if srt:
+        (dest / "lecture.srt").write_text(srt)
+        vtt = re.sub(
+            r"(\d\d:\d\d:\d\d),(\d{3})",
+            r"\1.\2",
+            escape(srt, quote=False).replace("--&gt;", "-->"),
+        )
+        (dest / "lecture.vtt").write_text("WEBVTT\n\n" + vtt)
+        (dest / "transcript.txt").write_text(
+            "\n".join(
+                " ".join(cue.splitlines()[2:]) for cue in srt.strip().split("\n\n")
+            )
+        )
+    return dest
