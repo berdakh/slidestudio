@@ -219,3 +219,26 @@ done
     models.download("https://example.invalid", out, lambda *args: events.append(args))
     assert (3, 6) in events and events[-1] == (6, 6)
     assert out.read_bytes() == b"abcdef"
+
+
+def test_manim_uses_system_build_tools(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine.sys, "prefix", str(tmp_path))
+    monkeypatch.setattr(engine.metadata, "version", lambda name: "1")
+    monkeypatch.setattr(engine.os, "access", lambda path, mode: True)
+    monkeypatch.setattr(
+        engine.sysconfig,
+        "get_config_var",
+        lambda name: (
+            "clang -pthread -shared" if name.startswith("LD") else "clang -pthread"
+        ),
+    )
+    monkeypatch.setenv("CC", "clang")
+    run = Mock()
+    monkeypatch.setattr(engine.subprocess, "run", run)
+    engine.install_python(engine.MANIM)
+    env = run.call_args.kwargs["env"]
+    assert env["CC"] == "/usr/bin/gcc -pthread"
+    assert env["CXX"] == "/usr/bin/g++ -pthread"
+    assert env["LDSHARED"] == "/usr/bin/gcc -pthread -shared"
+    assert env["LDCXXSHARED"] == "/usr/bin/g++ -pthread -shared"
+    assert engine.os.environ["CC"] == "clang"

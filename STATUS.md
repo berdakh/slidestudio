@@ -1,3 +1,7 @@
+# 2.1 Manim installer
+
+The packaged interpreter can default to Clang on a GCC-only system. Manim installation now selects the system GCC and G++ from build-essential for this subprocess only. A local CPython 3.12.16 extension compiled, linked and imported with this configuration. The Linux verification job checks the packaged Manim render.
+
 # 2.1 setup progress
 
 Local tests cover progress messages split across reads, unknown sizes, stalls, redirected responses, cancellation, retry and verification with simulated downloads. Transfer speed and time remaining depend on the network and server. These checks do not download live model weights.

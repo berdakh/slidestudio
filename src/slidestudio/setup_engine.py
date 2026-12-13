@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from importlib import metadata
 from pathlib import Path
@@ -89,6 +90,28 @@ def missing_python(pins):
     return result
 
 
+def build_environment():
+    """Use Ubuntu build-essential for extensions even when CPython was built with Clang."""
+    env = os.environ.copy()
+    for name, compiler in (
+        ("CC", "/usr/bin/gcc"),
+        ("CXX", "/usr/bin/g++"),
+        ("LDSHARED", "/usr/bin/gcc"),
+        ("LDCXXSHARED", "/usr/bin/g++"),
+    ):
+        if not os.access(compiler, os.X_OK):
+            raise RuntimeError(
+                "Manim requires build-essential. Install it and run setup again."
+            )
+        # Preserve CPython's thread flags and linker hardening.
+        cmd = sysconfig.get_config_var(name) or (
+            "cc -shared" if name.startswith("LD") else "cc"
+        )
+        env[name] = compiler + " " + cmd.partition(" ")[2]
+    env["AR"] = "/usr/bin/ar"
+    return env
+
+
 def install_python(pins):
     if sys.prefix == sys.base_prefix:
         raise RuntimeError("Launch SlideStudio from its private environment.")
@@ -123,6 +146,7 @@ def install_python(pins):
                 *pins,
             ],
             check=True,
+            env=build_environment() if pins == MANIM else None,
             timeout=1800,
         )
 
