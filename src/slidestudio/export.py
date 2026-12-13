@@ -247,6 +247,13 @@ class Job(QThread):
 
     def run(self):
         try:
+            # Linux nice values are per thread. FFmpeg inherits the export
+            # worker's priority, leaving playback and capture at normal priority.
+            if QThread.currentThread() is self:
+                try:
+                    os.nice(5)
+                except OSError:
+                    pass
             fn = separate if self.args[2].is_dir() else export
             fn(
                 *self.args,

@@ -4,7 +4,9 @@ Support targets are Pop!_OS 22.04 and Ubuntu 22.04 on x86-64. The Ubuntu workflo
 
 On a local CPU-only Linux worker, a 50-slide alternating dark/light presentation passed background, transparent text box and shape pixel checks in both editable and LibreOffice-rendered modes. A 13-slide H.264/AAC export passed all 13 flash and tone onset checks. Local tests also exercised an interrupted save, interrupted media copy, a damaged latest draft and fallback to the previous draft.
 
-A synthetic 180-second recording during a simultaneous CPU HD encode had a nine-frame endpoint spread. That exceeds our six-frame target. The editor now warns on this condition and keeps the original clips. Endpoint spread is a duration check, separate from the export flash and tone test. Run the capture check separately before recording important work.
+A synthetic 180-second recording during a simultaneous CPU HD encode had a nine-frame endpoint spread. That exceeds our six-frame target. The editor now warns on this condition and keeps the original clips. Endpoint spread is a duration check, separate from the export flash and tone test. Ubuntu 22.04 workflow 49161316361 passed the standalone capture check with a one-frame spread, the virtual X11 recording and narrated tab switch, both installation formats and a Manim render.
+
+During the local concurrent HD encode and offline suite, continuous playback missed its two-second test limit once. Three isolated reruns during encoding passed with the same limit. Background exports now run at reduced scheduling priority to favor the editor and recorder. This cannot guarantee real-time capture on a saturated machine.
 
 # 2.1 workspace help and script editor
 

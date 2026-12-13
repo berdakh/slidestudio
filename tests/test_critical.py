@@ -178,3 +178,21 @@ def test_flash_tone_sync(qapp, tmp_path):
     out = tmp_path / "sync.mp4"
     export(d, tmp_path, out, 360, mode="cpu")
     verify_sync(out, 13)
+
+
+def test_export_priority_is_local_to_worker(tmp_path, monkeypatch):
+    import os
+    from slidestudio import export
+
+    priorities = []
+    main = os.getpriority(os.PRIO_PROCESS, 0)
+
+    def fake_export(*args):
+        priorities.append(os.getpriority(os.PRIO_PROCESS, 0))
+
+    monkeypatch.setattr(export, "export", fake_export)
+    job = export.Job(project(), tmp_path, tmp_path / "out.mp4", 360)
+    job.start()
+    assert job.wait(5000) and not job.error
+    assert os.getpriority(os.PRIO_PROCESS, 0) == main
+    assert priorities == [min(19, main + 5)]
