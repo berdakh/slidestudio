@@ -6,6 +6,7 @@ test "$(dpkg-deb -f "$deb" Version)" = '1.7.0'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 dpkg-deb -x "$deb" "$tmp"
+if [[ -n ${GITHUB_SHA:-} ]]; then test "$(cat "$tmp/usr/share/slidestudio/GIT_COMMIT")" = "$GITHUB_SHA"; fi
 unset PYTHONPATH
 export PIP_NO_INDEX=1
 export XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state"

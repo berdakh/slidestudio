@@ -1,5 +1,26 @@
 # SlideStudio Professional 1.7.0 • Linux x86-64
 
+## Recommended installation and updates from Git
+
+On Pop!_OS or Ubuntu 22.04 amd64, install Git and curl once. Use the same checkout for future updates. Close SlideStudio before installing.
+
+```bash
+sudo apt install git curl
+git clone https://github.com/berdakh/slidestudio.git ~/slidestudio
+cd ~/slidestudio
+./install.sh
+```
+
+For each update run
+
+```bash
+cd ~/slidestudio && git pull --ff-only && ./install.sh
+```
+
+Run `./install.sh --status` to see the installed Debian commit, current checkout and changes since installation. It does not fetch. Run `slidestudio-professional --doctor` for the launcher revision and runtime checks. Earlier packages without a revision appear as unknown until the first Git install.
+
+The installer builds a Debian package from committed files in a temporary directory using the pinned private Python. Allow several GiB free and internet access for build dependencies. Only apt runs with sudo. It reinstalls same-version builds when the commit changes and skips an identical installed revision. Tracked edits stop installation. Untracked files are excluded. A failed pull stops the command before installation. The standalone AppImage is updated separately. Maintainers can use `BUILD_APPIMAGE=1 ./install.sh --build-only` to produce both packages in the parent directory without installing.
+
 ## Pop!_OS 22.04 and Ubuntu 22.04
 
 Choose either package. Each contains CPython 3.12.16 and the pinned core wheels. System Python stays unchanged. Allow 2 GiB free for setup, plus space for media and optional models. Run the editor as your desktop user. The first launch creates a shared per-user installation for both formats under `~/.local/share/slidestudio` (or XDG_DATA_HOME). No Python package download is needed. System packages and optional AI models may need internet.

@@ -21,6 +21,9 @@ EOF
 python3.12 -m pip wheel --no-deps . -w "$pkg/usr/share/slidestudio"
 base="$pkg/usr/share/slidestudio"
 cp README.md STATUS.md "$base/"
+if [[ ${SLIDESTUDIO_REVISION:-} =~ ^[0-9a-f]{40}$ ]]; then
+    printf "%s\n" "$SLIDESTUDIO_REVISION" > "$base/GIT_COMMIT"
+fi
 cp "$cache/python.tar.gz" "$base/"
 python3.12 -m pip download --only-binary=:all: --no-deps --require-hashes -r scripts/runtime.lock -d "$base/wheels"
 chmod -R a+rX "$pkg/usr/share/slidestudio"

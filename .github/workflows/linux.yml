@@ -28,9 +28,12 @@ jobs:
           bash scripts/test.sh
       - if: github.event_name != 'pull_request'
         run: |
-          BUILD_APPIMAGE=1 bash scripts/build-deb.sh
+          BUILD_APPIMAGE=1 ./install.sh --build-only
           bash scripts/test-deb.sh
           bash scripts/test-appimage.sh
+          sudo apt-get install -y --no-install-recommends --reinstall ../SlideStudio-1.7.0-amd64.deb
+          ./install.sh | grep -F "Already installed."
+          ./install.sh --status
           mkdir dist
           cp ../SlideStudio-1.7.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)

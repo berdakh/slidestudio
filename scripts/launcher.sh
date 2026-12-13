@@ -13,6 +13,7 @@ flock 9
 fingerprint=$(sha256sum "$wheel" "$base/runtime.lock" | cut -d" " -f1 | sha256sum | cut -d' ' -f1)
 site="$envdir/lib/python3.12/site-packages"
 if [[ ${1:-} == --doctor ]]; then
+    if [[ -r "$base/GIT_COMMIT" ]]; then echo "Git commit $(cat "$base/GIT_COMMIT")"; fi
     echo "SlideStudio 1.7.0 • session ${XDG_SESSION_TYPE:-unknown} • platform ${QT_QPA_PLATFORM:-automatic}"
     df -h "$data"
     failed=0
