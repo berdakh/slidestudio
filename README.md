@@ -25,6 +25,12 @@ On the preview branch use `git pull --ff-only && ./install.sh`. Launch normally 
 - Media supports dragging an imported item onto the canvas. Movies and sounds appear on their own layers. The timeline shows video thumbnails, attached sound, separate waveforms and a color per clip type.
 - Review → Models installs optional Kokoro and Whisper weights and their Python runtimes including ONNX Runtime. These downloads require internet access. Inference runs locally. Manim is a separate optional dependency for scene rendering.
 
+## Settings → GPU & AI Setup
+
+Opening the panel scans the current desktop, GPU identifiers, actual H.264 support and installed components. Choose **Detect, Install & Test** and review the system package list before continuing. Desktop authorization applies only to missing system packages. No GPU drivers are changed. Plan for about 2.5 GiB of model files plus temporary space and Python packages. Python libraries install into the current private environment. The Debian and AppImage launchers share it.
+
+The setup checks SHA-256 digests and leaves mismatched files untouched. It reuses verified files. **Stop after step** leaves completed downloads available for the next run. **Test all** runs without downloads. It checks speech synthesis, both Whisper sizes using generated narration, visual drafting, motion matching, presenter masking and a 720p Manim animation. Tests use temporary generated inputs. A successful GPU encode does not imply CUDA inference. Use **Copy report** for troubleshooting and restart SlideStudio after installation.
+
 ## Try the editor
 
 - **Start → Open starter project** creates a fresh 15-second example with three slides, editable text, a four-note WAV and a waveform video with sound. The bundled source builds the media locally with FFmpeg. No model download is required. Press Play on a slide, then use Save As to keep a copy.

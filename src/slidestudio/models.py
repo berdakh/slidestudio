@@ -6,6 +6,14 @@ import sys, hashlib, json, os, tempfile, urllib.request, subprocess, shutil
 from .ai import root
 
 CATALOG = json.loads(Path(__file__).with_suffix(".json").read_text())
+AI_PACKAGES = (
+    "kokoro-onnx==0.4.9",
+    "faster-whisper==1.2.1",
+    "onnxruntime==1.32.0",
+    "tokenizers==0.23.3",
+    "numpy==2.5.5",
+    "ctranslate2==4.9.2",
+)
 GROUPS = {
     "MODNet": (
         "Presenter background removal",
@@ -122,12 +130,7 @@ def install(name, verify=False):
                 "-m",
                 "pip",
                 "install",
-                "kokoro-onnx==0.4.9",
-                "faster-whisper==1.2.1",
-                "onnxruntime==1.32.0",
-                "tokenizers==0.23.3",
-                "numpy==2.5.5",
-                "ctranslate2==4.9.2",
+                *AI_PACKAGES,
             ],
             check=True,
         )

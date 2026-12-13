@@ -44,6 +44,14 @@ jobs:
           mkdir dist
           cp ../SlideStudio-2.1.0-{amd64.deb,x86_64.AppImage} dist/
           (cd dist && sha256sum SlideStudio-* > SHA256SUMS)
+      - name: Test optional AI runtimes and render Manim in the installed Debian package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/v2-professional'
+        run: |
+          sudo apt-get install -y --no-install-recommends pciutils build-essential pkg-config libcairo2-dev libpango1.0-dev libsndfile1 espeak-ng
+          export XDG_DATA_HOME="$RUNNER_TEMP/setup-check"
+          slidestudio-professional --smoke-test
+          "$XDG_DATA_HOME/slidestudio/app-2.1.0/bin/python" scripts/test-optional-setup.py
+          slidestudio-professional --render-check
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:

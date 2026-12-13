@@ -1,3 +1,7 @@
+# 2.1 setup update
+
+Settings includes hardware discovery, optional dependency installation and local model checks. The setup regression tests exercise confirmation, cancellation, missing components, checksum failures and a read-only scan. The branch workflow additionally installs optional Python dependencies into a temporary packaged runtime and renders a Manim sample. Full inference requires the model files on the target desktop. A CPU-only runner cannot establish GPU support on a different host.
+
 # SlideStudio Professional 2.1.0 preview
 
 The 2.1 checks cover layer formatting, floating emphasis, both color themes, pinned inspectors, layout previews, thumbnail size, panel toggles, equal gaps, image placement, X11 selection and monitor offsets. Ubuntu 22.04 CI runs the native desktop check on Xvfb and records and decodes a temporary virtual screen before testing the packages. No test recording is uploaded. See the workflow result for each commit.

@@ -597,6 +597,11 @@ def setup_professional(w):
         w.timeline_keys.append(shortcut)
     w.ribbon.setFocusPolicy(Qt.StrongFocus)
     w.focus_shortcut = QShortcut(QKeySequence("F6"), w, activated=cycle)
+    from .setup_ui import show_setup
+    settings_menu = w.menuBar().addMenu("Settings")
+    w.commands["GPU and AI Setup"] = settings_menu.addAction("GPU && AI Setup…", lambda: show_setup(w))
+    settings_menu.addAction(w.commands["Performance"])
+    settings_menu.addAction(w.commands["Models"])
     help_menu = w.menuBar().addMenu("Help")
     help_menu.addAction("Quick start", lambda: quick_start(w), "F1")
     help_menu.addAction(
