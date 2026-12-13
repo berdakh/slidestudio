@@ -585,7 +585,8 @@ def navigation(w):
         nav.setDropIndicatorShown(True)
         nav.setResizeMode(QListView.Adjust)
         nav.setGridSize(QSize(111, 119) if i == 1 else QSize())
-        nav.setIconSize([QSize(106, 60), QSize(92, 52), QSize(0, 0)][i])
+        # A zero-sized selected icon makes Qt paint on a null pixmap.
+        nav.setIconSize([QSize(106, 60), QSize(92, 52), QSize(1, 1)][i])
         nav.setWordWrap(True)
         nav.setWrapping(i == 1)
         nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

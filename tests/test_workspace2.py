@@ -176,3 +176,42 @@ def test_batch(w):
     db.validate(w.data)
     w.history(False)
     assert len(w.slides) == 3
+
+
+@pytest.mark.parametrize("layout", [0, 1, 2])
+def test_noncontiguous_reorder(w, layout, qtbot):
+    from PySide6.QtCore import QPointF
+
+    for _ in range(3):
+        w.change("copy")
+    for i, slide in enumerate(w.slides):
+        slide["title"] = str(i)
+    w.refresh()
+    nav = w.nav
+    w.views.setCurrentIndex(layout)
+    QApplication.processEvents()
+    assert not nav.iconSize().isEmpty()
+    for row, mod in [(0, Qt.NoModifier), (2, Qt.ControlModifier)]:
+        qtbot.mouseClick(
+            nav.viewport(), Qt.LeftButton, mod, nav.visualItemRect(nav.item(row)).center()
+        )
+    assert clipboard_ui.page_rows(w) == [0, 2]
+
+    class Drop:
+        accepted = False
+
+        def source(self):
+            return nav
+
+        def position(self):
+            return QPointF(nav.visualItemRect(nav.item(3)).bottomRight())
+
+        def acceptProposedAction(self):
+            self.accepted = True
+
+    event = Drop()
+    nav.dropEvent(event)
+    assert event.accepted
+    assert [s["title"] for s in w.slides] == ["1", "3", "0", "2"]
+    w.history(False)
+    assert [s["title"] for s in w.slides] == ["0", "1", "2", "3"]
