@@ -266,7 +266,7 @@ def build(
     used = []
     rebuilt = []
     for i, s in enumerate(d["slides"]):
-        key = fingerprint(s, d, settings)
+        key = fingerprint(s, d, [*settings, speech.PAUSES, speech.tail_frames(s, d)])
         s["build_key"] = key
         if cached.get(key):
             old, saved = cached[key].pop(0)

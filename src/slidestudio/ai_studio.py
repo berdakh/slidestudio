@@ -200,6 +200,16 @@ class StudioDialog(QDialog):
         self.speed.setSingleStep(0.05)
         self.speed.setValue(w.data.get("speech", {}).get("speed", 1))
         self.speed.setSuffix(" ×")
+        self.pauses = authoring.pause_controls(w.data.get("speech", {}))
+        line(
+            voice,
+            *(
+                item
+                for field in self.pauses.values()
+                for item in (QLabel(field.accessibleName()), field)
+            ),
+            None,
+        )
         line(
             voice,
             self.narrator,
@@ -425,7 +435,11 @@ class StudioDialog(QDialog):
     def settings(self):
         text = self.terms.toPlainText()
         speech.glossary(text)
-        return dict(terms=text, speed=self.speed.value())
+        return dict(
+            terms=text,
+            speed=self.speed.value(),
+            **{key: b.value() for key, b in self.pauses.items()},
+        )
 
     def apply(self):
         try:

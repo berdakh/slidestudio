@@ -48,6 +48,7 @@ def picture(root, d, path, width, height, title):
 
 def deck(folder, path, editable=False):
     import pypdfium2 as pdf
+    from .ppt_style import Palette, edge_color, notes_text
     from pptx import Presentation
     from pptx.enum.shapes import MSO_SHAPE_TYPE
 
@@ -79,13 +80,16 @@ def deck(folder, path, editable=False):
             if page.shapes.title and page.shapes.title.text.strip():
                 s["title"] = page.shapes.title.text.strip().splitlines()[0][:60]
             if page.has_notes_slide and page.notes_slide.notes_text_frame:
-                s["notes"] = page.notes_slide.notes_text_frame.text.strip()
+                s["notes"] = notes_text(page.notes_slide.notes_text_frame)
         if editable:
+            palette = Palette(page)
+            s["bg"] = palette.background()
             scale = min(1920 / ppt.slide_width, 1080 / ppt.slide_height)
             for j, shape in enumerate(page.shapes):
                 from .decks import office_layers
 
-                s["layers"].extend(office_layers(shape, ppt, scale))
+                parts = list(office_layers(shape, ppt, scale, palette))
+                s["layers"].extend(parts)
                 if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
                     img = shape.image
                     source = folder / f"image{i}-{j}.{img.ext}"
@@ -95,13 +99,10 @@ def deck(folder, path, editable=False):
                         asset=db.ingest(folder, source, d, {}),
                     )
                 elif shape.has_text_frame and shape.text.strip():
-                    obj = layer("Text", shape.text)
+                    obj = layer("Text", shape.text.replace("\v", "\n"))
                     runs = shape.text_frame.paragraphs[0].runs
                     size = runs[0].font.size if runs else None
-                    if runs:
-                        from .decks import color
-
-                        obj["color"] = color(runs[0].font.color, obj["color"])
+                    palette.text(shape, obj, parts[0]["color"] if parts else s["bg"])
                     obj["size"] = (
                         max(12, round(size * scale))
                         if size
@@ -133,7 +134,9 @@ def deck(folder, path, editable=False):
             textpage.close()
             bmp = pg.render(scale=min(1920 / width, 1080 / height))
             png = folder / "page.png"
-            bmp.to_pil().save(png)
+            bitmap = bmp.to_pil()
+            s["bg"] = edge_color(bitmap)
+            bitmap.save(png)
             s["layers"].append(picture(folder, d, png, width, height, s["title"]))
             s["layers"][-1]["regions"] = boxes
             bmp.close()
@@ -148,6 +151,7 @@ def deck(folder, path, editable=False):
 def process(mode, folder, **args):
     if mode == "snapshots":
         from .slide_io import snapshots
+
         return snapshots(**args)
     if mode == "lab_match":
         from .lab import EXAMPLES

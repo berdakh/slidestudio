@@ -75,12 +75,39 @@ def read_math(text):
     return " ".join(text.split())
 
 
+def sentence_plan(text, settings):
+    from .speech import blocks, POINT
+
+    result = []
+    for line, pause in blocks(text, settings):
+        marker = POINT.match(line)
+        prefix = marker[0] if marker else ""
+        pieces = re.split(r"(?<=[.!?。！？])\s+(?!\[pause\s)", line[len(prefix) :])
+        for i, piece in enumerate(pieces):
+            if piece.strip():
+                result.append(
+                    ((prefix if i == 0 else "") + piece.strip(), pause if i == 0 else 0)
+                )
+    return result
+
+
 def sentences(text):
-    return [
-        line.strip()
-        for line in re.split(r"(?<=[.!?。！？])\s+|\n+", text)
-        if line.strip()
-    ]
+    return [line for line, _ in sentence_plan(text, {})]
+
+
+def replace_sentence(script, index, replacement):
+    # Keep paragraph and bullet boundaries when a single phrase is re-recorded.
+    pos = 0
+    for i, line in enumerate(sentences(script)):
+        match = re.compile(r"\s+".join(map(re.escape, line.split()))).search(
+            script, pos
+        )
+        if not match:
+            raise ValueError("Produce this slide again before retaking this sentence.")
+        if i == index:
+            return script[: match.start()] + replacement + script[match.end() :]
+        pos = match.end()
+    raise ValueError("Missing sentence")
 
 
 def regions(slide):
@@ -180,7 +207,8 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         script = page["script"]
         if not script.strip():
             script = next(drafts)
-        lines = sentences(script)
+        plan = sentence_plan(script, speech)
+        lines = [line for line, _ in plan]
         if not lines:
             raise ValueError("Missing script")
         anchors = page["anchors"]
@@ -190,6 +218,9 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         with wave.open(str(folder / f"Voice-{n}.wav"), "wb") as f:
             f.setparams((1, 2, 24000, 0, "NONE", "NONE"))
             for i, line in enumerate(lines):
+                pause = plan[i][1]
+                if pause:
+                    f.writeframes(bytes(2 * round(24000 * pause)))
                 start = f.getnframes()
                 if old and i != page["retake"]:
                     a, b = old["times"][i]

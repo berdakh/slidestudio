@@ -209,6 +209,25 @@ def write(w):
         )
 
 
+def pause_controls(settings):
+    from .speech import PAUSES
+
+    controls = {}
+    for name, key in [
+        ("Between slides", "slide_pause"),
+        ("Between paragraphs", "paragraph_pause"),
+        ("Between points", "point_pause"),
+    ]:
+        field = QDoubleSpinBox()
+        field.setRange(0, 10)
+        field.setSingleStep(0.05)
+        field.setValue(settings.get(key, PAUSES[key]))
+        field.setSuffix(" s")
+        field.setAccessibleName(name)
+        controls[key] = field
+    return controls
+
+
 def settings(w):
     d, f = form(w, "Narrator studio  •  Project voice settings")
     current = w.data.get("speech", {})
@@ -220,6 +239,9 @@ def settings(w):
     terms = QPlainTextEdit(current.get("terms", ""))
     terms.setPlaceholderText("EEG = E E G\nBCI = B C I\nHz = hertz")
     f.addRow("Speaking rate", speed)
+    pauses = pause_controls(current)
+    for field in pauses.values():
+        f.addRow(field.accessibleName(), field)
     f.addRow("Pronunciations", terms)
     f.addRow(
         QLabel(
@@ -234,6 +256,10 @@ def settings(w):
             w.error(str(e))
             continue
         w.before()
-        w.data["speech"] = dict(speed=speed.value(), terms=terms.toPlainText())
+        w.data["speech"] = dict(
+            speed=speed.value(),
+            terms=terms.toPlainText(),
+            **{key: b.value() for key, b in pauses.items()},
+        )
         w.refresh()
         break

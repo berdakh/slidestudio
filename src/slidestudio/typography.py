@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
+    QColor,
     QFont,
     QTextCharFormat,
     QTextCursor,
@@ -19,6 +20,8 @@ def apply(doc, o):
         cursor.setPosition(first)
         cursor.setPosition(last, QTextCursor.KeepAnchor)
         f = QTextCharFormat()
+        if "color" in fmt:
+            f.setForeground(QColor(fmt["color"]))
         if "weight" in fmt:
             f.setFontWeight(fmt["weight"])
         if "italic" in fmt:
@@ -38,6 +41,8 @@ def capture(doc):
             if part.isValid():
                 f = part.charFormat()
                 style = {}
+                if f.hasProperty(QTextFormat.ForegroundBrush):
+                    style["color"] = f.foreground().color().name().upper()
                 if f.hasProperty(QTextFormat.FontWeight):
                     style["weight"] = int(f.fontWeight())
                 if f.hasProperty(QTextFormat.FontItalic):

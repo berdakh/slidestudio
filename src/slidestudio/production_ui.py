@@ -235,8 +235,10 @@ def retake(w, rate=None):
         return
     if len(prod.sentences(new)) != 1:
         return w.error("Enter a single sentence.")
-    lines[idx] = new.strip()
     try:
+        script = prod.replace_sentence(o["script"], idx, new.strip())
+        if len(prod.sentences(script)) != len(o["times"]):
+            return w.error("Keep the sentence boundary or produce this slide again.")
         db.check_assets(w.root, dict(w.data, slides=[w.s]))
     except Exception as e:
         return w.error(e)
@@ -250,7 +252,7 @@ def retake(w, rate=None):
         o["focus"],
         o["subtitled"],
         o["revealed"],
-        retake=dict(old=old, sentence_speed=rate, retake=idx, script="\n".join(lines)),
+        retake=dict(old=old, sentence_speed=rate, retake=idx, script=script),
     )
 
 

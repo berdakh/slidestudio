@@ -358,7 +358,8 @@ def voice(w):
         try:
             spoken.setPlainText(
                 speech.voice_text(
-                    notes.toPlainText(), w.data.get("speech", {}).get("terms", "")
+                    speech.paced(notes.toPlainText(), w.data.get("speech", {})),
+                    w.data.get("speech", {}).get("terms", ""),
                 )
             )
         except ValueError as e:

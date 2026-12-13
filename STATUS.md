@@ -1,3 +1,7 @@
+# 2.1 PowerPoint and pacing update
+
+Offline tests use synthetic PPTX files, a deterministic 24 kHz voice and sample-level silence checks. They cover slide master and local backgrounds, transparent shapes, text runs, notes, bullet and paragraph delays, manual overrides, caption positions, retakes and incremental build timing. Model quality and physical desktop devices require separate validation.
+
 # 2.1 setup update
 
 Settings includes hardware discovery, optional dependency installation and local model checks. The setup regression tests exercise confirmation, cancellation, missing components, checksum failures and a read-only scan. The branch workflow additionally installs optional Python dependencies into a temporary packaged runtime and renders a Manim sample. Full inference requires the model files on the target desktop. A CPU-only runner cannot establish GPU support on a different host.

@@ -111,7 +111,8 @@ def test_incremental(tmp_path, monkeypatch, qapp):
     r = build()
     assert r["generated"] == [1] and r["reused"] == [2]
     data = db.read(Path(r["path"]) / "manifest.json")
-    assert data["slides"][0]["frames"] == 42
+    assert data["slides"][0]["frames"] == 57
+    assert data["slides"][1]["frames"] == 42
     first = next((Path(r["path"]) / "assets").glob("*.wav"))
     first.write_bytes(b"corrupt")
     assert build()["generated"] == [1, 2]
