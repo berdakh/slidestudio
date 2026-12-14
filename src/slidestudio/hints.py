@@ -26,6 +26,7 @@ describe("Workspace", "Arrange panels and save the layout you prefer.")
 describe(
     "Settings", "Check hardware, install optional components and configure performance."
 )
+describe("Error logs", "Review recent local errors and warnings. Search, copy or save the entries shown.")
 describe("Help", "Learn the editor, look up commands or check the installed version.")
 describe("Home", "Create slides, insert objects and arrange your selection.")
 describe("Insert", "Add text, pictures, video, equations or scientific illustrations.")
@@ -480,4 +481,5 @@ describe("Run", "Run the selected command in the editor.")
 describe("Hide", "Hide this window without stopping the current task.")
 describe("Browse", "Choose a path using the file picker.")
 describe("System health and recovery", "Check memory, delayed responses and export jobs, or reopen an autosaved lecture.")
+describe("Recording folders", "Automatically create dated project folders on first recording or choose a location manually.")
 describe("Microphone, speakers and camera", "Check the input level, replay a voice sample, test speakers or preview a webcam before recording.")

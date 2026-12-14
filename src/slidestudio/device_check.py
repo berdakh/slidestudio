@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .diagnostic_log import failure
 from .microphone import Processing, REDUCTION
 
 RATE = 24000
@@ -247,14 +248,17 @@ class DeviceCheck(QDialog):
         row.addWidget(self.actions)
         self.limit = QTimer(self)
         self.limit.setSingleShot(True)
-        self.limit.timeout.connect(
-            lambda: self.cancel("Test timed out. Check device access and try again.")
-        )
+        self.limit.timeout.connect(self.timed_out)
         self.busy(False)
         if not options["Audio"]:
             self.status.setText(
                 "No microphone detected. Check Sound → Input, connect the microphone and reopen this panel."
             )
+
+    def timed_out(self):
+        if self.process is not None:
+            failure(f"{self.kind} test timed out • Check device access")
+            self.cancel("Test timed out. Check device access and try again.")
 
     def clear_sample(self):
         self.sample = b""
@@ -288,6 +292,7 @@ class DeviceCheck(QDialog):
                     source, prefs.reference(self.boxes["Speaker"].currentData())
                 )
             except ValueError as exc:
+                failure("Microphone test", exc)
                 self.status.setText(str(exc))
                 return
         args = [
@@ -357,6 +362,9 @@ class DeviceCheck(QDialog):
 
     def failed_start(self, p, err):
         if p is self.process and err == QProcess.FailedToStart:
+            failure(
+                f"{self.kind} test could not start • Check FFmpeg and pulseaudio-utils"
+            )
             self.cancel(
                 "Could not start "
                 + p.program()
@@ -399,9 +407,11 @@ class DeviceCheck(QDialog):
             detail = (
                 bytes(p.readAllStandardError()).decode(errors="replace").strip()[-180:]
             )
+            failure(f"{self.kind} test", detail, code=code)
             message = f"{self.kind} test failed. Check permissions or try another device. {detail}"
         elif self.kind == "Audio":
             if len(self.buffer) < RATE * 2 * (SECONDS - 0.25):
+                failure("Microphone test stopped early • Check the connection")
                 message = "Microphone stopped early. Check the connection."
             else:
                 self.sample = bytes(self.buffer)

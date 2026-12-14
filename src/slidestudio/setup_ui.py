@@ -268,6 +268,9 @@ class Setup(QDialog):
                 "Stopped. Verified files are kept. Run setup again to retry incomplete files."
             )
         elif code or self.job.exitStatus() == QProcess.CrashExit:
+            from .diagnostic_log import failure
+
+            failure("GPU and AI setup • Check the setup report", code=code)
             self.status.setText("Some checks need attention. See the report above.")
         elif self.mode == "scan":
             self.status.setText(

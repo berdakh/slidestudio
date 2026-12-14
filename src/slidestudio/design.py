@@ -198,13 +198,23 @@ class Tool(QPushButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         if self.underMouse() or self.hasFocus() or self.isDown():
-            p.setPen(QColor("#6396ff") if self.hasFocus() else Qt.NoPen)
-            p.setBrush(QColor("#414141" if self.dark else "#e5eeff"))
-            p.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 8, 8)
+            rect = self.rect().adjusted(2, 2, -2, -4)
+            if self.isDown():
+                p.translate(0, 1)
+                fill = "#2b2b2b" if self.dark else "#dce6fc"
+            else:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(0, 0, 0, 65 if self.dark else 24))
+                p.drawRoundedRect(rect.translated(0, 2), 7, 7)
+                fill = "#414141" if self.dark else "#edf3ff"
+            edge = "#606060" if self.dark else "#c2d4f6"
+            p.setPen(QColor("#6396ff" if self.hasFocus() else edge))
+            p.setBrush(QColor(fill))
+            p.drawRoundedRect(rect, 7, 7)
         self.icon().paint(p, (self.width() - 24) // 2, 7, 24, 24)
         f = p.font()
         f.setPixelSize(12)
         p.setFont(f)
         p.setPen(QColor("#eeeeee" if self.dark else "#243650"))
-        p.drawText(0, 33, self.width(), 24, Qt.AlignCenter, self.caption)
+        p.drawText(0, 30, self.width(), 22, Qt.AlignCenter, self.caption)
         p.end()

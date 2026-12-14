@@ -2,6 +2,7 @@ from pathlib import Path
 import os, subprocess, time, shutil, tempfile, sys, json
 from . import wayland, x11
 from .microphone import Processing
+from .recording_folders import ensure_project
 from PySide6.QtWidgets import (
     QDialog,
     QFormLayout,
@@ -462,9 +463,6 @@ class Recorder(QDialog):
         if not self.choices:
             self.status.setText("Choose at least one source.")
             return
-        if shutil.disk_usage(self.w.root).free < 512 * 1024**2:
-            self.status.setText("At least 512 MiB free space required.")
-            return
         processing = Processing.load(self.w.workspace)
         try:
             reference = (
@@ -472,7 +470,14 @@ class Recorder(QDialog):
                 if "Audio" in self.choices
                 else None
             )
-        except ValueError as exc:
+            if not ensure_project(self.w):
+                return
+            if shutil.disk_usage(self.w.root).free < 512 * 1024**2:
+                raise ValueError("At least 512 MiB free space required.")
+        except (OSError, RuntimeError, ValueError) as exc:
+            from .diagnostic_log import failure
+
+            failure("Recording setup", exc)
             self.status.setWordWrap(True)
             self.status.setText(str(exc))
             return
@@ -594,6 +599,9 @@ class Recorder(QDialog):
             if p.poll() is not None:
                 log = path.with_suffix(".log")
                 detail = log.read_text(errors="replace")[-350:] if log.exists() else ""
+                from .diagnostic_log import failure
+
+                failure(f"{k} capture stopped", detail, code=p.returncode)
                 if k == "Camera":
                     return self.end(
                         "failed",
@@ -652,8 +660,6 @@ def record_voice(w):
 
 def record(w, voice_only=False):
     w.stop()
-    if not w.saved and not w.save():
-        return
     try:
         opts = devices("", voice_only=True) if voice_only else x11.sources(w)
         panel = Recorder(w, opts, voice_only=True) if voice_only else Recorder(w, opts)

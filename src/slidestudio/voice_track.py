@@ -11,8 +11,10 @@ from PySide6.QtWidgets import QApplication, QMenu, QPushButton
 
 from . import capture, device_check
 from .design import icon
+from .diagnostic_log import failure
 from .domain import uid
 from .microphone import Processing
+from .recording_folders import ensure_project
 
 
 def voice(o):
@@ -94,11 +96,7 @@ class InlineMic(QObject):
             return self.stop(False)
         w = self.w
         w.stop()
-        if not w.saved and not w.save():
-            return
         try:
-            if shutil.disk_usage(w.root).free < 512 * 1024**2:
-                raise ValueError("At least 512 MiB free space required.")
             choices = capture.devices("", voice_only=True)["Audio"]
             if not choices:
                 raise ValueError(
@@ -107,6 +105,10 @@ class InlineMic(QObject):
             key = device_check.preferred("Audio", choices, w.workspace)
             effects = Processing.load(w.workspace)
             ref = effects.reference(w.workspace.value("devices/Speaker", ""))
+            if not ensure_project(w):
+                return
+            if shutil.disk_usage(w.root).free < 512 * 1024**2:
+                raise ValueError("At least 512 MiB free space required.")
             session = capture.Session(w.root / "recordings")
             session.processing = effects
             session.reference = ref
@@ -118,6 +120,7 @@ class InlineMic(QObject):
             subprocess.SubprocessError,
             KeyError,
         ) as exc:
+            failure("Microphone start", exc)
             w.statusBar().showMessage(str(exc), 12000)
             return
         self.session = session
@@ -164,6 +167,10 @@ class InlineMic(QObject):
             w.statusBar().showMessage("Take cancelled. No clip inserted.", 5000)
             return
         if proc.returncode or not self.deadline or root != w.root or slide != w.s["id"]:
+            failure(
+                "Microphone stopped unexpectedly • Check the take Audio.log",
+                code=proc.returncode,
+            )
             w.statusBar().showMessage(
                 f"Recording stopped unexpectedly. See {path.with_suffix('.log')}", 18000
             )
@@ -179,6 +186,7 @@ class InlineMic(QObject):
             subprocess.SubprocessError,
             KeyError,
         ) as exc:
+            failure("Insert microphone take", exc)
             w.statusBar().showMessage(f"{exc} • Original kept in {s.folder}", 20000)
 
 

@@ -615,12 +615,18 @@ def setup_professional(w):
     from . import device_check
     title = "Microphone, speakers and camera…"
     w.commands[title] = settings_menu.addAction(title, lambda: device_check.show(w))
+    from .recording_folders import FolderSettings
+    title = "Recording folders…"
+    w.commands[title] = settings_menu.addAction(title, lambda: FolderSettings(w).exec())
     settings_menu.addAction(w.commands["Performance"])
     settings_menu.addAction(w.commands["Models"])
     help_menu = w.help_menu = w.menuBar().addMenu("Help")
     from .reliability import show_health
     title = "System health and recovery"
     w.commands[title] = help_menu.addAction(title, lambda: show_health(w))
+    from .log_viewer import show_logs
+    title = "Error logs…"
+    w.commands[title] = help_menu.addAction(title, lambda: show_logs(w))
     help_menu.addAction("Quick start", lambda: quick_start(w), "F1")
     help_menu.addAction(
         "About SlideStudio",
@@ -695,4 +701,25 @@ QListWidget::item:selected {border-color:#62dab8}
 QLineEdit:focus,QPlainTextEdit:focus,QSpinBox:focus {border-color:#62dab8}
 QMainWindow::separator,QScrollBar:horizontal {background:#111111}
 QTabBar::tab:hover,QListWidget::item:selected {background:#404040;color:white}
+"""
+
+# Static edges and pressed states. No animations or offscreen widget effects
+# run while the canvas, meters and timeline are playing.
+STYLE += """
+QDockWidget::title {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #fafcff,stop:1 #e5ebf4);border-top:1px solid #ffffff;border-bottom:1px solid #cad3e0;padding:4px 10px}
+QPushButton:enabled:!checked,QToolButton:enabled:!checked {border-top-color:#e3e9f0;border-bottom-color:#b8c4d5}
+QPushButton:pressed,QToolButton:pressed {background:#dce7fc;border-color:#7093d6}
+QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #4869df,stop:1 #2b49bb);border:1px solid #2a49b4;border-top-color:#7692ff;border-bottom-color:#203a99;padding:8px 12px}
+QPushButton#primary:pressed {background:#213887}
+QTabBar::tab:selected {background:#eaf1ff}
+QMenu {border:1px solid #bdc9db}
+"""
+DARK += """
+QDockWidget::title {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #303030,stop:1 #222222);border-top-color:#414141;border-bottom-color:#101010;color:#f1f1f1}
+QPushButton:enabled:!checked,QToolButton:enabled:!checked {border-top-color:#575757;border-bottom-color:#181818}
+QPushButton:pressed,QToolButton:pressed {background:#181818;border-color:#60cbae}
+QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #79e7c8,stop:1 #51c9a8);border-color:#4abc9c;border-top-color:#a0f3dc;border-bottom-color:#288069}
+QPushButton#primary:pressed {background:#42b394;color:#102920}
+QTabBar::tab:selected {background:#343434}
+QMenu {border:1px solid #505050}
 """

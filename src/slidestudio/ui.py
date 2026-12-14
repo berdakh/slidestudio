@@ -522,6 +522,9 @@ class Editor(Window):
             self.error(e)
 
     def error(self, e):
+        from .diagnostic_log import editor_error
+
+        editor_error(e)
         QMessageBox.warning(self, "SlideStudio", str(e))
 
     def confirm(self):
@@ -634,11 +637,11 @@ class Editor(Window):
         except Exception as e:
             self.error(e)
 
-    def save(self, copy=False):
+    def save(self, copy=False, *, destination=None):
         try:
             root = self.root
             if copy or not self.saved:
-                name = QFileDialog.getExistingDirectory(
+                name = destination or QFileDialog.getExistingDirectory(
                     self, "Choose empty project folder"
                 )
                 if not name:
@@ -674,6 +677,9 @@ class Editor(Window):
                     "Recovery copy updated • Ctrl+S to save a version", 3000
                 )
             except Exception as e:
+                from .diagnostic_log import failure
+
+                failure("Save recovery copy", e)
                 self.statusBar().showMessage(str(e))
 
 

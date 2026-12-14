@@ -1,3 +1,13 @@
+# 2.1 local error history and interface shading
+
+Linux tests cover retained history across process restarts, main and worker exceptions, rotation, missing log storage, simulated native crash traces, filtering, clipboard and report output. The microphone error test uses an empty device list. No user audio or lecture content is needed.
+
+Offscreen Qt ran four alternating style passes in the same 1536 × 940 editor, each with seven timed batches of 120 timeline updates after warmup. Median times per update were 4.52 and 4.52 ms with the earlier stylesheet and 4.40 and 4.62 ms with the new one. The canvas stayed 943 × 548. These measurements cover synthetic seeking and event processing. Physical ThinkPad input, live capture and compositor performance remain unverified.
+
+# 2.1 automatic recording folders
+
+Offscreen Linux tests used generated microphone audio to verify recording from an unsaved lecture, copying draft assets, reusing the same project for a second take, recent project registration and saving the edited manifest. They also covered both recorder modes, cancellation of manual selection, missing inputs, invalid destinations and duplicate names. Physical audio input on Pop!_OS was not exercised.
+
 # 2.1 waveform zoom
 
 Offscreen Linux tests sent Qt wheel events on separate and combined audio rows, checked pointer anchoring, selection retention, fine scroll deltas and zoom limits on a simulated one-hour timeline. A generated WAV test zoomed to a six-frame interval, cut 200 ms, exported MP4 and decoded the output to confirm the adjoining tones. Physical ThinkPad mouse and trackpad input remains unverified.

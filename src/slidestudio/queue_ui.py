@@ -154,6 +154,9 @@ class ExportQueue(QDialog):
         row.setToolTip(2, job.error or str(path))
         self.w.statusBar().showMessage(job.error or "Exported " + str(path))
         if job.error and job.error != "Cancelled":
+            from .diagnostic_log import failure
+
+            failure("Export", job.error)
             self.show()
         job.deleteLater()
         self.active = self.w.job = None

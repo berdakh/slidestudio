@@ -1,13 +1,11 @@
-from .studio import Studio, QApplication
-
-
 def main():
     import sys, os
     from .diagnostic_log import enable, watch
 
+    enable()
     from .x11 import configure
     configure(sys.argv)
-    enable()
+    from .studio import Studio, QApplication
 
     if "--desktop-check" in sys.argv and not (
         os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")

@@ -10,7 +10,7 @@ A webcam can expose a separate metadata node. The camera list checks the capture
 
 ## Record and edit voice on the timeline
 
-Place the playhead and click the red microphone next to playback. Save a new project if prompted. Click **Stop** to insert a separate microphone take at that frame. Esc cancels insertion. Original recordings stay in the project recordings folder. The inline recorder uses the saved microphone and processing settings. Use the full recorder for timed handwriting or camera capture.
+Place the playhead and click the red microphone next to playback. For an unsaved lecture, the first recording automatically creates a dated project in your Documents folder under **SlideStudio**. Change the location or turn off automatic creation in **Settings → Recording folders**. Saved lectures keep their own folders. Click **Stop** to insert a separate microphone take at that frame. Esc cancels insertion. Original recordings stay in the project recordings folder. Press Ctrl+S to save timeline edits. Use **Settings → Recording folders → Open current project folder** to find the files. The inline recorder uses the saved microphone and processing settings. Use the full recorder for timed handwriting or camera capture.
 
 To remove a short “um”, point at the sound on an audio row and scroll up to zoom in. Scroll down to zoom out. The timeline stays aligned across tracks. Scroll over the names on the left for normal vertical scrolling. Hold Shift and drag over the sound, refine the colored handles and right-click **Delete range**. Edits use whole frames (about 33 ms at 30 fps). Zoom works on separate takes and the combined Voice row.
 
@@ -41,6 +41,14 @@ New projects default to **University Professor** with occasional openings on sli
 **Every slide**, **Occasional**, **Sparse** and **Off** set automatic openings to every slide, every second slide, every third slide or none. To override an individual slide, use **Edit opening** in AI Studio. Save an empty opening to skip that slide or use **Use automatic** to reset it. **Off** disables custom openings too. Changes to the preview text are temporary.
 
 The default suggestions use local rules for equations, graphs, measurements and other contexts. **Suggest with local Qwen3 VL** uses the optional installed model. Review the wording before saving. Voice choice, pronunciation, question pauses and slide timing remain separate controls.
+
+## Local error history
+
+Open **Help → Error logs** to review errors and warnings across sessions. Click **Refresh** after a problem. Search by date or operation, or select **All events** to see session starts and available build information. **Copy shown** and **Save report** include just the filtered entries. Nothing is automatically uploaded.
+
+**Open log folder** opens `$XDG_STATE_HOME/slidestudio/logs` (normally `~/.local/state/slidestudio/logs`). SlideStudio keeps `editor.log` and two older copies of about 512 KiB each. Old entries expire as files rotate. Save a report to keep a particular incident. The viewer reads entries written in the new format. It uses categories and source locations instead of raw error messages to avoid including project contents. Some failures have only a general description.
+
+A native crash can leave a separate Python stack trace. On the next launch, check `native-crash.previous.log`. These traces and the FFmpeg logs in each take folder can contain local paths. They are excluded from the viewer's reports. Review them before sharing. Forced termination and power loss may leave no final log entry.
 
 ## Linux health and recovery
 
