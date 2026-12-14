@@ -450,6 +450,9 @@ class VoiceRanges:
                 -1,
             ),
         )
+        first = w.lanes.scroll.value()
         w.redraw()
         w.seek(a)
+        if first <= a < first + w.lanes.span():
+            w.lanes.scroll.setValue(first)
         w.backup()

@@ -1,3 +1,7 @@
+# 2.1 waveform zoom
+
+Offscreen Linux tests sent Qt wheel events on separate and combined audio rows, checked pointer anchoring, selection retention, fine scroll deltas and zoom limits on a simulated one-hour timeline. A generated WAV test zoomed to a six-frame interval, cut 200 ms, exported MP4 and decoded the output to confirm the adjoining tones. Physical ThinkPad mouse and trackpad input remains unverified.
+
 # 2.1 voice timeline
 
 The headless Linux run passed 581 tests with 20 skips before the final menu addition. All 17 focused recording, processing, pen and timeline tests passed after adding right-click deletion. Checks used an FFmpeg synthetic mic, Qt mouse and stylus events, and generated audio. They covered inline recording and cancellation, separate and combined rows, reversed drags, range handles, cut, paste, undo, deleting a take or narrator, locked overlaps and original-file preservation. A decoded MP4 contained 300 Hz followed by 900 Hz after deleting the middle 600 Hz second. Physical devices remain untested.

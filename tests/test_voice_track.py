@@ -212,3 +212,156 @@ def test_export_range(editor):
     ] == [300, 900]
     assert abs(samples[108000:132000]).max() < 0.001
     assert source.read_bytes() == original
+
+
+def wheel(w, pos, delta=120, pixels=0):
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+
+    view = w.tracks.viewport()
+    event = QWheelEvent(
+        pos,
+        view.mapToGlobal(pos),
+        QPoint(0, pixels),
+        QPoint(0, delta),
+        Qt.NoButton,
+        Qt.NoModifier,
+        Qt.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(view, event)
+
+
+@pytest.mark.parametrize("combined", [False, True])
+def test_wheel_zoom_and_short_cut(editor, qtbot, combined):
+    w = editor
+    w.layers.extend([take(0, 180), take(180, 120)])
+    w.redraw()
+    r = w.voice_ranges
+    r.combined.setChecked(combined)
+    qtbot.wait(80)
+    lanes = w.lanes
+    x, k, _ = lanes.mapping()
+    view = w.tracks.viewport()
+    y = w.tracks.visualItemRect(w.tracks.item(1)).center().y()
+    pos = QPoint(round(x + 113 * k), y)
+    w.seek(10)
+    for n in [2, 4, 8, 16]:
+        wheel(w, pos)
+        qtbot.wait(20)
+        assert lanes.zoom == n
+        assert lanes.frame(pos.x()) == 113 and w.t == 10
+    x, k, first = lanes.mapping()
+    r.range.click()
+    a = QPoint(round(x + (110 - first) * k), y)
+    b = QPoint(round(x + (116 - first) * k), y)
+    qtbot.mousePress(view, Qt.LeftButton, pos=a)
+    qtbot.mouseMove(view, b)
+    qtbot.mouseRelease(view, Qt.LeftButton, pos=b)
+    assert r.selected == (1, 110, 116)
+    wheel(w, pos, -120)
+    assert lanes.zoom == 8 and r.selected == (1, 110, 116)
+    first = lanes.scroll.value()
+    r.edit("delete")
+    assert lanes.scroll.value() == first
+    assert w.layers[1]["length"] == 110 and w.layers[2]["offset"] == 126
+    assert w.layers[2]["start"] == 110 and w.layers[2]["length"] == 64
+    assert w.layers[3]["start"] == (174 if combined else 180)
+    w.history(False)
+    assert w.layers[1]["length"] == 180
+
+
+def test_wheel_limits_and_fine_input(editor, qtbot):
+    w = editor
+    w.s["frames"] = 108000
+    w.layers.append(take(0, 108000))
+    w.redraw()
+    qtbot.wait(60)
+    lanes = w.lanes
+    y = w.tracks.visualItemRect(w.tracks.item(1)).center().y()
+    x, k, _ = lanes.mapping()
+    pos = QPoint(round(x + k * 54000), y)
+    wheel(w, QPoint(40, y))
+    wheel(w, QPoint(pos.x(), 15))
+    assert lanes.zoom == 1
+    wheel(w, pos, 60)
+    assert lanes.zoom == 1
+    wheel(w, pos, 60)
+    assert lanes.zoom == 2
+    wheel(w, pos, 0, 60)
+    assert lanes.zoom == 4
+    wheel(w, pos, 120 * 20)
+    assert 4 <= lanes.span() <= 8
+    wheel(w, pos, -120 * 20)
+    assert lanes.zoom == 1 and lanes.scroll.value() == 0
+
+
+def test_zoomed_waveform_export(editor, qtbot):
+    import subprocess
+
+    import numpy as np
+
+    from slidestudio.export import export
+
+    w = editor
+    w.s["frames"] = 90
+    path = w.root / "recordings" / "short.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "aevalsrc=0.35*sin(2*PI*(300+300*gte(t\\,1)+300*gte(t\\,1.2))*t):s=48000:d=3",
+            str(path),
+        ],
+        check=True,
+    )
+    capture.insert_segments(w, [[("Audio", path, 0)]], 0, "")
+    qtbot.wait(60)
+    x, k, _ = w.lanes.mapping()
+    y = w.tracks.visualItemRect(w.tracks.item(1)).center().y()
+    wheel(w, QPoint(round(x + 33 * k), y), 360)
+    cache = w.lanes.tiles.cache
+    qtbot.waitUntil(
+        lambda: any(
+            key[0] == "detail" and data and len(data) == 7200 and max(data) > 5
+            for key, data in cache.items()
+        ),
+        timeout=8000,
+    )
+    x, k, first = w.lanes.mapping()
+    view = w.tracks.viewport()
+    a = QPoint(round(x + (30 - first) * k), y)
+    b = QPoint(round(x + (36 - first) * k), y)
+    qtbot.mousePress(view, Qt.LeftButton, Qt.ShiftModifier, pos=a)
+    qtbot.mouseMove(view, b)
+    qtbot.mouseRelease(view, Qt.LeftButton, pos=b)
+    assert w.voice_ranges.selected == (1, 30, 36)
+    w.voice_ranges.edit("cut")
+    out = w.root / "trim-short.mp4"
+    export(w.data, w.root, out, 720)
+    samples = np.frombuffer(
+        subprocess.check_output(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(out),
+                "-ac",
+                "1",
+                "-ar",
+                "48000",
+                "-f",
+                "f32le",
+                "-",
+            ]
+        ),
+        dtype="<f4",
+    )
+    assert [
+        np.abs(np.fft.rfft(samples[i : i + 4800])).argmax() * 10 for i in (42240, 48960)
+    ] == [300, 900]

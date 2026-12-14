@@ -10,11 +10,11 @@ from PySide6.QtCore import QTimer
 BLOCK = 900
 
 
-def wave(path, start, coarse=False):
+def wave(path, start, coarse=False, *, detail=False):
     import numpy as np
 
     # Overview tiles cover ten minutes at one peak per four frames.
-    size = 400 if coarse else 100
+    size = 400 if coarse else 5 if detail else 100
     raw = subprocess.check_output(
         [
             "ffmpeg",
@@ -26,7 +26,7 @@ def wave(path, start, coarse=False):
             "-i",
             str(path),
             "-t",
-            "600" if coarse else "30",
+            "600" if coarse else "3" if detail else "30",
             "-map",
             "0:a:0",
             "-ac",
@@ -66,8 +66,8 @@ class Tile(QRunnable):
         kind, path, t = self.key
         result = None
         try:
-            if kind in ("wave", "overview"):
-                result = wave(path, t, kind == "overview")
+            if kind in ("wave", "overview", "detail"):
+                result = wave(path, t, kind == "overview", detail=kind == "detail")
             else:
                 d = Decoder()
                 try:
@@ -141,22 +141,25 @@ class Tiles(QObject):
         mid = y + (38 if compact else 25)
         manual = self.w.peaks.get(o["asset"])
         coarse = (right - left) / k > BLOCK * 12
-        span = BLOCK * 20 if coarse else BLOCK
-        density = 0.25 if coarse else 4
+        if coarse:
+            kind, span, density = "overview", BLOCK * 20, 0.25
+        elif k > 4 and self.w.lanes.zoom > 1:
+            # Three seconds per tile at 80 peaks/frame for close edits.
+            kind, span, density = "detail", 90, 80
+        else:
+            kind, span, density = "wave", BLOCK, 4
         tiles = {}
         for px in range(max(left, round(a)), min(right, round(b))):
             t = max(0, (px - a) / k)
             start = o["offset"] + t
-            if manual:
+            if manual and kind != "detail":
                 peak = max(
                     manual[int(start) : int(start) + max(1, round(1 / k))], default=0
                 )
             else:
                 block = int(start // span) * span
                 if block not in tiles:
-                    tiles[block] = self.get(
-                        ("overview" if coarse else "wave", path, block)
-                    )
+                    tiles[block] = self.get((kind, path, block))
                 data = tiles[block]
                 if not data:
                     continue

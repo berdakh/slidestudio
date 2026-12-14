@@ -83,6 +83,14 @@ class Studio(Editor):
 
     def eventFilter(self, watched, event):
         if (
+            event.type() == QEvent.Wheel
+            and hasattr(self, "lanes")
+            and watched is self.tracks.viewport()
+            and self.lanes.wheel(event)
+        ):
+            event.accept()
+            return True
+        if (
             event.type()
             in (
                 QEvent.MouseButtonPress,

@@ -12,6 +12,8 @@ A webcam can expose a separate metadata node. The camera list checks the capture
 
 Place the playhead and click the red microphone next to playback. Save a new project if prompted. Click **Stop** to insert a separate microphone take at that frame. Esc cancels insertion. Original recordings stay in the project recordings folder. The inline recorder uses the saved microphone and processing settings. Use the full recorder for timed handwriting or camera capture.
 
+To remove a short “um”, point at the sound on an audio row and scroll up to zoom in. Scroll down to zoom out. The timeline stays aligned across tracks. Scroll over the names on the left for normal vertical scrolling. Hold Shift and drag over the sound, refine the colored handles and right-click **Delete range**. Edits use whole frames (about 33 ms at 30 fps). Zoom works on separate takes and the combined Voice row.
+
 - Right-click the track name or waveform and choose **Delete voice track**. This removes that audio layer, including a generated narrator layer if selected. Ctrl+Z restores it. Locked or linked layers are protected.
 - Click **Range** or hold Shift and drag either direction across audio. Adjust either colored edge. Right-click and choose **Delete range** to close the gap within that take or **Cut range** to keep the section for **Paste at playhead** in this project. The original file stays intact. Remaining pieces can be edited separately.
 - **Audio → Single Voice track** shows unlinked microphone takes together. Range edits in this view shift later microphone audio together. Other media and slide timing stay in place on deletion. Right-click overlapping takes to choose one by number and time. Switch back to separate rows to trim or move individual takes.

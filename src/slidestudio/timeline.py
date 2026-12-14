@@ -111,6 +111,7 @@ class Lanes(QStyledItemDelegate):
 
         self.tiles = Tiles(w)
         self.zoom = 1
+        self.wheel_delta = 0
         self.scroll = QScrollBar(Qt.Horizontal)
         self.ruler = Ruler(w)
         self.snap = QCheckBox("Snap")
@@ -136,7 +137,7 @@ class Lanes(QStyledItemDelegate):
         w.tracks.setMouseTracking(True)
         w.tracks.setItemDelegate(self)
         w.tracks.setToolTip(
-            "L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
+            "Scroll over audio to zoom at the pointer. Scroll over track names to move vertically. L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
         )
         self.magnify(1)
 
@@ -147,13 +148,56 @@ class Lanes(QStyledItemDelegate):
     def span(self):
         return max(1, self.w.s["frames"] // self.zoom)
 
-    def magnify(self, factor):
-        self.zoom = max(1, min(64, int(self.zoom * factor)))
+    def wheel(self, event):
+        view = self.w.tracks
+        pos = event.position()
+        idx = view.indexAt(pos.toPoint()).row()
+        x, _, _ = self.mapping()
+        if (
+            pos.x() < x
+            or not 0 <= idx < len(self.w.layers)
+            or self.w.layers[idx]["kind"] != "Audio"
+            or event.modifiers() & Qt.ShiftModifier
+        ):
+            self.wheel_delta = 0
+            return False
+        ranges = getattr(self.w, "voice_ranges", None)
+        if self.drag or (ranges and ranges.anchor is not None):
+            return True
+        # Conventional wheels report 120 units per detent. Accumulate fine
+        # scroll input so a touchpad gesture does not hit maximum zoom at once.
+        delta = event.angleDelta().y()
+        if not delta:
+            delta = 2 * event.pixelDelta().y()
+        if not delta:
+            return False
+        if self.wheel_delta * delta < 0 or event.phase() == Qt.ScrollBegin:
+            self.wheel_delta = 0
+        self.wheel_delta += delta
+        steps = int(self.wheel_delta / 120)
+        self.wheel_delta -= steps * 120
+        if steps:
+            self.magnify(2 ** max(-24, min(24, steps)), pos.x())
+        return True
+
+    def magnify(self, factor, pointer=None):
+        if pointer is not None:
+            x, k, _ = self.mapping()
+            anchor = self.frame(pointer)
+            fraction = (pointer - x) / (k * self.span())
+        # Scale the limit with duration. An hour-long slide needs much more
+        # than 64x to isolate a few frames of speech.
+        limit = 1 << max(0, self.w.s["frames"].bit_length() - 3)
+        self.zoom = max(1, min(limit, int(self.zoom * factor)))
         self.label.setText(f"{self.zoom}×")
         self.scroll.setRange(0, self.w.s["frames"] - self.span())
         self.scroll.setPageStep(self.span())
         self.scroll.setVisible(self.zoom > 1)
-        self.scroll.setValue(self.w.t - self.span() // 2)
+        if pointer is None:
+            self.wheel_delta = 0
+            self.scroll.setValue(self.w.t - self.span() // 2)
+        else:
+            self.scroll.setValue(anchor - round(fraction * self.span()))
         self.repaint()
 
     def mapping(self):
