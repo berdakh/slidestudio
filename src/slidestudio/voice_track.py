@@ -198,6 +198,7 @@ class VoiceRanges:
         self.anchor = None
         self.clipboard = None
         self.mic = InlineMic(w, row)
+        self.audio_drop = track_audio.AudioDrop(w)
         self.range = QPushButton("Range")
         self.range.setCheckable(True)
         self.range.setToolTip(

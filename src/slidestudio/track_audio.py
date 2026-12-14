@@ -7,8 +7,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QFileDialog, QProgressDialog
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtWidgets import QFileDialog, QLabel, QProgressDialog
 
 from . import media
 from . import persistence as db
@@ -71,13 +71,17 @@ def import_tracks(w, below=None):
         "",
         "Audio (*.mp3 *.wav *.flac *.m4a *.aac *.ogg *.opus *.aiff *.aif *.wma *.webm);;All files (*)",
     )
-    if not names:
-        return
+    if names:
+        insert_files(w, [Path(name) for name in names], w.t, below)
+
+
+def insert_files(w, files, start, below=None):
+    w.stop()
+    first = w.lanes.scroll.value()
     try:
         if not ensure_project(w):
             return
-        root, start = w.root, w.t
-        files = [Path(name) for name in names]
+        root = w.root
         assets, clips = work(w, "Importing audio…", lambda: stage(root, files, start))
     except (
         OSError,
@@ -94,6 +98,8 @@ def import_tracks(w, below=None):
     w.s["frames"] = max(w.s["frames"], start + max(o["length"] for o in clips))
     w.index = at
     w.redraw()
+    w.lanes.scroll.setValue(first)
+    w.seek(start)
     w.tracks.scrollToItem(w.tracks.item(at))
     w.backup()
     w.statusBar().showMessage(
@@ -204,3 +210,106 @@ def export_tracks(w, indices):
     ) as exc:
         return w.error(f"Could not export audio. {exc}")
     w.statusBar().showMessage(f"Audio exported to {path}", 10000)
+
+
+class AudioDrop(QObject):
+    """Copy local recordings onto new rows at the indicated timeline frame."""
+
+    extensions = (
+        ".mp3",
+        ".wav",
+        ".flac",
+        ".m4a",
+        ".aac",
+        ".ogg",
+        ".opus",
+        ".aiff",
+        ".aif",
+        ".wma",
+    )
+
+    def __init__(self, w):
+        super().__init__(w)
+        self.w = w
+        self.view = w.tracks.viewport()
+        ruler = w.lanes.ruler
+        self.line = QLabel(self.view)
+        self.label = QLabel(ruler)
+        for widget in (self.line, self.label):
+            widget.setAttribute(Qt.WA_TransparentForMouseEvents)
+            widget.hide()
+        self.line.setStyleSheet("background: #62e4c3; border: 1px solid #122b2b;")
+        self.label.setStyleSheet(
+            "background: #62e4c3; color: #10221e; font-weight: bold;"
+        )
+        for area in (self.view, ruler):
+            area.setAcceptDrops(True)
+            area.installEventFilter(self)
+        w.tracks.setToolTip(
+            w.tracks.toolTip()
+            + " Drop MP3 or WAV files here to add audio at the pointer."
+        )
+
+    def clear(self):
+        self.line.hide()
+        self.label.hide()
+
+    def eventFilter(self, area, event):
+        kind = event.type()
+        if kind == QEvent.DragLeave:
+            self.clear()
+            return False
+        if kind not in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop):
+            return False
+        urls = event.mimeData().urls()
+        if (
+            not urls
+            or not event.possibleActions() & Qt.CopyAction
+            or any(
+                not u.isLocalFile()
+                or Path(u.toLocalFile()).suffix.lower() not in self.extensions
+                for u in urls
+            )
+        ):
+            self.clear()
+            event.ignore()
+            return True
+
+        w = self.w
+        lanes = w.lanes
+        left, scale, first = lanes.mapping()
+        frame = max(first, min(first + lanes.span(), lanes.frame(event.position().x())))
+        event.setDropAction(Qt.CopyAction)
+        event.accept()
+        if kind != QEvent.Drop:
+            x = round(left + (frame - first) * scale)
+            self.line.setGeometry(x - 2, 0, 5, self.view.height())
+            self.label.setText(f"  + Audio   {frame / 30:.2f} s   ·   {frame} f  ")
+            self.label.adjustSize()
+            self.label.move(
+                min(x + 4, max(0, lanes.ruler.width() - self.label.width())), 0
+            )
+            for widget in (self.line, self.label):
+                widget.show()
+                widget.raise_()
+            return True
+
+        self.clear()
+        files = [Path(u.toLocalFile()) for u in urls]
+        row = (
+            w.tracks.indexAt(event.position().toPoint()).row()
+            if area is self.view
+            else -1
+        )
+        if row in w.voice_ranges.rows:
+            row = max(w.voice_ranges.rows)
+        slide = w.s
+        w.stop()
+
+        # Finish the native file manager drop before showing any modal progress UI.
+        def accept_files():
+            if w.s is slide:
+                insert_files(w, files, frame, row if row >= 0 else None)
+
+        QTimer.singleShot(0, w, accept_files)
+        return True
