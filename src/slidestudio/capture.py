@@ -12,17 +12,14 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QTimer
 
 
-def devices(size):
+def devices(size, voice_only=False):
     options = {"Screen": {}, "Camera": {}, "Audio": {}, "System": {}}
 
     def query(args):
         return subprocess.run(args, capture_output=True, text=True, timeout=4).stdout
 
     formats = query(["ffmpeg", "-hide_banner", "-devices"])
-    if (
-        "x11grab" in formats
-        and x11.native()
-    ):
+    if not voice_only and "x11grab" in formats and x11.native():
         options["Screen"]["Primary X11 display"] = [
             "-f",
             "x11grab",
@@ -33,15 +30,29 @@ def devices(size):
             "-i",
             os.environ["DISPLAY"],
         ]
-    if is_wayland() and not wayland.missing() and os.getenv("DBUS_SESSION_BUS_ADDRESS"):
+    if (
+        not voice_only
+        and is_wayland()
+        and not wayland.missing()
+        and os.getenv("DBUS_SESSION_BUS_ADDRESS")
+    ):
         options["Screen"]["Wayland • choose in system dialog"] = "portal"
-    if "video4linux2" in formats:
-        for dev in Path("/dev").glob("video*"):
-            if os.access(dev, os.R_OK):
-                options["Camera"][str(dev)] = ["-f", "v4l2", "-i", str(dev)]
+    if not voice_only and "video4linux2" in formats:
+        from .device_check import camera_name
+
+        for dev in sorted(Path("/dev").glob("video[0-9]*")):
+            name = camera_name(dev)
+            if name:
+                options["Camera"][f"{name} • {dev}"] = ["-f", "v4l2", "-i", str(dev)]
     if "pulse" in formats and shutil.which("pactl"):
-        for line in query(["pactl", "list", "short", "sources"]).splitlines():
+        from .device_check import pulse
+
+        for line in pulse("list", "short", "sources").splitlines():
+            if len(line.split()) < 2:
+                continue
             name = line.split()[1]
+            if voice_only and name.endswith(".monitor"):
+                continue
             options["System" if name.endswith(".monitor") else "Audio"][name] = [
                 "-f",
                 "pulse",
@@ -237,10 +248,11 @@ def insert_segments(w, segments, base, corner, inks=None, replace=False):
 
 
 class Recorder(QDialog):
-    def __init__(self, w, options):
+    def __init__(self, w, options, voice_only=False):
         super().__init__(w)
         self.w = w
         self.options = options
+        self.voice_only = voice_only
         self.segments = []
         self.ink = []
         self.inks = []
@@ -260,13 +272,28 @@ class Recorder(QDialog):
         outer.addLayout(columns, 1)
         form = QFormLayout()
         columns.addLayout(form)
+        from .device_check import labels, preferred, select
+
         self.boxes = {}
         for k, choices in options.items():
             box = QComboBox()
-            box.addItems(["Off", *choices])
+            saved = w.workspace.value("devices/" + k, "")
+            box.addItem("Off")
+            descriptions = labels(k, choices)
+            for key in sorted(choices, key=lambda item: item != saved):
+                box.addItem(descriptions.get(key, key), key)
+            if voice_only and k == "Audio" and choices:
+                select(box, preferred(k, choices, w.workspace))
+            box.currentTextChanged.connect(box.setToolTip)
+            box.setToolTip(box.currentText())
             box.setEnabled(bool(choices))
             box.setMaximumWidth(300)
-            form.addRow(dict(Audio="Microphone", System="System audio").get(k, k), box)
+            box.setMinimumWidth(215)
+            box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            if not voice_only or k == "Audio":
+                form.addRow(
+                    dict(Audio="Microphone", System="System audio").get(k, k), box
+                )
             self.boxes[k] = box
         self.corner = QComboBox()
         self.corner.addItems(["Bottom right", "Bottom left", "Top right", "Top left"])
@@ -288,6 +315,16 @@ class Recorder(QDialog):
         form.addRow(self.camera)
         self.mirror_camera = QCheckBox("Show camera on audience display")
         form.addRow(self.mirror_camera)
+        if voice_only:
+            for widget in (self.mirror_camera, self.camera, self.corner):
+                form.setRowVisible(widget, False)
+        self.checkButton = QPushButton(
+            "Test microphone and speakers…"
+            if voice_only
+            else "Test microphone, speakers and camera…"
+        )
+        self.checkButton.clicked.connect(self.check_devices)
+        form.addRow(self.checkButton)
         right = QVBoxLayout()
         columns.addLayout(right, 1)
         right.addWidget(QLabel("TELEPROMPTER   /   " + w.s["title"][:38]))
@@ -328,6 +365,17 @@ class Recorder(QDialog):
             self.notice.setText(
                 "Wayland unavailable. Check D-Bus, the ScreenCast portal and GStreamer. Use Import for external recordings."
             )
+        if voice_only:
+            self.setWindowTitle("SlideStudio • Record my voice")
+            self.status.setStyleSheet("font-size:17px;font-weight:bold;padding:10px")
+            self.status.setText("Microphone only • Ready to test")
+            self.notice.setText(
+                "Only your microphone will be recorded. Finish and insert adds your voice from the start of this slide."
+            )
+            if not options["Audio"]:
+                self.status.setText(
+                    "No microphone found. Check Sound → Input and reopen this window."
+                )
         outer.addWidget(self.notice)
         self.retake = QCheckBox(
             "Replace previous recording tracks on this slide after a successful take"
@@ -356,14 +404,36 @@ class Recorder(QDialog):
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
         self.error = ""
+        if voice_only:
+            self.startButton.setEnabled(bool(options["Audio"]))
+            self.retake.hide()
+
+    def check_devices(self):
+        from .device_check import DeviceCheck, select
+
+        selected = {
+            k: b.currentData() for k, b in self.boxes.items() if b.currentIndex() > 0
+        }
+        dialog = DeviceCheck(
+            self, self.w.workspace, self.options, self.voice_only, selected
+        )
+        if dialog.exec():
+            for key in ("Audio", "Camera"):
+                if key in dialog.boxes and (key in selected or self.voice_only):
+                    select(self.boxes[key], dialog.boxes[key].currentData())
+            if not self.voice_only:
+                self.status.setText(
+                    "Saved. Select each input you want to record. Off inputs remain off."
+                )
+        dialog.deleteLater()
 
     def start(self):
         if self.state not in ("idle", "paused"):
             return
         self.choices = {
-            k: self.options[k][b.currentText()]
+            k: self.options[k][b.currentData()]
             for k, b in self.boxes.items()
-            if b.currentIndex()
+            if b.currentIndex() > 0 and (not self.voice_only or k == "Audio")
         }
         if not self.choices:
             self.status.setText("Choose at least one source.")
@@ -373,6 +443,7 @@ class Recorder(QDialog):
             return
         for b in self.boxes.values():
             b.setEnabled(False)
+        self.checkButton.setEnabled(False)
         self.startButton.setEnabled(False)
         self.stopButton.setEnabled(False)
         self.pauseButton.setEnabled(False)
@@ -486,6 +557,11 @@ class Recorder(QDialog):
             if p.poll() is not None:
                 log = path.with_suffix(".log")
                 detail = log.read_text(errors="replace")[-350:] if log.exists() else ""
+                if k == "Camera":
+                    return self.end(
+                        "failed",
+                        f"Camera stopped. Try another webcam in Settings → Microphone, speakers and camera, or use Record my voice for audio only.\n{detail} See {log}",
+                    )
                 return self.end("failed", f"{k} stopped. {detail} See {log}")
         if self.state == "consent":
             if (s.folder / "ready").is_file():
@@ -532,13 +608,18 @@ class Recorder(QDialog):
         super().done(result)
 
 
-def record(w):
+def record_voice(w):
+    w.seek(0)
+    record(w, voice_only=True)
+
+
+def record(w, voice_only=False):
     w.stop()
     if not w.saved and not w.save():
         return
     try:
-        opts = x11.sources(w)
-        panel = Recorder(w, opts)
+        opts = devices("", voice_only=True) if voice_only else x11.sources(w)
+        panel = Recorder(w, opts, voice_only=True) if voice_only else Recorder(w, opts)
         if panel.exec():
             insert_segments(
                 w,
@@ -546,7 +627,7 @@ def record(w):
                 panel.base,
                 panel.corner.currentText(),
                 panel.inks,
-                panel.retake.isChecked(),
+                not voice_only and panel.retake.isChecked(),
             )
         elif panel.error:
             w.error(panel.error + "\nTakes remain in " + str(w.root / "recordings"))

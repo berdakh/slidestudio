@@ -1,3 +1,7 @@
+# 2.1 microphone, speaker and webcam checks
+
+The voice-only path was tested from the Narration button through insertion with a synthetic FFmpeg microphone. Device capability tests cover a simulated metadata-only V4L2 node. Other tests exercise live levels, silence, five-second sample playback to a substitute output process, preview, cancellation, preferences and the no-device state. The focused run passed 35 tests with two optional Wayland checks skipped. Local PulseAudio server sockets were unavailable in this environment. Physical audio routing, audible playback, real webcam frames, and permissions on Pop!_OS remain unverified.
+
 # 2.1 Linux reliability checks
 
 Support targets are Pop!_OS 22.04 and Ubuntu 22.04 on x86-64. The Ubuntu workflow exercises a virtual X11 display. Physical camera and microphone timing, Wayland portal approval, GPU encoding and model inference on a particular laptop need separate hardware checks.

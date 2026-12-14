@@ -1,5 +1,13 @@
 # SlideStudio Professional 2.1.0 • Linux x86-64
 
+## Test devices and record your own voice
+
+Open **Settings → Microphone, speakers and camera**. Choose a microphone, speak during **Test mic · 5 s**, then click **Play mic sample**. Use **Play test tone** to check the selected speaker. **Preview camera** runs until you stop the test or close the panel. Opening the panel never starts recording. The test sample stays in memory and is cleared on close. Save stores local choices without changing system defaults. Install the Ubuntu package `pulseaudio-utils` if `pactl` or `paplay` is missing.
+
+In the Narration panel, **Record my voice** starts at the beginning of this slide and only offers microphone capture. Test, select **Start recording**, speak, then select **Finish and insert**. The new audio is a separate track. Mute existing narration if you don't want both voices to play. Use the full **Record** workspace for screen, system sound or webcam capture. Those inputs remain off until selected. The preferred devices are listed first.
+
+A webcam can expose a separate metadata node. The camera list checks the capture capability of each Linux device node before offering it. If a webcam fails its preview, try another listed camera and check whether another application is using it.
+
 ## Teaching styles
 
 Open **AI Studio → Voice & pronunciation**. Select the voice, teaching style and opening frequency, then choose **Preview voice**. Choose **Apply voice settings to editor** before generating a new take. Existing audio stays unchanged until you regenerate it.

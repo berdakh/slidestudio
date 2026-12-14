@@ -162,6 +162,8 @@ class Studio(Editor):
                 if key not in self.players:
                     p = QMediaPlayer(self)
                     a = QAudioOutput(p)
+                    from .device_check import configure_output
+                    configure_output(a, self.workspace)
                     self.players[key] = (p, a)
                     a.setVolume(min(1, o["gain"] / 100))
                     p.setAudioOutput(a)

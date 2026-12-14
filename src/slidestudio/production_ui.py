@@ -190,6 +190,8 @@ def preview(w, voice=None, settings=None):
         d, f = authoring.form(w, "Listen • " + voice)
         player = QMediaPlayer(d)
         audio = QAudioOutput(d)
+        from .device_check import configure_output
+        configure_output(audio, w.workspace)
         player.setAudioOutput(audio)
         player.setSource(QUrl.fromLocalFile(str(folder / "Narration.wav")))
         play = QPushButton("Replay")

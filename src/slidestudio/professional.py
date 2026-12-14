@@ -177,13 +177,14 @@ class Narrator(QWidget):
         layout.addWidget(self.stats)
         self.voice = QComboBox()
         self.voice.addItems(lecture.voices)
+        from . import capture
         layout.addWidget(self.voice)
         for label, fn in [
             ("Generate narration", self.generate),
             ("Play slide from start", self.play),
             (
                 "Record my voice",
-                lambda: w.commands["Record from start of slide…"].trigger(),
+                lambda: capture.record_voice(w),
             ),
         ]:
             b = QPushButton(label)
@@ -611,6 +612,9 @@ def setup_professional(w):
     from .setup_ui import show_setup
     settings_menu = w.menuBar().addMenu("Settings")
     w.commands["GPU and AI Setup"] = settings_menu.addAction("GPU && AI Setup…", lambda: show_setup(w))
+    from . import device_check
+    title = "Microphone, speakers and camera…"
+    w.commands[title] = settings_menu.addAction(title, lambda: device_check.show(w))
     settings_menu.addAction(w.commands["Performance"])
     settings_menu.addAction(w.commands["Models"])
     help_menu = w.help_menu = w.menuBar().addMenu("Help")
