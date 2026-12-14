@@ -150,6 +150,10 @@ def deck(folder, path, editable=False):
 
 
 def process(mode, folder, **args):
+    if mode == "ink_math":
+        from .handwriting import recognize
+
+        return recognize(folder, **args)
     if mode == "snapshots":
         from .slide_io import snapshots
 
@@ -231,16 +235,18 @@ def process(mode, folder, **args):
 
         return render(folder, **args)
     if mode == "math":
+        from matplotlib import rc_context
         from matplotlib.mathtext import math_to_image
         from matplotlib.font_manager import FontProperties
 
-        math_to_image(
-            "$" + args["formula"].strip("$") + "$",
-            folder / "formula.png",
-            prop=FontProperties(size=36),
-            dpi=200,
-            format="png",
-        )
+        with rc_context({"savefig.transparent": True, "savefig.facecolor": "none"}):
+            math_to_image(
+                "$" + args["formula"].strip("$") + "$",
+                folder / "formula.png",
+                prop=FontProperties(size=36),
+                dpi=200,
+                format="png",
+            )
         return True
     if mode == "sound":
         import numpy as np

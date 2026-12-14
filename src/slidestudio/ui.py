@@ -128,6 +128,11 @@ class Canvas(QWidget):
             p.restore()
         if hasattr(self.win, "handles"):
             self.win.handles.draw(p)
+        drawing = getattr(self.win, "drawing", None)
+        if drawing and drawing.spot is not None:
+            from .render import spotlight
+
+            spotlight(p, drawing.spot)
         p.end()
 
 

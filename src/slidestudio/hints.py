@@ -490,3 +490,6 @@ describe("No Fill", "Show the slide through the shape and keep its outline visib
 describe("Outline Color", "Choose a border color independent of the shape fill.")
 describe("No Outline", "Remove the border from a filled rectangle or ellipse.")
 describe("Line Width", "Set the shape outline thickness in slide pixels.")
+describe("Ink to LaTeX", "Write a formula or load visible pen strokes, then review the local transcription before inserting it.")
+describe("Teaching Mode", "Teach full screen. Record microphone and timed pen strokes, then finish or move to the next slide.")
+describe("Ink Replay", "Animate unlocked slide strokes in drawing order from the playhead. Recorded annotations retain their timing.")

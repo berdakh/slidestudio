@@ -189,7 +189,7 @@ def meter(folder):
     return 0
 
 
-def insert_segments(w, segments, base, corner, inks=None, replace=False):
+def insert_segments(w, segments, base, corner, inks=None, replace=False, *, teaching=False):
     staged = {"assets": {}}
     clips = []
     cursor = base
@@ -238,6 +238,12 @@ def insert_segments(w, segments, base, corner, inks=None, replace=False):
     if replace:
         w.layers[:] = [o for o in w.layers if not o.get("recording")]
     w.layers.extend(clips)
+    if teaching and cursor > w.s["frames"]:
+        for o in w.layers:
+            if (o["kind"] in ("Image", "Text", "Ink", "Rectangle", "Ellipse")
+                and o["start"] == 0 and o["length"] == w.s["frames"]
+                and not o.get("recording") and not o["locked"]):
+                o["length"] = cursor
     w.s["frames"] = max(w.s["frames"], cursor)
     for o in w.layers:
         if o.get("deck"):
@@ -267,7 +273,14 @@ class Recorder(QDialog):
         self.base = w.t
         self.setWindowTitle("SlideStudio • Recording studio")
         self.resize(850, 530)
-        outer = QVBoxLayout(self)
+        if getattr(self, "teaching", False):
+            from PySide6.QtWidgets import QWidget
+
+            self.settings_holder = QWidget(self)
+            self.settings_holder.hide()
+            outer = QVBoxLayout(self.settings_holder)
+        else:
+            outer = QVBoxLayout(self)
         self.status = QLabel("Select inputs to start • No device is active")
         self.status.setStyleSheet(
             "font-size:17px;font-weight:bold;padding:10px;color:#a72b43"

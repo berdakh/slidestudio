@@ -7,6 +7,29 @@ from .editing import evaluate, envelope
 from PySide6.QtGui import QPainterPath
 
 
+def equation_image(im, ink):
+    """Keep antialiased strokes, including equations saved on opaque white paper."""
+    import numpy as np
+
+    im = im.convertToFormat(QImage.Format_RGBA8888)
+    pixels = np.frombuffer(im.bits(), dtype=np.uint8).reshape(-1, 4)
+    if pixels[:, 3].min() == 255:
+        # Earlier versions stored black-on-white grayscale equations.
+        pixels[:, 3] = 255 - pixels[:, 0]
+    pixels[:, :3] = ink
+    return im.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+
+
+def equation_ink(background):
+    # Pick the higher-contrast foreground for the slide's solid background.
+    def linear(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b, _ = QColor(background).getRgbF()
+    luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    return 255 if luminance < 0.179 else 0
+
+
 class ImageCache:
     """Limit retained pixels by bytes, including when export overlaps preview."""
 
@@ -16,17 +39,20 @@ class ImageCache:
         self.items = OrderedDict()
         self.lock = RLock()
 
-    def __call__(self, path):
+    def __call__(self, path, ink=None):
+        key = path if ink is None else (path, ink)
         with self.lock:
-            if path in self.items:
-                self.items.move_to_end(path)
-                return self.items[path]
+            if key in self.items:
+                self.items.move_to_end(key)
+                return self.items[key]
             im = QImage(str(path))
+            if ink is not None and not im.isNull():
+                im = equation_image(im, ink)
             size = im.sizeInBytes()
             if size and size <= self.limit:
                 while self.used + size > self.limit or len(self.items) >= 128:
                     self.used -= self.items.popitem(last=False)[1].sizeInBytes()
-                self.items[path] = im
+                self.items[key] = im
                 self.used += size
             return im
 
@@ -67,6 +93,16 @@ def transform(o, t):
     return p
 
 
+def spotlight(p, point):
+    mask = QPainterPath()
+    mask.addRect(QRectF(0, 0, 1920, 1080))
+    mask.addEllipse(point, 164, 164)
+    p.save()
+    p.setClipRect(QRectF(0, 0, 1920, 1080), Qt.IntersectClip)
+    p.fillPath(mask, QColor(0, 0, 0, 168))
+    p.restore()
+
+
 def paint(p, s, d, root, t, selected=-1, decoder=None):
     p.save()
     p.setClipRect(0, 0, 1920, 1080)
@@ -103,7 +139,9 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         if o["kind"] == "Ink":
             points = [QPointF(x, y) for frame, x, y in o["points"] if frame <= elapsed]
             if points:
-                if o["tool"] == "Laser":
+                if o["tool"] == "Spotlight":
+                    spotlight(p, points[-1])
+                elif o["tool"] == "Laser":
                     p.setBrush(c)
                     p.drawEllipse(points[-1], 16, 16)
                 else:
@@ -175,7 +213,7 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         elif o["asset"]:
             path = root / d["assets"][o["asset"]]["path"]
             im = (
-                image(path)
+                image(path, equation_ink(s["bg"]) if o.get("formula") else None)
                 if o["kind"] == "Image"
                 else decoder(path, t - o["start"] + o["offset"])
                 if decoder

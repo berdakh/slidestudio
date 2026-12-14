@@ -24,7 +24,12 @@ def annotation(tool, frame, x, y):
         w=1920,
         h=1080,
         points=[[0, x, y]],
-        color={"Pen": "#e63b52", "Highlighter": "#ffe65c", "Laser": "#ef2447"}[tool],
+        color={
+            "Pen": "#e63b52",
+            "Highlighter": "#ffe65c",
+            "Laser": "#ef2447",
+            "Spotlight": "#000000",
+        }[tool],
         tool=tool,
     )
     return o
@@ -61,6 +66,7 @@ class Drawing(QObject):
         self.actions = {}
         for name, tip in [
             ("Select", "Return to normal slide editing (Esc)."),
+            ("Spotlight", "Drag to focus attention. Release to clear the spotlight."),
             ("Pen", "Write on the slide. Press harder for a thicker line."),
             ("Highlighter", "Highlight with translucent ink."),
             (
@@ -80,6 +86,12 @@ class Drawing(QObject):
         self.menu.addSeparator()
         self.menu.addAction("Ink color…", self.color)
         self.menu.addAction("Stroke width…", self.width)
+        self.smart = self.menu.addAction("Smart Pen")
+        self.smart.setCheckable(True)
+        self.smart.setToolTip(
+            "Straighten lines, arrows, circles, ellipses and rectangles on pen release."
+        )
+        self.spot = None
         self.pressure = self.menu.addAction("Pen pressure")
         self.pressure.setCheckable(True)
         self.pressure.setChecked(True)
@@ -88,6 +100,9 @@ class Drawing(QObject):
         )
         if not pad:
             w.menuBar().addMenu(self.menu)
+            self.menu.addAction(w.commands["Ink to LaTeX"])
+            self.menu.addAction(w.commands["Ink Replay"])
+            self.menu.addAction(w.commands["Teaching Mode"])
             self.menu.addAction("Clear unlocked ink on slide", self.clear)
             self.escape = QShortcut(
                 QKeySequence("Esc"), self.view, activated=lambda: self.choose("Select")
@@ -95,6 +110,15 @@ class Drawing(QObject):
             self.escape.setEnabled(False)
         self.view.setAttribute(Qt.WA_AcceptTouchEvents, bool(pad))
         self.view.installEventFilter(self)
+
+    def convert(self):
+        from .ink_math import InkMath
+
+        self.w.stop()
+        self.choose("Select")
+        dialog = InkMath(self.w)
+        dialog.exec()
+        dialog.deleteLater()
 
     def choose(self, name):
         self.finish()
@@ -139,6 +163,13 @@ class Drawing(QObject):
             self.finish()
 
     def finish(self):
+        if self.active and self.active["tool"] == "Pen" and self.smart.isChecked():
+            from .smart_ink import straighten
+
+            straighten(self.active)
+        if self.spot is not None:
+            self.spot = None
+            self.view.update()
         self.active = None
         self.erasing = False
         if self.changed:
@@ -151,9 +182,10 @@ class Drawing(QObject):
         for o in reversed(layers):
             if o["kind"] != "Ink" or o["locked"] or o["hidden"]:
                 continue
-            end = o.get("until", 10**10) if self.pad else o["start"] + o["length"]
+            live = self.pad and self.pad.panel.state == "recording"
+            end = o.get("until", 10**10) if live else o["start"] + o["length"]
             if o["start"] <= t < end and hit(o, x, y, t - o["start"] + o["offset"]):
-                if self.pad:
+                if live:
                     o["until"] = t
                 else:
                     if not self.changed:
@@ -190,11 +222,28 @@ class Drawing(QObject):
         ):
             return False
         e.accept()
-        if self.pad and self.pad.panel.state != "recording":
+        if self.pad:
+            self.pad.sync_view()
+        live = self.pad and self.pad.panel.state == "recording"
+        if not live and self.tool == "Spotlight":
+            if release:
+                self.finish()
+            elif press or self.spot is not None:
+                self.spot = (e.position() - view.origin) / view.scale
+                view.update()
+            return True
+        if (
+            self.pad
+            and not live
+            and not (
+                getattr(self.pad.panel, "teaching", False)
+                and self.pad.panel.state == "idle"
+            )
+        ):
             self.finish()
             return True
         if release:
-            if self.pad and self.active and self.active["tool"] == "Laser":
+            if live and self.active and self.active["tool"] in ("Laser", "Spotlight"):
                 self.active["until"] = self.pad.frame() + 4
             self.finish()
             return True
@@ -207,7 +256,7 @@ class Drawing(QObject):
             self.finish()
             if not self.pad:
                 w.stop()
-        if self.pad:
+        if live:
             panel = self.pad.panel
             t = self.pad.frame()
             now = min(w.s["frames"] - 1, panel.base + round(panel.elapsed * 30) + t)
@@ -230,10 +279,10 @@ class Drawing(QObject):
         if self.erasing:
             self.erase(layers, x, y, t)
         elif press:
-            if not self.pad:
+            if not live:
                 w.before()
                 self.changed = True
-            o = self.active = annotation(self.tool, t if self.pad else 0, x, y)
+            o = self.active = annotation(self.tool, t if live else 0, x, y)
             o["length"] = w.s["frames"]
             if self.tool in self.colors:
                 o["color"] = self.colors[self.tool]
@@ -244,7 +293,7 @@ class Drawing(QObject):
             layers.append(o)
         else:
             o = self.active
-            point = [t - o["start"] if self.pad else 0, x, y]
+            point = [t - o["start"] if live else 0, x, y]
             if point != o["points"][-1]:
                 o["points"].append(point)
                 if "pressure" in o:
@@ -287,18 +336,24 @@ class Pad(QWidget):
             self.drawing.finish()
             self.update()
 
-    def paintEvent(self, e):
-        w = self.panel.w
-        p = QPainter(self)
-        p.fillRect(self.rect(), QColor("#192938"))
+    def sync_view(self):
         self.scale = min(self.width() / 1920, self.height() / 1080)
         self.origin = QPointF(
             self.width() / 2 - 960 * self.scale, self.height() / 2 - 540 * self.scale
         )
+
+    def paintEvent(self, e):
+        w = self.panel.w
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#192938"))
+        self.sync_view()
         p.translate(self.origin)
         p.scale(self.scale, self.scale)
         t = self.frame()
-        scene = dict(w.s, layers=[o for o in w.layers if o["kind"] != "Video"])
+        teaching = getattr(self.panel, "teaching", False)
+        scene = dict(
+            w.s, layers=[o for o in w.layers if teaching or o["kind"] != "Video"]
+        )
         now = min(
             w.s["frames"] - 1, self.panel.base + round(self.panel.elapsed * 30) + t
         )
@@ -307,7 +362,11 @@ class Pad(QWidget):
                 scene["layers"].append(
                     dict(o, start=now - (t - o["start"]), length=10**9)
                 )
-        paint(p, scene, w.data, w.root, now)
+        paint(p, scene, w.data, w.root, now, decoder=w.decoder if teaching else None)
+        if self.drawing.spot is not None:
+            from .render import spotlight
+
+            spotlight(p, self.drawing.spot)
         if (
             getattr(self, "for_audience", False)
             and self.panel.mirror_camera.isChecked()

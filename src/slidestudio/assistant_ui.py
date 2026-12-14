@@ -16,6 +16,7 @@ def run(w, request, callback):
         "voice": "Kokoro",
         "batch": "Kokoro",
         "draft": "Qwen3 VL",
+        "ink_math": "Qwen3 VL",
         "audit": "Whisper Tiny",
         "produce": "Kokoro",
         "motion": "MiniLM",
@@ -37,7 +38,8 @@ def run(w, request, callback):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)
         (path / "request.json").write_text(json.dumps(request))
-        dialog = QProgressDialog("Processing locally…", "Cancel", 0, 0, w)
+        label = "Reading handwriting locally…" if mode == "ink_math" else "Processing locally…"
+        dialog = QProgressDialog(label, "Cancel", 0, 0, w)
         elapsed = QElapsedTimer()
         elapsed.start()
         timer = QTimer(dialog)

@@ -45,7 +45,7 @@ PAGES = {
         ("Media", "Import|Video slide|Media"),
         (
             "Mathematics",
-            "Insert or edit equation…|LaTeX|Science lab|Create Manim slide…",
+            "Insert or edit equation…|LaTeX|Ink to LaTeX|Science lab|Create Manim slide…",
         ),
     ],
     "Narrate": [
@@ -55,7 +55,7 @@ PAGES = {
         ("Captions", "Whisper captions for selected clip"),
     ],
     "Record": [
-        ("Capture", "● Record|Record from start of slide…|Presenter"),
+        ("Capture", "Teaching Mode|● Record|Record from start of slide…|Presenter"),
         ("Sources", "Import|Video slide|Media"),
         ("System", "Test X11|Test Wayland|Diagnostics"),
     ],
@@ -66,6 +66,7 @@ PAGES = {
         ("Selection", "Delete layer"),
     ],
     "Animate": [
+        ("Drawing", "Ink Replay"),
         (
             "Motion",
             "Set or remove animation…|Suggest animation…|Science lab|Create Manim slide…",
@@ -272,6 +273,9 @@ def replace(w):
 
 
 def commands(w):
+    from .smart_ink import replay
+    from .teaching_mode import teach
+
     def show(index):
         w.right.show()
         w.right.raise_()
@@ -356,6 +360,9 @@ def commands(w):
         "Slides PPTX": lambda: slide_io.export_slides(w, ".pptx", False),
         "Slide PNG": lambda: slide_io.export_slides(w, ".png", True),
         "Color": lambda: w.color(False),
+        "Teaching Mode": lambda: teach(w),
+        "Ink Replay": lambda: replay(w),
+        "Ink to LaTeX": lambda: w.drawing.convert(),
         "Background": lambda: w.color(True),
         "Raise": lambda: w.move(1),
         "Lower": lambda: w.move(-1),
@@ -401,6 +408,9 @@ def commands(w):
         w.commands[name] = a
     lookup.update(
         {
+            "Ink to LaTeX": "math",
+            "Teaching Mode": "deck",
+            "Ink Replay": "play",
             "Shape Fill": "fill",
             "No Fill": "empty",
             "Outline Color": "box",

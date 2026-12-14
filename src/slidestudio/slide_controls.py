@@ -308,6 +308,9 @@ def equation_editor(w, latex, initial):
     box.setAccessibleName("Equation source")
     box.setTabChangesFocus(True)
     layout.addWidget(box, 1)
+    from .equation_preview import Preview
+
+    layout.addWidget(Preview(dialog, box, lambda: latex))
     row = QHBoxLayout()
     layout.addLayout(row)
     for title, fn in (
