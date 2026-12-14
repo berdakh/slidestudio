@@ -340,7 +340,7 @@ def drafts(w):
         if ok:
             w.before()
             items[key] = text
-            w.dirty = True
+            w.backup(notify=False)
 
 
 def voice(w):

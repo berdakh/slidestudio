@@ -198,12 +198,15 @@ def equation_editor(w, latex, initial):
 
     dialog = QDialog(w)
     dialog.setWindowTitle("LaTeX equation" if latex else "MathText equation")
-    dialog.resize(840, 430)
+    from PySide6.QtCore import QSize
+    from .script_editor import fit_dialog
+
+    fit_dialog(dialog, QSize(840, 430))
     dialog.setSizeGripEnabled(True)
     layout = QVBoxLayout(dialog)
-    layout.addWidget(
-        QLabel("Paste one math expression. Line breaks are combined when rendering.")
-    )
+    hint = QLabel("Paste one math expression. Line breaks are combined when rendering.")
+    hint.setWordWrap(True)
+    layout.addWidget(hint)
     box = QPlainTextEdit(initial)
     box.setStyleSheet(
         "QPlainTextEdit { font: 19px 'DejaVu Sans Mono'; padding: 12px; }"

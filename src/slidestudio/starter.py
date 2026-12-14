@@ -131,6 +131,7 @@ def open_sample(w):
         data = create(root)
         w.reset(data, root, False)
         w.dirty = True
+        w.backup(notify=False)
         w.statusBar().showMessage(
             "Press Play to hear the melody. Save a copy with Ctrl+Shift+S."
         )
