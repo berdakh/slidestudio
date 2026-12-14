@@ -41,6 +41,7 @@ PAGES = {
     ],
     "Insert": [
         ("Slides", "New slide|Import slides|Open deck"),
+        ("Science", "Scientific Drawing|AI Diagram|Equation Library"),
         ("Objects", "Text|Rectangle|Ellipse|Image"),
         ("Media", "Import|Video slide|Media"),
         (
@@ -62,7 +63,7 @@ PAGES = {
     "Edit": [
         ("Playback", "Play / pause|Play through|Marker|Jump to marker"),
         ("Clips", "Split|Ripple delete|Link|Unlink|Speed|Freeze|Clip settings"),
-        ("Sound", "Detach audio|Audio mixer|Transcript cuts|Enhance voice"),
+        ("Sound", "Smart Audio|Detach audio|Audio mixer|Transcript cuts|Enhance voice"),
         ("Selection", "Delete layer"),
     ],
     "Animate": [
@@ -122,12 +123,12 @@ CONTEXT = {
         ("Mix", "Audio mixer|Mute|Solo|Show waveform"),
         (
             "Process",
-            "Enhance voice|Trim silence|Reduce background noise|Transcript cuts",
+            "Smart Audio|Enhance voice|Trim silence|Reduce background noise|Transcript cuts",
         ),
         ("Edit", "Split|Speed|Clip settings"),
     ],
     "Equation": [
-        ("Source", "Edit equation|Copy formula|Read equation"),
+        ("Source", "Equation Library|Edit equation|Copy formula|Read equation"),
         ("Layout", "Align|Raise|Lower|Properties"),
         ("Illustrate", "Science lab|Create Manim slide…"),
     ],
@@ -137,6 +138,7 @@ CONTEXT = {
         ("Animation", "Set keyframe|Clip settings"),
     ],
     "Shape": [
+        ("Plot", "Scientific Drawing"),
         ("Appearance", "|".join(shape_format.ACTIONS)),
         ("Style", "Copy style|Apply style"),
         ("Arrange", "Align|Raise|Lower|Properties"),
@@ -273,6 +275,7 @@ def replace(w):
 
 
 def commands(w):
+    from . import scientific_plot, equation_library, diagram_assistant, audio_review
     from .smart_ink import replay
     from .teaching_mode import teach
 
@@ -360,6 +363,10 @@ def commands(w):
         "Slides PPTX": lambda: slide_io.export_slides(w, ".pptx", False),
         "Slide PNG": lambda: slide_io.export_slides(w, ".png", True),
         "Color": lambda: w.color(False),
+        "Equation Library": lambda: equation_library.open_library(w),
+        "Scientific Drawing": lambda: scientific_plot.open_plot(w),
+        "AI Diagram": lambda: diagram_assistant.open_diagram(w),
+        "Smart Audio": lambda: audio_review.review(w),
         "Teaching Mode": lambda: teach(w),
         "Ink Replay": lambda: replay(w),
         "Ink to LaTeX": lambda: w.drawing.convert(),
@@ -409,6 +416,10 @@ def commands(w):
     lookup.update(
         {
             "Ink to LaTeX": "math",
+            "Equation Library": "math",
+            "Scientific Drawing": "sliders",
+            "AI Diagram": "magic",
+            "Smart Audio": "audio",
             "Teaching Mode": "deck",
             "Ink Replay": "play",
             "Shape Fill": "fill",

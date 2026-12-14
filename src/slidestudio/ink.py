@@ -29,6 +29,7 @@ def annotation(tool, frame, x, y):
             "Highlighter": "#ffe65c",
             "Laser": "#ef2447",
             "Spotlight": "#000000",
+            "Magnifier": "#000000",
         }[tool],
         tool=tool,
     )
@@ -66,6 +67,7 @@ class Drawing(QObject):
         self.actions = {}
         for name, tip in [
             ("Select", "Return to normal slide editing (Esc)."),
+            ("Magnifier", "Hold and drag for a 2× lens. Record to replay its path."),
             ("Spotlight", "Drag to focus attention. Release to clear the spotlight."),
             ("Pen", "Write on the slide. Press harder for a thicker line."),
             ("Highlighter", "Highlight with translucent ink."),
@@ -225,7 +227,7 @@ class Drawing(QObject):
         if self.pad:
             self.pad.sync_view()
         live = self.pad and self.pad.panel.state == "recording"
-        if not live and self.tool == "Spotlight":
+        if not live and self.tool in ("Spotlight", "Magnifier"):
             if release:
                 self.finish()
             elif press or self.spot is not None:
@@ -243,7 +245,7 @@ class Drawing(QObject):
             self.finish()
             return True
         if release:
-            if live and self.active and self.active["tool"] in ("Laser", "Spotlight"):
+            if live and self.active and self.active["tool"] in ("Laser", "Spotlight", "Magnifier"):
                 self.active["until"] = self.pad.frame() + 4
             self.finish()
             return True
@@ -364,9 +366,9 @@ class Pad(QWidget):
                 )
         paint(p, scene, w.data, w.root, now, decoder=w.decoder if teaching else None)
         if self.drawing.spot is not None:
-            from .render import spotlight
+            from .render import lens_effect
 
-            spotlight(p, self.drawing.spot)
+            lens_effect(p, self.drawing.tool, self.drawing.spot, scene, w.data, w.root, now, w.decoder if teaching else None)
         if (
             getattr(self, "for_audience", False)
             and self.panel.mirror_camera.isChecked()

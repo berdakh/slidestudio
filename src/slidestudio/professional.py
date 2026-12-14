@@ -523,7 +523,7 @@ def setup_professional(w):
     start.setAccessibleName("Project dashboard")
     start.clicked.connect(lambda: show_start(w))
     head.addWidget(start)
-    brand = QLabel(" SlideStudio  2.1 ")
+    brand = QLabel(" SlideStudio  2.2 ")
     brand.setStyleSheet(
         "background:#243e89;color:white;padding:6px;border-radius:6px;font-size:15px;font-weight:bold"
     )
@@ -633,14 +633,14 @@ def setup_professional(w):
         lambda: QMessageBox.about(
             w,
             "SlideStudio Professional",
-            "SlideStudio Professional 2.1.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
+            "SlideStudio Professional 2.2.0\nLinux • Local lecture editor\nUse Review → Performance to test your encoders.",
         ),
     )
 
 
 def quick_start(w):
     d = QDialog(w)
-    d.setWindowTitle("Getting started • SlideStudio 2.1.0")
+    d.setWindowTitle("Getting started • SlideStudio 2.2.0")
     d.resize(560, 380)
     layout = QVBoxLayout(d)
     info = QTextBrowser()

@@ -179,7 +179,7 @@ def enable():
     except (OSError, UnicodeError):
         pass
     logger.info(
-        "Started SlideStudio 2.1.0 • Python %s • %s%s",
+        "Started SlideStudio 2.2.0 • Python %s • %s%s",
         sys.version.split()[0],
         session,
         revision,

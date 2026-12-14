@@ -150,6 +150,14 @@ def deck(folder, path, editable=False):
 
 
 def process(mode, folder, **args):
+    if mode == "diagram_plan":
+        from .diagram_assistant import generate
+
+        return generate(folder, **args)
+    if mode == "audio_review":
+        from .audio_review import analyze
+
+        return analyze(**args)
     if mode == "ink_math":
         from .handwriting import recognize
 

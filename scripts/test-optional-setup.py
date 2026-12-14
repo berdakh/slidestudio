@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from slidestudio import models, setup_engine
 
-if Path(sys.prefix).name != "app-2.1.0":
+if Path(sys.prefix).name != "app-2.2.0":
     raise SystemExit("Expected the packaged SlideStudio environment.")
 if missing := setup_engine.missing_system():
     raise SystemExit(f"Missing system packages {missing}")

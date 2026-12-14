@@ -34,7 +34,7 @@ def report(w):
     heartbeat = getattr(app, "heartbeat", None)
     return "\n".join(
         [
-            f"SlideStudio 2.1.0 • Linux • {app.platformName()}",
+            f"SlideStudio 2.2.0 • Linux • {app.platformName()}",
             f"Python {sys.version.split()[0]} • Qt {qVersion()}",
             f"Editor memory {memory('/proc/self/status', 'VmRSS')} • peak {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} MiB",
             f"System memory available {memory('/proc/meminfo', 'MemAvailable')}",

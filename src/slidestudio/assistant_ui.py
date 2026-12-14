@@ -27,6 +27,10 @@ def run(w, request, callback):
         if request.get("size") == "small"
         else "Whisper Tiny",
     }.get(mode)
+    if mode == "audio_review" and request.get("speech"):
+        name = "Whisper Tiny"
+    if mode == "diagram_plan":
+        name = "Qwen3 VL"
     if name and not available(name):
         from .professional import Manager
 

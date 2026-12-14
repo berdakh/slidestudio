@@ -250,30 +250,33 @@ class InkMath(QDialog):
             return
         latex = self.engine.currentIndex() == 0
 
-        def done(_, folder):
-            path = folder / "formula.png"
-            im = QImage(str(path))
-            if im.isNull():
-                raise ValueError("The equation could not be rendered.")
-            size = im.size().scaled(1300, 260, Qt.KeepAspectRatio)
-            w = self.w
-            key = persistence.ingest(w.root, path, w.data, {})
-            o = layer("Image", "Equation")
-            o.update(
-                formula=expr,
-                latex=latex,
-                asset=key,
-                w=size.width(),
-                h=size.height(),
-                x=(1920 - size.width()) // 2,
-                y=(1080 - size.height()) // 2,
-                length=w.s["frames"],
-            )
-            w.before()
-            w.layers.append(o)
-            w.index = len(w.layers) - 1
-            w.redraw()
-            w.backup()
-            self.accept()
+        insert_equation(self.w, expr, latex, self.accept)
 
-        run(self.w, {"mode": "latex" if latex else "math", "formula": expr}, done)
+
+def insert_equation(w, expr, latex, accepted):
+    def done(_, folder):
+        path = folder / "formula.png"
+        im = QImage(str(path))
+        if im.isNull():
+            raise ValueError("The equation could not be rendered.")
+        size = im.size().scaled(1300, 260, Qt.KeepAspectRatio)
+        key = persistence.ingest(w.root, path, w.data, {})
+        o = layer("Image", "Equation")
+        o.update(
+            formula=expr,
+            latex=latex,
+            asset=key,
+            w=size.width(),
+            h=size.height(),
+            x=(1920 - size.width()) // 2,
+            y=(1080 - size.height()) // 2,
+            length=w.s["frames"],
+        )
+        w.before()
+        w.layers.append(o)
+        w.index = len(w.layers) - 1
+        w.redraw()
+        w.backup()
+        accepted()
+
+    run(w, {"mode": "latex" if latex else "math", "formula": expr}, done)

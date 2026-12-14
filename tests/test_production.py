@@ -252,7 +252,11 @@ def test_real_production(w, monkeypatch, qtbot, tmp_path):
     )
     qtbot.waitUntil(lambda: w.job is None, timeout=20000)
     assert (tmp_path / "output.mp4").is_file()
-    assert len([o for o in w.layers if o.get("caption")]) == 2
+    assert [o["text"] for o in w.layers if o.get("caption")] == [
+        "Pay attention to both the value and its units.",
+        "Voltage changes.",
+        "Frequency is measured in hertz.",
+    ]
     assert any(o.get("tool") == "Laser" for o in w.layers)
 
     def take():

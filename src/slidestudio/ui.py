@@ -130,9 +130,10 @@ class Canvas(QWidget):
             self.win.handles.draw(p)
         drawing = getattr(self.win, "drawing", None)
         if drawing and drawing.spot is not None:
-            from .render import spotlight
+            from .render import lens_effect
 
-            spotlight(p, drawing.spot)
+            w = self.win
+            lens_effect(p, drawing.tool, drawing.spot, w.s, w.data, w.root, w.t, w.decoder)
         p.end()
 
 

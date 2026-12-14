@@ -38,7 +38,7 @@ def main():
         assert app.desktopFileName() == "slidestudio-professional"
         assert not app.windowIcon().pixmap(64, 64).isNull()
         assert len(CATALOG) == 16 and win.ribbon.count() >= 12
-        print("SlideStudio Professional 2.1.0 ready")
+        print("SlideStudio Professional 2.2.0 ready")
         win.close()
         return
     from .professional import recover

@@ -231,6 +231,9 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         picks = matching(lines, [a[0] for a in anchors]) if focus else []
         timings = []
         old = page.get("old")
+        # A sentence retake must not rewrite the opening based on new keywords.
+        if old and old.get("opening") is not None:
+            intro = old["opening"]
         question, delay = question_index(script, speech, voice)
         if old and "script" in old:
             previous, _ = question_index(old["script"], speech, voice)
@@ -240,7 +243,18 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                 raise ValueError("Question pause moved. Produce this slide again.")
         with wave.open(str(folder / f"Voice-{n}.wav"), "wb") as f:
             f.setparams((1, 2, 24000, 0, "NONE", "NONE"))
-            if intro:
+            # A fresh synthesis can change samples even for identical text.
+            reuse_intro = old and old.get("opening")
+            if reuse_intro:
+                end = old["times"][0][0]
+                with wave.open(old["path"], "rb") as source:
+                    if (
+                        source.getparams()[:3] != (1, 2, 24000)
+                        or not 0 < end <= source.getnframes()
+                    ):
+                        raise ValueError("Invalid take")
+                    f.writeframes(source.readframes(end))
+            elif intro:
                 tmp = folder / "opening.wav"
                 narrate(
                     intro,
@@ -253,7 +267,7 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     f.writeframes(source.readframes(source.getnframes()))
             for i, line in enumerate(lines):
                 pause = plan[i][1]
-                if pause:
+                if pause and not (i == 0 and reuse_intro):
                     f.writeframes(bytes(2 * round(24000 * pause)))
                 start = f.getnframes()
                 if old and i != page["retake"]:

@@ -1,3 +1,11 @@
+# 2.2 Professional • Linux verification
+
+The 2.2 tests cover a recorded magnifier in decoded MP4 frames, slide fades, all six plot presets, editable diagrams, equation reuse across projects, and non-destructive audio cuts. A CPU run with local Qwen3 VL drafted an EEG pipeline. The Smart Audio dialog detected a repeated phrase, a filler and a quiet interval in synthetic English speech with Whisper Tiny. Selecting only the repetition left two audio segments referencing the original recording. These examples do not measure general model accuracy.
+
+The production test with Kokoro exposed a retake that changed the professor’s opening. Retakes now preserve its recorded samples and caption when replacing an individual sentence. The test checks the exact three captions and compares the retained and changed audio separately.
+
+Hardware scope was Debian 13 x86-64, offscreen Qt and CPU software encoding. The test host refused Unix domain sockets, preventing an Xvfb display. Real Pop!_OS and Ubuntu 22.04 desktops, display capture, GPU encoding, physical pen, microphone and camera still require device testing.
+
 # 2.1 slide zoom and centering
 
 Offscreen Qt tests exercise wheel and fine-scroll input, zoom around the pointer, constrained middle-button panning, both centering shortcuts and the Fit slide button. Four canvas sizes include 1142 × 651 and 1169 × 650. A separate text edit at 150% checked pointer mapping and fitting after toggling the timeline. These tests use simulated inputs. Physical ThinkPad scrolling remains unverified.

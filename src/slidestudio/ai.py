@@ -164,7 +164,7 @@ def transcribe(path, offset, frames, size="whisper", terms=""):
     return result
 
 
-def window(model, path, offset, frames, terms):
+def window(model, path, offset, frames, terms, *, individual=False):
     import av, numpy as np
 
     with av.open(path) as c:
@@ -200,6 +200,14 @@ def window(model, path, offset, frames, terms):
     result = []
     for seg in segments:
         words = seg.words or [seg]
+        if individual:
+            for word in words:
+                a, b = round(word.start * 30), round(word.end * 30)
+                if min(b, frames) > max(a, 0):
+                    result.append(
+                        [max(0, a), min(frames, b), getattr(word, "word", seg.text).strip()]
+                    )
+            continue
         pending = ""
         for j, word in enumerate(words):
             if not pending:

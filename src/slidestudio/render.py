@@ -103,9 +103,32 @@ def spotlight(p, point):
     p.restore()
 
 
-def paint(p, s, d, root, t, selected=-1, decoder=None):
+def lens_effect(p, tool, point, s, d, root, t, decoder):
+    if tool == "Spotlight":
+        return spotlight(p, point)
     p.save()
-    p.setClipRect(0, 0, 1920, 1080)
+    p.setClipRect(QRectF(0, 0, 1920, 1080), Qt.IntersectClip)
+    lens = QPainterPath()
+    lens.addEllipse(point, 168, 168)
+    p.save()
+    p.setClipPath(lens, Qt.IntersectClip)
+    p.translate(point)
+    p.scale(2, 2)
+    p.translate(-point)
+    paint(p, s, d, root, t, decoder=decoder, magnified=True)
+    p.restore()
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(Qt.NoBrush)
+    for color, width in (("#253443", 9), ("#ecfffa", 4)):
+        p.setPen(QPen(QColor(color), width))
+        p.drawPath(lens)
+    p.restore()
+
+
+def paint(p, s, d, root, t, selected=-1, decoder=None, *, magnified=False):
+    p.save()
+    lens_point = None
+    p.setClipRect(0, 0, 1920, 1080, Qt.IntersectClip)
     p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
     p.fillRect(0, 0, 1920, 1080, QColor(s["bg"]))
     from .director import camera
@@ -139,7 +162,10 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         if o["kind"] == "Ink":
             points = [QPointF(x, y) for frame, x, y in o["points"] if frame <= elapsed]
             if points:
-                if o["tool"] == "Spotlight":
+                if o["tool"] == "Magnifier":
+                    if not magnified:
+                        lens_point = points[-1] * scale + QPointF(pan_x, pan_y)
+                elif o["tool"] == "Spotlight":
                     spotlight(p, points[-1])
                 elif o["tool"] == "Laser":
                     p.setBrush(c)
@@ -175,6 +201,10 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                         p.drawPoint(points[0])
                     else:
                         p.drawPolyline(points)
+        elif o.get("plot"):
+            from .scientific_plot import draw
+
+            draw(p, r, o["plot"], c)
         elif o["kind"] == "Text":
             if o.get("caption"):
                 p.fillRect(r.adjusted(-18, 0, 18, 0), QColor(8, 15, 30, 215))
@@ -262,8 +292,10 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
             p.setPen(QPen(QColor("#436fe7"), 4, Qt.DashLine))
             p.setBrush(Qt.NoBrush)
             p.drawRect(r)
+    if lens_point is not None:
+        lens_effect(p, "Magnifier", lens_point, s, d, root, t, decoder)
     fade = s.get("dip", 0)
-    if fade:
+    if fade and not magnified:
         p.setOpacity(max(0, 1 - min(t, s["frames"] - 1 - t) / fade))
         p.fillRect(0, 0, 1920, 1080, QColor("#000000"))
     p.restore()

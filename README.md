@@ -1,4 +1,12 @@
-# SlideStudio Professional 2.1.0 • Linux x86-64
+# SlideStudio Professional 2.2.0 • Linux x86-64
+
+## Teaching tools in 2.2
+
+- **Draw → Magnifier** gives a 2× lens while you drag. Record the path to include it in playback and exported video.
+- **Insert → Scientific Drawing** previews axes, waves, functions of x and vectors. Select an existing plot and reopen the command to change its expression or range.
+- **Insert → AI Diagram** drafts process steps locally with Qwen3 VL. You can also enter two to six steps manually. Check the labels before inserting editable shapes, text and arrows.
+- **Insert → Equation Library** saves named LaTeX and MathText expressions on this computer. Select an equation first to reuse its source. Inserting makes an independent copy.
+- **Edit → Smart Audio** scans a selected clip for quiet intervals and optionally uses local Whisper Tiny for English fillers and adjacent repetitions. Listen and check the ranges to remove. Video and linked clips require whole-slide cuts, which shorten all tracks together. Ctrl+Z restores the edit. Speech recognition is approximate and can miss or misidentify words.
 
 ## Test devices and record your own voice
 
@@ -71,7 +79,7 @@ In **Narrate → Voice** (Voice settings), set pauses for the current project. T
 
 Open a PowerPoint file as **Rendered pages** for the closest visual match using LibreOffice. Choose **Editable objects** for simpler shapes, text and pictures. The importer reads slide and inherited solid backgrounds and transparent shapes. Complex artwork, gradients and font substitutions can still differ. Open a fresh copy to reimport an older project without losing existing edits.
 
-## Try 2.1 on the preview branch
+## Try 2.2 on the preview branch
 
 Close the app first. From an existing clean clone on main, run this once.
 
@@ -79,7 +87,7 @@ Close the app first. From an existing clean clone on main, run this once.
 cd ~/slidestudio && git fetch origin && git switch feature/v2-professional && ./install.sh
 ```
 
-The branch is separate. Installing it replaces the system launcher and package for earlier releases. The 2.1 runtime has its own Python environment. Recheck optional AI components after updating. Work on copies of existing lectures when trying new formatting.
+The branch is separate. Installing it replaces the system launcher and package for earlier releases. The 2.2 runtime has its own Python environment. Recheck optional AI components after updating. Work on copies of existing lectures when trying new formatting.
 
 - Select an object and open its contextual tab at the end of the ribbon. Double-click text to type. Ctrl+B, Ctrl+I and Ctrl+U format a selection. Text reveal uses the layer style during playback.
 - Use **Presets** to switch between six layouts. **View** provides grid and ruler controls. Click **Fit slide** above the canvas or press **Ctrl+0** to center the entire slide. **View → Center slide** (Ctrl+Shift+0) keeps your zoom level. Scroll over the canvas for 5 percentage points per wheel step, or hold Ctrl for 10. Zoom ranges from 30% to 300% of the fitted size. Middle-drag to pan an enlarged slide. Each dimension stays centered when it fits. Scrolling over audio still zooms the timeline. These view controls leave slide content and exports unchanged.
@@ -144,7 +152,7 @@ Choose either package. Each contains CPython 3.12.16 and the pinned core wheels.
 ### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-2.1.0-amd64.deb
+sudo apt install ./SlideStudio-2.2.0-amd64.deb
 slidestudio-professional
 ```
 
@@ -154,11 +162,11 @@ The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standa
 
 ```sh
 sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
-chmod +x SlideStudio-2.1.0-x86_64.AppImage
-./SlideStudio-2.1.0-x86_64.AppImage
+chmod +x SlideStudio-2.2.0-x86_64.AppImage
+./SlideStudio-2.2.0-x86_64.AppImage
 ```
 
-If FUSE cannot mount the image, run `./SlideStudio-2.1.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+If FUSE cannot mount the image, run `./SlideStudio-2.2.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
 
 ### Verify your desktop
 

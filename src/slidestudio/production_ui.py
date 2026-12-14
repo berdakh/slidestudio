@@ -261,6 +261,7 @@ def retake(w, rate=None):
         return w.error(e)
     old = dict(
         script=o["script"],
+        opening=o.get("opening"),
         path=str(w.root / w.data["assets"][o["asset"]]["path"]),
         times=o["times"],
     )
