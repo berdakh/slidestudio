@@ -1,11 +1,122 @@
-# SlideStudio Professional 1.7.0 • Linux x86-64
+# SlideStudio Professional 2.2.0 • Linux x86-64
+
+## Teaching tools in 2.2
+
+- **Draw → Magnifier** gives a 2× lens while you drag. Record the path to include it in playback and exported video.
+- **Insert → Scientific Drawing** previews axes, waves, functions of x and vectors. Select an existing plot and reopen the command to change its expression or range.
+- **Insert → AI Diagram** drafts process steps locally with Qwen3 VL. You can also enter two to six steps manually. Check the labels before inserting editable shapes, text and arrows.
+- **Insert → Equation Library** saves named LaTeX and MathText expressions on this computer. Select an equation first to reuse its source. Inserting makes an independent copy.
+- **Edit → Smart Audio** scans a selected clip for quiet intervals and optionally uses local Whisper Tiny for English fillers and adjacent repetitions. Listen and check the ranges to remove. Video and linked clips require whole-slide cuts, which shorten all tracks together. Ctrl+Z restores the edit. Speech recognition is approximate and can miss or misidentify words.
+
+## Test devices and record your own voice
+
+Open **Settings → Microphone, speakers and camera**. Choose a microphone, speak during **Test mic · 5 s**, then click **Play mic sample**. Use **Play test tone** to check the selected speaker. **Preview camera** runs until you stop the test or close the panel. Opening the panel never starts recording. The test sample stays in memory and is cleared on close. Save stores local choices without changing system defaults. Install the Ubuntu package `pulseaudio-utils` if `pactl` or `paplay` is missing.
+
+In the Narration panel, **Record my voice** starts at the beginning of this slide and only offers microphone capture. Test, select **Start recording**, speak, then select **Finish and insert**. The new audio is a separate track. Mute existing narration if you don't want both voices to play. Use the full **Record** workspace for screen, system sound or webcam capture. Those inputs remain off until selected. The preferred devices are listed first.
+
+A webcam can expose a separate metadata node. The camera list checks the capture capability of each Linux device node before offering it. If a webcam fails its preview, try another listed camera and check whether another application is using it.
+
+## Record and edit voice on the timeline
+
+Place the playhead and click the red microphone next to playback. For an unsaved lecture, the first recording automatically creates a dated project in your Documents folder under **SlideStudio**. Change the location or turn off automatic creation in **Settings → Recording folders**. Saved lectures keep their own folders. Click **Stop** to insert a separate microphone take at that frame. Esc cancels insertion. Original recordings stay in the project recordings folder. Press Ctrl+S to save timeline edits. Use **Settings → Recording folders → Open current project folder** to find the files. The inline recorder uses the saved microphone and processing settings. Use the full recorder for timed handwriting or camera capture.
+
+To remove a short “um”, point at the sound on an audio row and scroll up to zoom in. Scroll down to zoom out. The timeline stays aligned across tracks. Scroll over the names on the left for normal vertical scrolling. Hold Shift and drag over the sound, refine the colored handles and right-click **Delete range**. Edits use whole frames (about 33 ms at 30 fps). Zoom works on separate takes and the combined Voice row.
+
+- Right-click the track name or waveform and choose **Delete voice track**. This removes that audio layer, including a generated narrator layer if selected. Ctrl+Z restores it. Locked or linked layers are protected.
+- Click **Range** or hold Shift and drag either direction across audio. Adjust either colored edge. Right-click and choose **Delete range** to close the gap within that take or **Cut range** to keep the section for **Paste at playhead** in this project. The original file stays intact. Remaining pieces can be edited separately.
+- **Audio → Single Voice track** shows unlinked microphone takes together. Range edits in this view shift later microphone audio together. Other media and slide timing stay in place on deletion. Right-click overlapping takes to choose one by number and time. Switch back to separate rows to trim or move individual takes.
+
+## Voice processing and pen input
+
+In **Settings → Microphone, speakers and camera**, start with Medium noise suppression and Auto mic volume. Compare the five-second sample before saving. All three effects start off. Automatic gain changes the recorded signal only. Echo cancellation uses the selected speaker monitor as a live reference. Choose the output actually playing sound, or switch this option off if using headphones. The reference is not saved separately. The effects are baked into new microphone recordings, including voice-only takes. Leave them off to keep raw microphone audio.
+
+Use **Draw → Pen** or **Highlighter** on the slide. Choose color and width for the active tool. Pen pressure works when the desktop reports tablet input. Finger events are ignored in drawing mode. A mouse works at fixed width. Use **Eraser**, a stylus eraser or a right button to erase strokes. Press Esc to resume selection. Ctrl+Z undoes a drawing edit. During recording, draw on the slide preview and open **Ink** for pressure, color, width and eraser. Erasing ends that stroke at the current frame so earlier video keeps the handwriting.
+
+## Teaching styles
+
+Open **AI Studio → Voice & pronunciation**. Select the voice, teaching style and opening frequency, then choose **Preview voice**. Choose **Apply voice settings to editor** before generating a new take. Existing audio stays unchanged until you regenerate it.
+
+New projects default to **University Professor** with occasional openings on slides 1, 3, 5 and so on. Older projects without a teaching preference keep their original wording. The opening is separate from the notes and is included in produced script captions. Only English voices use teaching openings.
+
+| Style | Spoken introduction | Pause after opening |
+| --- | --- | --- |
+| Professional | No extra words | None |
+| University Professor | Points out a concept or distinction | 0.55 s |
+| Conversational | Invites the listener to consider an idea | 0.40 s |
+| Storytelling | Sets a scene | 0.70 s |
+| Interactive Tutor | Asks a reflection question | 2.50 s |
+
+**Every slide**, **Occasional**, **Sparse** and **Off** set automatic openings to every slide, every second slide, every third slide or none. To override an individual slide, use **Edit opening** in AI Studio. Save an empty opening to skip that slide or use **Use automatic** to reset it. **Off** disables custom openings too. Changes to the preview text are temporary.
+
+The default suggestions use local rules for equations, graphs, measurements and other contexts. **Suggest with local Qwen3 VL** uses the optional installed model. Review the wording before saving. Voice choice, pronunciation, question pauses and slide timing remain separate controls.
+
+## Local error history
+
+Open **Help → Error logs** to review errors and warnings across sessions. Click **Refresh** after a problem. Search by date or operation, or select **All events** to see session starts and available build information. **Copy shown** and **Save report** include just the filtered entries. Nothing is automatically uploaded.
+
+**Open log folder** opens `$XDG_STATE_HOME/slidestudio/logs` (normally `~/.local/state/slidestudio/logs`). SlideStudio keeps `editor.log` and two older copies of about 512 KiB each. Old entries expire as files rotate. Save a report to keep a particular incident. The viewer reads entries written in the new format. It uses categories and source locations instead of raw error messages to avoid including project contents. Some failures have only a general description.
+
+A native crash can leave a separate Python stack trace. On the next launch, check `native-crash.previous.log`. These traces and the FFmpeg logs in each take folder can contain local paths. They are excluded from the viewer's reports. Review them before sharing. Forced termination and power loss may leave no final log entry.
+
+## Linux health and recovery
+
+On Pop!_OS 22.04 or Ubuntu 22.04, open **Help → System health and recovery** for editor memory use, queued exports, saved versions and recoverable drafts. The window refreshes counters every two seconds. Click **Refresh drafts** to rescan. **Copy system summary** copies only the counters, runtime versions and display backend shown above the buttons. No project text, paths or logs are copied. Nothing is uploaded.
+
+A delayed editor heartbeat of ten seconds or longer is recorded locally in the editor log. This helps diagnose stalls and does not restart the editor. If a recording ends with more than six frames between the shortest and longest track endpoints, review the timeline before publishing. Different end times alone do not measure lip sync.
+
+## Learn the workspace
+
+Open **Help → Tutorial and command guide** (Shift+F1) for 12 short lessons. Search by command or topic while keeping the editor available. Hover over a ribbon control or menu command for a hint. F1 still opens Quick start.
+
+- **Lecture → Edit script** opens a resizable writing window. Ctrl+Enter applies changes and Esc cancels. Regenerate existing narration after changing the script.
+- **Ribbon** on the bottom bar or **Ctrl+Shift+R** hides both the tabs and commands. Use the same control to restore them. **Ctrl+F1** collapses just the icons. **Ctrl+Shift+M** toggles the menu separately.
+
+## Narration pacing and PowerPoint import
+
+**Question pause style (English)** changes silence only. Professional follows your script. Conversational, Expressive and Storytelling add 0.45, 0.65 or 0.80 seconds after the first question. Written pauses take priority. Regenerate existing narration to replace earlier audio.
+
+In **Narrate → Voice** (Voice settings), set pauses for the current project. The defaults are 0.90 seconds between slides, 0.60 before a new paragraph and 0.35 before a bullet or numbered point. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
+
+Open a PowerPoint file as **Rendered pages** for the closest visual match using LibreOffice. Choose **Editable objects** for simpler shapes, text and pictures. The importer reads slide and inherited solid backgrounds and transparent shapes. Complex artwork, gradients and font substitutions can still differ. Open a fresh copy to reimport an older project without losing existing edits.
+
+## Try 2.2 on the preview branch
+
+Close the app first. From an existing clean clone on main, run this once.
+
+```bash
+cd ~/slidestudio && git fetch origin && git switch feature/v2-professional && ./install.sh
+```
+
+The branch is separate. Installing it replaces the system launcher and package for earlier releases. The 2.2 runtime has its own Python environment. Recheck optional AI components after updating. Work on copies of existing lectures when trying new formatting.
+
+- Select an object and open its contextual tab at the end of the ribbon. Double-click text to type. Ctrl+B, Ctrl+I and Ctrl+U format a selection. Text reveal uses the layer style during playback.
+- Use **Presets** to switch between six layouts. **View** provides grid and ruler controls. Click **Fit slide** above the canvas or press **Ctrl+0** to center the entire slide. **View → Center slide** (Ctrl+Shift+0) keeps your zoom level. Scroll over the canvas for 5 percentage points per wheel step, or hold Ctrl for 10. Zoom ranges from 30% to 300% of the fitted size. Middle-drag to pan an enlarged slide. Each dimension stays centered when it fits. Scrolling over audio still zooms the timeline. These view controls leave slide content and exports unchanged.
+- Toggle the top menu with **Ctrl+Shift+M**, **View → Menu bar** or the **Menu** button on the bottom bar. **Ctrl+F1** independently collapses the ribbon. The menu preference follows you across projects and restarts.
+- **New tab** and **Open tab** keep each project and its undo stack separate. Closing the active project returns to another open project. Select multiple thumbnails with Shift or Ctrl, then drag, duplicate, copy or remove them together.
+- In the right pane, pin the current inspector, search layers or reuse imported media. Use the slide navigator to switch between thumbnails, grid and outline.
+
+## 2.1 editing and X11
+
+On the preview branch use `git pull --ff-only && ./install.sh`. Launch normally on Pop!_OS 22.04. For an explicit native X11 check run `slidestudio-professional --x11 --desktop-check`. This tests Qt, preview and rendering without recording your screen. Use Record → Test X11 to consent to a one-frame screen test. The frame is discarded. Record lists X11 monitors separately when available. In Wayland sessions launch normally and use the system screen chooser. The launcher does not switch sessions.
+
+- Click an object or timeline clip to inspect it. Pin keeps the current pane open. The three status bar toggles reclaim canvas space, including when the ribbon is hidden. Adjust thumbnails with Size.
+- Use Home for whole-layer type, color, alignment and line spacing. Double-click text and select a range for floating emphasis controls. Ctrl+Enter commits and Escape cancels.
+- Use Layout beside New Slide for visual previews. Blank on the ribbon inserts an empty slide. Shift-select objects and use Align for equal gaps. Alt-drag temporarily bypasses snapping.
+- Media supports dragging an imported item onto the canvas. Movies and sounds appear on their own layers. The timeline shows video thumbnails, attached sound, separate waveforms and a color per clip type.
+- Review → Models installs optional Kokoro and Whisper weights and their Python runtimes including ONNX Runtime. These downloads require internet access. Inference runs locally. Manim is a separate optional dependency for scene rendering.
+
+## Settings → GPU & AI Setup
+
+Opening the panel scans the current desktop, GPU identifiers, actual H.264 support and installed components. Choose **Detect, Install & Test** and review the system package list before continuing. Desktop authorization applies only to missing system packages. No GPU drivers are changed. Plan for about 2.5 GiB of model files plus temporary space and Python packages. Python libraries install into the current private environment. The Debian and AppImage launchers share it.
+
+The setup checks SHA-256 digests and leaves mismatched files untouched. It reuses verified files. Setup shows the active group, file, downloaded size, average speed and elapsed time. Percentage and time remaining refer to the current file when its size is available. A warning appears after 15 seconds without new bytes. **Stop download** discards the incomplete file and keeps verified files. Run setup again to retry. **Stop after step** waits for other operations to finish. **Test all** runs without downloads. It checks speech synthesis, both Whisper sizes using generated narration, visual drafting, motion matching, presenter masking and a 720p Manim animation. Tests use temporary generated inputs. A successful GPU encode does not imply CUDA inference. Use **Copy report** for troubleshooting and restart SlideStudio after installation.
 
 ## Try the editor
 
 - **Start → Open starter project** creates a fresh 15-second example with three slides, editable text, a four-note WAV and a waveform video with sound. The bundled source builds the media locally with FFmpeg. No model download is required. Press Play on a slide, then use Save As to keep a copy.
 - The top-right **New Slide** button works when Slide studio is hidden. Use its arrow for layouts or **Video on new slide**. Each chosen media file gets a new slide immediately after the selection. Right-click a video to detach its audio.
 - **Panels** toggles the slide list, inspector and timeline. **Ctrl+F1** or a double-click on a tab collapses the ribbon commands. The compact setting persists. F11 toggles focus mode.
-- Select a thumbnail or canvas object and use Ctrl+C, Ctrl+X and Ctrl+V. Slide and layer copies keep their editable content inside the current project and editor session. Paste external images or plain text onto the canvas. While typing, shortcuts apply to the text editor. Right-click a slide or object for more actions.
+- Select a thumbnail or canvas object and use Ctrl+C, Ctrl+X and Ctrl+V. Slide and layer copies keep their editable content across open project tabs in this session. Paste external images or plain text onto the canvas. While typing, shortcuts apply to the text editor. Right-click a slide or object for more actions.
 - **File → Import slides** inserts a page or inclusive range from PPTX, PPT or PDF into the current project. Choose simplified editable PowerPoint objects or rendered pages. PPT and rendered PowerPoint pages require LibreOffice.
 - **File → Export slides** saves the current frame as PNG, PDF or PPTX. Full-deck PDF and PowerPoint exports use a still from the middle of each slide. PPTX includes speaker notes. These snapshots flatten layers and omit motion and audio. Save the project for editing or export MP4 for playback.
 - Paste one formula in the resizable LaTeX or MathText editor. Optional dollar signs and display delimiters are removed and line breaks become spaces. The restricted LaTeX renderer accepts up to 600 characters and requires a working pdflatex installation.
@@ -17,7 +128,7 @@ On Pop!_OS or Ubuntu 22.04 amd64, install Git and curl once. Use the same checko
 
 ```bash
 sudo apt install git curl
-git clone https://github.com/berdakh/slidestudio.git ~/slidestudio
+git clone --branch feature/v2-professional https://github.com/berdakh/slidestudio.git ~/slidestudio
 cd ~/slidestudio
 ./install.sh
 ```
@@ -41,7 +152,7 @@ Choose either package. Each contains CPython 3.12.16 and the pinned core wheels.
 ### Debian package
 
 ```sh
-sudo apt install ./SlideStudio-1.7.0-amd64.deb
+sudo apt install ./SlideStudio-2.2.0-amd64.deb
 slidestudio-professional
 ```
 
@@ -51,11 +162,11 @@ The AppImage uses system FFmpeg, fonts, desktop and audio libraries. On a standa
 
 ```sh
 sudo apt install ffmpeg libseccomp2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libegl1 libgl1 libpulse0 fonts-dejavu-core
-chmod +x SlideStudio-1.7.0-x86_64.AppImage
-./SlideStudio-1.7.0-x86_64.AppImage
+chmod +x SlideStudio-2.2.0-x86_64.AppImage
+./SlideStudio-2.2.0-x86_64.AppImage
 ```
 
-If FUSE cannot mount the image, run `./SlideStudio-1.7.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
+If FUSE cannot mount the image, run `./SlideStudio-2.2.0-x86_64.AppImage --appimage-extract-and-run`. This mode needs additional temporary storage. Optional PowerPoint conversion uses libreoffice-impress. The recording section below lists portal and GStreamer packages.
 
 ### Verify your desktop
 
@@ -182,11 +293,12 @@ The package upgrades the existing application and uses a separate app-1.1 runtim
 
 The repository includes the Python modules, tests, dependency lock, launcher and packaging scripts. Use an x86-64 Linux system with CPython 3.12. The included wheel hashes target this platform. The source installation steps appear below. Build with `bash scripts/build-deb.sh`, then check the package with `bash scripts/test-deb.sh`. Run `bash scripts/test.sh` for the core suite or add `--ai` after setting up the models.
 
-With the prepared environment, run the Full HD test from the source directory. Choose a new output filename. It cycles the same three narrated example topics with timed reveals and stepwise progress animation for an hour.
+With the prepared environment, run the Full HD test from the source directory. Choose a new output filename. It cycles three example topics with timed reveals, a white flash and a synthetic tone every six seconds for one hour. No sample WAV or model weights are needed. A successful run checks 108,000 frames, 50 chapter starts and all 600 tone onsets within one frame of their matching flash. The extra chapter check samples each image and verifies audio levels.
 
 ```sh
 export QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD/src"
 .venv/bin/python scripts/full_hd.py lecture-1080p.mp4
+.venv/bin/python scripts/check_hour.py lecture-1080p.mp4
 ```
 
 ## 0.9 • Performance

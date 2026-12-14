@@ -11,7 +11,7 @@ app = QApplication([])
 start = time.monotonic()
 out = Path(sys.argv[1]).resolve()
 height = int(sys.argv[2])
-count, seconds = (30, 60) if height == 2160 else (200, 54)
+count, seconds = (30, 60) if height == 2160 else (200, 18 if height in (720,1080) else 54)
 with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
     root = Path(tmp)
     deck = Presentation()

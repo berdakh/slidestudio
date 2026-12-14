@@ -61,8 +61,10 @@ def render(folder, formula):
     doc = pdf.PdfDocument(str(folder / "math.pdf"))
     pg = doc[0]
     width, height = pg.get_size()
-    bitmap = pg.render(scale=min(16, 4096 / width, 1500 / height))
-    image = bitmap.to_pil().convert("RGB")
+    bitmap = pg.render(
+        scale=min(16, 4096 / width, 1500 / height), fill_color=(0, 0, 0, 0)
+    )
+    image = bitmap.to_pil().convert("RGBA")
     image.save(folder / "formula.png")
     bitmap.close()
     pg.close()

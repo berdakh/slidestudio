@@ -1,0 +1,257 @@
+import subprocess
+import wave
+
+import numpy as np
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QApplication, QFileDialog
+
+from slidestudio import media
+from slidestudio import persistence as db
+from slidestudio import track_audio as audio
+from slidestudio.studio import Studio
+
+
+@pytest.fixture
+def tone(tmp_path):
+    path = tmp_path / "Microphone A.wav"
+    with wave.open(str(path), "wb") as f:
+        f.setparams((1, 2, 48000, 0, "NONE", "NONE"))
+        samples = np.sin(np.arange(48000) * np.pi / 48) * 20000
+        samples[:16000] = 0
+        f.writeframes(samples.astype("<i2").tobytes())
+    return path
+
+
+@pytest.mark.parametrize("ext", audio.FORMATS)
+def test_formats_and_edits(tmp_path, tone, ext):
+    source = tone.read_bytes()
+    assets, clips = audio.stage(tmp_path, [tone], 90)
+    clips[0].update(offset=10, length=15, mute=True, gain=50, fade_in=6)
+    path = tmp_path / ("edited" + ext)
+    audio.encode(tmp_path, assets, clips, path)
+    assert abs(media.probe(path)["frames"] - 15) <= 1
+    raw = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1", "-"]
+    )
+    samples = np.abs(np.frombuffer(raw, dtype="<i2"))
+    assert samples[:1600].max() < 2200
+    assert 5000 < samples[15000:22000].max() < 12000
+    with pytest.raises(FileExistsError):
+        audio.encode(tmp_path, assets, clips, tone)
+    assert tone.read_bytes() == source
+
+
+def test_mix_timing(tmp_path, tone):
+    assets, clips = audio.stage(tmp_path, [tone, tone], 60)
+    clips[1]["start"] = 105
+    path = tmp_path / "mix.wav"
+    audio.encode(tmp_path, assets, clips, path)
+    with wave.open(str(path), "rb") as f:
+        assert f.getnframes() == 75 * 1600
+        samples = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").reshape(
+            -1, 2
+        )
+        assert samples[20 * 1600 : 25 * 1600].max() > 5000
+        assert not samples[30 * 1600 : 45 * 1600].any()
+        assert samples[60 * 1600 :].max() > 5000
+
+
+def test_batch_failure(tmp_path, tone):
+    with pytest.raises(subprocess.CalledProcessError):
+        audio.stage(tmp_path, [tone, tmp_path / "missing.mp3"], 0)
+    assert not list((tmp_path / "assets").iterdir())
+    assert tone.is_file()
+
+
+def test_timeline_exchange(tmp_path, tone, qtbot, monkeypatch):
+    w = Studio()
+    w.root = tmp_path
+    w.saved = True
+    w.confirm = lambda: True
+    w.error = lambda msg: pytest.fail(str(msg))
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    assets, clips = audio.stage(tmp_path, [tone], 0)
+    w.data["assets"].update(assets)
+    w.layers.extend([clips[0], dict(w.layers[0], id="last")])
+    w.redraw()
+    w.seek(291)
+    before = w.snapshot()
+
+    def action(prefix):
+        w.tracks.scrollToItem(w.tracks.item(1))
+        y = w.tracks.visualItemRect(w.tracks.item(1)).center().y()
+        qtbot.mouseClick(w.tracks.viewport(), Qt.RightButton, pos=QPoint(40, y))
+        menu = QApplication.activePopupWidget()
+        w.tracks.customContextMenuRequested.emit(QPoint(40, y))
+        assert QApplication.activePopupWidget() is menu
+        assert any(a.text() == "More timeline tools" for a in menu.actions())
+        item = next(a for a in menu.actions() if a.text().startswith(prefix))
+        qtbot.mouseClick(menu, Qt.LeftButton, pos=menu.actionGeometry(item).center())
+
+    mp3 = tmp_path / "Microphone B.mp3"
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        lambda *a, **k: (str(mp3.with_suffix("")), "MP3 (*.mp3)"),
+    )
+    action("Export voice track")
+    assert mp3.is_file()
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileNames", lambda *a, **k: ([str(tone), str(mp3)], "")
+    )
+    action("Import audio below")
+    assert [o["text"] for o in w.layers[2:4]] == [tone.name, mp3.name]
+    assert [o["start"] for o in w.layers[2:4]] == [291, 291]
+    assert w.s["frames"] == max(o["start"] + o["length"] for o in w.layers)
+    assert w.layers[-1]["id"] == "last"
+    mp3.unlink()
+    db.check_assets(tmp_path, w.data)
+    w.history(False)
+    assert w.snapshot() == before
+    w.history(True)
+    assert len(w.layers) == 5
+
+
+def test_import_first_track_and_cancel(tmp_path, tone, qtbot, monkeypatch):
+    w = Studio()
+    w.root = tmp_path
+    w.saved = True
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    ranges = w.voice_ranges
+    ranges.prepare()
+    assert not ranges.export_action.isEnabled()
+    action = next(
+        a for a in ranges.menu.actions() if a.text().startswith("Import audio")
+    )
+    old = w.snapshot()
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a: ([], ""))
+    action.trigger()
+    assert old == w.snapshot()
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a: ([str(tone)], ""))
+    action.trigger()
+    ranges.prepare()
+    assert ranges.export_action.isEnabled()
+    assert w.obj["kind"] == "Audio"
+    assert w.obj["start"] == 0
+
+
+def test_combined_menu_and_external_drive(tmp_path, tone, qtbot, monkeypatch):
+    w = Studio()
+    w.root = tmp_path
+    w.saved = True
+    w.confirm = lambda: True
+    w.error = lambda msg: pytest.fail(str(msg))
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    assets, clips = audio.stage(tmp_path, [tone, tone], 0)
+    for clip in clips:
+        clip["recording"] = "Audio"
+    clips[1]["start"] = 60
+    w.data["assets"].update(assets)
+    w.layers.extend(clips)
+    w.redraw()
+    w.voice_ranges.combined.trigger()
+    menu = w.voice_ranges.track_menu(1, 15)
+    path = tmp_path / "both"
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda *a, **kw: (str(path), "WAV (*.wav)")
+    )
+
+    def no_links(src, dst):
+        raise OSError("Drive does not support links")
+
+    monkeypatch.setattr(audio.os, "link", no_links)
+    next(a for a in menu.actions() if a.text().startswith("Export combined")).trigger()
+    assert media.probe(path.with_suffix(".wav"))["frames"] == 90
+    path = tmp_path / "single"
+    next(a for a in menu.actions() if a.text() == "Export voice track…").trigger()
+    assert media.probe(path.with_suffix(".wav"))["frames"] == 30
+
+
+@pytest.mark.parametrize("ruler", [False, True])
+def test_audio_file_drop(tmp_path, tone, qtbot, monkeypatch, ruler):
+    from PySide6.QtCore import QMimeData, QUrl
+    from PySide6.QtGui import (
+        QDragEnterEvent,
+        QDragLeaveEvent,
+        QDragMoveEvent,
+        QDropEvent,
+    )
+
+    w = Studio()
+    w.root = tmp_path
+    w.saved = True
+    w.confirm = lambda: True
+    w.error = lambda message: pytest.fail(str(message))
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    monkeypatch.setattr(w, "import_paths", lambda *_: pytest.fail("Generic import"))
+    w.lanes.magnify(4)
+    w.lanes.scroll.setValue(225)
+    qtbot.wait(50)
+    view = w.lanes.ruler if ruler else w.tracks.viewport()
+    left, scale, first = w.lanes.mapping()
+    assert first == 225
+    start = 300 if ruler else 283
+    pos = QPoint(round(left + (start - first) * scale), 16)
+    mp3 = tmp_path / "Second mic.MP3"
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(tone), str(mp3)], check=True)
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(p)) for p in (tone, mp3)])
+    flags = (Qt.CopyAction | Qt.MoveAction, mime, Qt.LeftButton, Qt.NoModifier)
+    marker = w.voice_ranges.audio_drop
+    old = w.snapshot()
+    for cancel in (True, False):
+        enter = QDragEnterEvent(QPoint(left, 16), *flags)
+        QApplication.sendEvent(view, enter)
+        assert enter.isAccepted()
+        move = QDragMoveEvent(pos, *flags)
+        QApplication.sendEvent(view, move)
+        assert marker.line.isVisible() and str(start) in marker.label.text()
+        if cancel:
+            QApplication.sendEvent(view, QDragLeaveEvent())
+            assert not marker.line.isVisible() and w.snapshot() == old
+    drop = QDropEvent(pos, *flags)
+    QApplication.sendEvent(view, drop)
+    assert drop.isAccepted() and drop.dropAction() == Qt.CopyAction
+    assert not marker.label.isVisible()
+    qtbot.waitUntil(lambda: len(w.layers) == 3, timeout=5000)
+    assert [o["start"] for o in w.layers[1:]] == [start, start]
+    assert w.s["frames"] == start + max(o["length"] for o in w.layers[1:])
+    assert w.t == start and w.lanes.zoom == 4
+    assert tone.is_file() and mp3.is_file()
+    w.history(False)
+    assert w.snapshot() == old
+
+
+def test_audio_drop_rejects_remote_and_move_only(tmp_path, qtbot):
+    from PySide6.QtCore import QMimeData, QUrl
+    from PySide6.QtGui import QDragEnterEvent
+
+    w = Studio()
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    marker = w.voice_ranges.audio_drop
+    local = QUrl.fromLocalFile(str(tmp_path / "recording.wav"))
+    for urls, action in [
+        ([local], Qt.MoveAction),
+        ([QUrl("https://example.org/voice.mp3")], Qt.CopyAction),
+        ([local, QUrl.fromLocalFile(str(tmp_path / "video.mp4"))], Qt.CopyAction),
+    ]:
+        mime = QMimeData()
+        mime.setUrls(urls)
+        event = QDragEnterEvent(
+            QPoint(300, 16), action, mime, Qt.LeftButton, Qt.NoModifier
+        )
+        assert marker.eventFilter(w.tracks.viewport(), event)
+        assert not event.isAccepted() and not marker.line.isVisible()

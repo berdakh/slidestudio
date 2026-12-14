@@ -7,6 +7,29 @@ from .editing import evaluate, envelope
 from PySide6.QtGui import QPainterPath
 
 
+def equation_image(im, ink):
+    """Keep antialiased strokes, including equations saved on opaque white paper."""
+    import numpy as np
+
+    im = im.convertToFormat(QImage.Format_RGBA8888)
+    pixels = np.frombuffer(im.bits(), dtype=np.uint8).reshape(-1, 4)
+    if pixels[:, 3].min() == 255:
+        # Earlier versions stored black-on-white grayscale equations.
+        pixels[:, 3] = 255 - pixels[:, 0]
+    pixels[:, :3] = ink
+    return im.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+
+
+def equation_ink(background):
+    # Pick the higher-contrast foreground for the slide's solid background.
+    def linear(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b, _ = QColor(background).getRgbF()
+    luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    return 255 if luminance < 0.179 else 0
+
+
 class ImageCache:
     """Limit retained pixels by bytes, including when export overlaps preview."""
 
@@ -16,17 +39,20 @@ class ImageCache:
         self.items = OrderedDict()
         self.lock = RLock()
 
-    def __call__(self, path):
+    def __call__(self, path, ink=None):
+        key = path if ink is None else (path, ink)
         with self.lock:
-            if path in self.items:
-                self.items.move_to_end(path)
-                return self.items[path]
+            if key in self.items:
+                self.items.move_to_end(key)
+                return self.items[key]
             im = QImage(str(path))
+            if ink is not None and not im.isNull():
+                im = equation_image(im, ink)
             size = im.sizeInBytes()
             if size and size <= self.limit:
                 while self.used + size > self.limit or len(self.items) >= 128:
                     self.used -= self.items.popitem(last=False)[1].sizeInBytes()
-                self.items[path] = im
+                self.items[key] = im
                 self.used += size
             return im
 
@@ -67,9 +93,42 @@ def transform(o, t):
     return p
 
 
-def paint(p, s, d, root, t, selected=-1, decoder=None):
+def spotlight(p, point):
+    mask = QPainterPath()
+    mask.addRect(QRectF(0, 0, 1920, 1080))
+    mask.addEllipse(point, 164, 164)
     p.save()
-    p.setClipRect(0, 0, 1920, 1080)
+    p.setClipRect(QRectF(0, 0, 1920, 1080), Qt.IntersectClip)
+    p.fillPath(mask, QColor(0, 0, 0, 168))
+    p.restore()
+
+
+def lens_effect(p, tool, point, s, d, root, t, decoder):
+    if tool == "Spotlight":
+        return spotlight(p, point)
+    p.save()
+    p.setClipRect(QRectF(0, 0, 1920, 1080), Qt.IntersectClip)
+    lens = QPainterPath()
+    lens.addEllipse(point, 168, 168)
+    p.save()
+    p.setClipPath(lens, Qt.IntersectClip)
+    p.translate(point)
+    p.scale(2, 2)
+    p.translate(-point)
+    paint(p, s, d, root, t, decoder=decoder, magnified=True)
+    p.restore()
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(Qt.NoBrush)
+    for color, width in (("#253443", 9), ("#ecfffa", 4)):
+        p.setPen(QPen(QColor(color), width))
+        p.drawPath(lens)
+    p.restore()
+
+
+def paint(p, s, d, root, t, selected=-1, decoder=None, *, magnified=False):
+    p.save()
+    lens_point = None
+    p.setClipRect(0, 0, 1920, 1080, Qt.IntersectClip)
     p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
     p.fillRect(0, 0, 1920, 1080, QColor(s["bg"]))
     from .director import camera
@@ -103,7 +162,12 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
         if o["kind"] == "Ink":
             points = [QPointF(x, y) for frame, x, y in o["points"] if frame <= elapsed]
             if points:
-                if o["tool"] == "Laser":
+                if o["tool"] == "Magnifier":
+                    if not magnified:
+                        lens_point = points[-1] * scale + QPointF(pan_x, pan_y)
+                elif o["tool"] == "Spotlight":
+                    spotlight(p, points[-1])
+                elif o["tool"] == "Laser":
                     p.setBrush(c)
                     p.drawEllipse(points[-1], 16, 16)
                 else:
@@ -112,42 +176,74 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                     p.setPen(
                         QPen(
                             c,
-                            46 if o["tool"] == "Highlighter" else o.get("stroke", 9),
+                            o.get("stroke", 46 if o["tool"] == "Highlighter" else 9),
                             Qt.SolidLine,
                             Qt.RoundCap,
                             Qt.RoundJoin,
                         )
                     )
-                    if len(points) == 1:
+                    pressure = o.get("pressure", [])
+                    if pressure and len(pressure) >= len(points) and o["tool"] == "Pen":
+                        pen = p.pen()
+                        width = pen.widthF()
+                        previous = points[0]
+                        for i, point in enumerate(points):
+                            pen.setWidthF(
+                                width * (0.2 + 0.8 * max(0, min(1, pressure[i])))
+                            )
+                            p.setPen(pen)
+                            if i:
+                                p.drawLine(previous, point)
+                            else:
+                                p.drawPoint(point)
+                            previous = point
+                    elif len(points) == 1:
                         p.drawPoint(points[0])
                     else:
                         p.drawPolyline(points)
+        elif o.get("plot"):
+            from .scientific_plot import draw
+
+            draw(p, r, o["plot"], c)
         elif o["kind"] == "Text":
             if o.get("caption"):
                 p.fillRect(r.adjusted(-18, 0, 18, 0), QColor(8, 15, 30, 215))
-            f = QFont("DejaVu Sans")
+            f = QFont(o.get("family", "DejaVu Sans"))
             f.setPixelSize(o["size"])
-            f.setBold(True)
+            f.setBold(o.get("bold", True))
+            f.setItalic(o.get("italic", False))
+            f.setUnderline(o.get("underline", False))
+            align = {"Center": Qt.AlignHCenter, "Right": Qt.AlignRight}.get(
+                o.get("align"), Qt.AlignLeft
+            )
             p.setFont(f)
-            if o.get("reveals") and len(o["reveals"]) == len(o["text"].splitlines()):
+            if (o.get("runs") or o.get("spacing", 100) != 100) and not o.get("reveals"):
+                from .typography import draw
+
+                draw(p, o, r, f, align)
+            elif o.get("reveals") and len(o["reveals"]) == len(o["text"].splitlines()):
                 lines = o["text"].splitlines()
                 sizes = [
                     p.boundingRect(r, Qt.TextWordWrap, line or " ").height()
+                    * o.get("spacing", 100)
+                    / 100
                     for line in lines
                 ]
                 y = r.center().y() - sum(sizes) / 2
                 for line, h, at in zip(lines, sizes, o["reveals"]):
                     if elapsed >= at:
                         p.drawText(
-                            QRectF(r.x(), y, r.width(), h), Qt.TextWordWrap, line
+                            QRectF(r.x(), y, r.width(), h),
+                            align | Qt.TextWordWrap,
+                            line,
                         )
                     y += h
             else:
-                p.drawText(r, Qt.AlignVCenter | Qt.TextWordWrap, o["text"])
+                p.drawText(r, align | Qt.AlignVCenter | Qt.TextWordWrap, o["text"])
         elif o["asset"]:
             path = root / d["assets"][o["asset"]]["path"]
             im = (
-                image(path)
+                image(path, equation_ink(s["bg"]) if o.get("formula") else None)
                 if o["kind"] == "Image"
                 else decoder(path, t - o["start"] + o["offset"])
                 if decoder
@@ -174,6 +270,18 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                 crop = o.get("crop", 0) / 100
                 dx, dy = src.width() * crop, src.height() * crop
                 p.drawImage(r, im, src.adjusted(dx, dy, -dx, -dy))
+        elif o["kind"] in ("Rectangle", "Ellipse") and (
+            o.get("no_fill") or o.get("outline_width")
+        ):
+            width = o.get("outline_width") or 6
+            pen = QPen(QColor(o.get("outline_color", o["color"])), width)
+            pen.setJoinStyle(Qt.MiterJoin)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush if o.get("no_fill") else c)
+            if o["kind"] == "Ellipse":
+                p.drawEllipse(r)
+            else:
+                p.drawRect(r)
         elif o["kind"] == "Ellipse":
             p.setBrush(c)
             p.drawEllipse(r)
@@ -184,8 +292,10 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
             p.setPen(QPen(QColor("#436fe7"), 4, Qt.DashLine))
             p.setBrush(Qt.NoBrush)
             p.drawRect(r)
+    if lens_point is not None:
+        lens_effect(p, "Magnifier", lens_point, s, d, root, t, decoder)
     fade = s.get("dip", 0)
-    if fade:
+    if fade and not magnified:
         p.setOpacity(max(0, 1 - min(t, s["frames"] - 1 - t) / fade))
         p.fillRect(0, 0, 1920, 1080, QColor("#000000"))
     p.restore()

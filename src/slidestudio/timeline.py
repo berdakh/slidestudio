@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, QEvent, QSize, QRectF, QPointF
-from PySide6.QtGui import QColor, QPainter, QPolygonF
+from PySide6.QtGui import QColor, QPainter, QPolygonF, QPen
 from PySide6.QtWidgets import (
     QWidget,
     QStyledItemDelegate,
@@ -40,7 +40,12 @@ class Ruler(QWidget):
         p = QPainter(self)
         x, k, first = w.lanes.mapping()
         p.setPen(QColor("#bbbbbb" if getattr(w, "dark", False) else "#526684"))
-        p.drawText(10, 18, "LAYER   /   " + str(len(w.layers)))
+        ranges = getattr(w, "voice_ranges", None)
+        if ranges and not ranges.show_all.isChecked():
+            count = sum(o["kind"] == "Audio" for o in w.layers)
+            p.drawText(10, 18, f"AUDIO   /   {count}")
+        else:
+            p.drawText(10, 18, "LAYER   /   " + str(len(w.layers)))
         step = next(
             (
                 s
@@ -77,12 +82,25 @@ class Ruler(QWidget):
         ):
             px = round(x + (t - first) * k)
             p.drawLine(px, 24, px, 37)
-            p.drawText(px + 4, 32, f"{t // 1800}:{t // 30 % 60:02}.{t % 30:02}")
+            if px + 68 < self.width():
+                p.drawText(px + 4, 32, f"{t // 1800}:{t // 30 % 60:02}.{t % 30:02}")
         for m in w.s.get("markers", []):
             pos = round(x + (m["time"] - first) * k)
             if pos >= x:
                 p.fillRect(pos, 0, 3, 16, QColor("#b96317"))
                 p.drawText(pos + 4, 12, m["label"][:14])
+        head = round(x + (w.t - first) * k)
+        if x <= head <= self.width():
+            p.setBrush(QColor("#ee5476"))
+            p.setPen(Qt.NoPen)
+            p.drawPolygon(
+                QPolygonF(
+                    [
+                        QPointF(head + dx, dy)
+                        for dx, dy in [(-6, 15), (6, 15), (6, 27), (0, 37), (-6, 27)]
+                    ]
+                )
+            )
         p.end()
 
     def mousePressEvent(self, e):
@@ -98,6 +116,7 @@ class Lanes(QStyledItemDelegate):
 
         self.tiles = Tiles(w)
         self.zoom = 1
+        self.wheel_delta = 0
         self.scroll = QScrollBar(Qt.Horizontal)
         self.ruler = Ruler(w)
         self.snap = QCheckBox("Snap")
@@ -123,7 +142,7 @@ class Lanes(QStyledItemDelegate):
         w.tracks.setMouseTracking(True)
         w.tracks.setItemDelegate(self)
         w.tracks.setToolTip(
-            "L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
+            "Scroll over audio to zoom at the pointer. Scroll over track names to move vertically. L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
         )
         self.magnify(1)
 
@@ -134,13 +153,56 @@ class Lanes(QStyledItemDelegate):
     def span(self):
         return max(1, self.w.s["frames"] // self.zoom)
 
-    def magnify(self, factor):
-        self.zoom = max(1, min(64, int(self.zoom * factor)))
+    def wheel(self, event):
+        view = self.w.tracks
+        pos = event.position()
+        idx = view.indexAt(pos.toPoint()).row()
+        x, _, _ = self.mapping()
+        if (
+            pos.x() < x
+            or not 0 <= idx < len(self.w.layers)
+            or self.w.layers[idx]["kind"] != "Audio"
+            or event.modifiers() & Qt.ShiftModifier
+        ):
+            self.wheel_delta = 0
+            return False
+        ranges = getattr(self.w, "voice_ranges", None)
+        if self.drag or (ranges and ranges.anchor is not None):
+            return True
+        # Conventional wheels report 120 units per detent. Accumulate fine
+        # scroll input so a touchpad gesture does not hit maximum zoom at once.
+        delta = event.angleDelta().y()
+        if not delta:
+            delta = 2 * event.pixelDelta().y()
+        if not delta:
+            return False
+        if self.wheel_delta * delta < 0 or event.phase() == Qt.ScrollBegin:
+            self.wheel_delta = 0
+        self.wheel_delta += delta
+        steps = int(self.wheel_delta / 120)
+        self.wheel_delta -= steps * 120
+        if steps:
+            self.magnify(2 ** max(-24, min(24, steps)), pos.x())
+        return True
+
+    def magnify(self, factor, pointer=None):
+        if pointer is not None:
+            x, k, _ = self.mapping()
+            anchor = self.frame(pointer)
+            fraction = (pointer - x) / (k * self.span())
+        # Scale the limit with duration. An hour-long slide needs much more
+        # than 64x to isolate a few frames of speech.
+        limit = 1 << max(0, self.w.s["frames"].bit_length() - 3)
+        self.zoom = max(1, min(limit, int(self.zoom * factor)))
         self.label.setText(f"{self.zoom}×")
         self.scroll.setRange(0, self.w.s["frames"] - self.span())
         self.scroll.setPageStep(self.span())
         self.scroll.setVisible(self.zoom > 1)
-        self.scroll.setValue(self.w.t - self.span() // 2)
+        if pointer is None:
+            self.wheel_delta = 0
+            self.scroll.setValue(self.w.t - self.span() // 2)
+        else:
+            self.scroll.setValue(anchor - round(fraction * self.span()))
         self.repaint()
 
     def mapping(self):
@@ -161,6 +223,10 @@ class Lanes(QStyledItemDelegate):
             return
         o = w.layers[idx.row()]
         r = opt.rect
+        ranges = getattr(w, "voice_ranges", None)
+        if ranges and idx.row() in ranges.rows:
+            ranges.paint(p, r, idx.row())
+            return
         x, k, first = self.mapping()
         p.save()
         dark = getattr(w, "dark", False)
@@ -215,20 +281,33 @@ class Lanes(QStyledItemDelegate):
         a = x + (o["start"] - first) * k
         b = a + k * o["length"]
         audio = o["kind"] == "Audio"
-        p.setBrush(
-            QColor(
-                "#ffcaa1"
-                if o.get("caption")
-                else "#efa2bd"
-                if o.get("tool") == "Laser"
-                else "#a1e3ce"
-                if audio
-                else ("#686868" if dark else "#c1d2ff")
-            )
-            if not o["hidden"]
-            else QColor("#cdd3df")
+        category = (
+            "Caption"
+            if o.get("caption")
+            else "Equation"
+            if o.get("formula")
+            else o["kind"]
         )
-        p.setPen(QColor("#4363cf" if idx.row() == w.index else ("#858585" if dark else "#96abc3")))
+        shades = {
+            "Audio": ("#a1e3ce", "#82d8bb"),
+            "Video": ("#bee3ff", "#255175"),
+            "Image": ("#ffdfb4", "#70462d"),
+            "Text": ("#dce2ff", "#364880"),
+            "Caption": ("#ffeead", "#805121"),
+            "Equation": ("#f2d6ff", "#6b3d7e"),
+            "Ink": ("#ffcad9", "#793656"),
+        }
+        tint = shades.get(category, ("#dcd5fe", "#53417d"))[int(dark)]
+        p.setBrush(
+            QColor(tint if not o["hidden"] else ("#484848" if dark else "#d6dbe4"))
+        )
+        selected = idx.row() == w.index
+        p.setPen(
+            QPen(
+                QColor(("#66e5bd" if dark else "#2954cb") if selected else tint),
+                2 if selected else 1,
+            )
+        )
         p.drawRoundedRect(QRectF(a, r.y() + 3, max(2, b - a), 44), 5, 5)
         if o.get("times"):
             p.setPen(QColor("#197261"))
@@ -252,10 +331,23 @@ class Lanes(QStyledItemDelegate):
                 self.tiles.peaks(p, o, path, a, b, k, x, r.right(), r.y())
             else:
                 self.tiles.strip(p, o, path, a, b, k, x, r.right(), r.y())
+                if self.sound(o):
+                    p.fillRect(QRectF(a, r.y() + 31, b - a, 15), QColor("#163936"))
+                    self.tiles.peaks(
+                        p, o, path, a, b, k, x, r.right(), r.y(), compact=True
+                    )
             p.restore()
         elif b - max(a, x) > 75:
-            p.setPen(QColor("#203965"))
-            p.drawText(round(max(x, a)) + 12, r.y() + 24, f"{o['length'] / 30:.2f} s")
+            p.setPen(QColor("#f6f6fc" if dark else "#203965"))
+            label = o["text"].replace("\n", " ")[:65]
+            name = f"{o['length'] / 30:g} s     {label}"
+            p.drawText(
+                round(max(x, a)) + 12,
+                r.y() + 30,
+                p.fontMetrics().elidedText(
+                    name, Qt.ElideRight, max(1, round(b - max(x, a)) - 24)
+                ),
+            )
         for point in (a + 4, b - 4):
             p.fillRect(round(point), r.y() + 14, 2, 22, QColor("#506887"))
         for key in o.get("keys", []):
@@ -274,6 +366,8 @@ class Lanes(QStyledItemDelegate):
                 )
         p.fillRect(round(x + (w.t - first) * k), r.y(), 2, 50, QColor("#e74364"))
         p.restore()
+        if ranges and ranges.selected:
+            ranges.paint(p, r, idx.row())
 
     def sound(self, o):
         return (
@@ -300,6 +394,8 @@ class Lanes(QStyledItemDelegate):
 
     def handle(self, e):
         w = self.w
+        if hasattr(w, "voice_ranges") and w.voice_ranges.handle(e):
+            return True
         if e.type() == QEvent.MouseButtonRelease and self.drag:
             changed = self.drag[-1]
             self.drag = None
@@ -379,6 +475,10 @@ class Lanes(QStyledItemDelegate):
         if idx < 0 or idx >= len(w.layers):
             return False
         o = w.layers[idx]
+        if e.type() == QEvent.MouseButtonPress and e.button() == Qt.LeftButton:
+            from .workspace import inspect_selection
+
+            inspect_selection(w)
         py = e.position().y() - w.tracks.visualItemRect(w.tracks.item(idx)).y()
         if px < x:
             n = int((px - x + 84) // 26)

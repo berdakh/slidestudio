@@ -64,7 +64,7 @@ class StudioDialog(QDialog):
         super().__init__(w)
         self.w = w
         self.results = []
-        self.setWindowTitle("AI Studio • SlideStudio Professional 1.7.0")
+        self.setWindowTitle("AI Studio • SlideStudio Professional 2.2.0")
         self.resize(1050, 710)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 18, 24, 18)
@@ -91,7 +91,7 @@ class StudioDialog(QDialog):
             return l
 
         queue = page("Course queue")
-        voice = page("Voice & pronunciation")
+        voice = page("Voice && pronunciation")
         science = page("Scientific animation")
         line(
             queue,
@@ -200,6 +200,16 @@ class StudioDialog(QDialog):
         self.speed.setSingleStep(0.05)
         self.speed.setValue(w.data.get("speech", {}).get("speed", 1))
         self.speed.setSuffix(" ×")
+        self.pauses = authoring.pause_controls(w.data.get("speech", {}))
+        line(
+            voice,
+            *(
+                item
+                for field in self.pauses.values()
+                for item in (QLabel(field.accessibleName()), field)
+            ),
+            None,
+        )
         line(
             voice,
             self.narrator,
@@ -215,6 +225,26 @@ class StudioDialog(QDialog):
             ),
             None,
             button("Retake sentence", lambda: production_ui.retake(w)),
+        )
+        self.teaching, self.frequency = authoring.teaching_controls(
+            w.data.get("speech", {})
+        )
+        line(
+            voice,
+            QLabel("Teaching style"),
+            self.teaching,
+            self.frequency,
+            button(
+                "Edit opening…",
+                lambda: authoring.edit_opening(
+                    w, self.teaching.currentText(), self.voice.currentText().split()[-1]
+                ),
+            ),
+            None,
+        )
+        self.narration_style = authoring.narration_style(w.data.get("speech", {}))
+        line(
+            voice, QLabel("Question pause style (English)"), self.narration_style, None
         )
         self.extra = authoring.choice(["No additional edition"] + lecture.voices)
         line(voice, QLabel("Additional language edition"), self.extra, None)
@@ -425,7 +455,14 @@ class StudioDialog(QDialog):
     def settings(self):
         text = self.terms.toPlainText()
         speech.glossary(text)
-        return dict(terms=text, speed=self.speed.value())
+        return dict(
+            terms=text,
+            speed=self.speed.value(),
+            style=self.narration_style.currentText(),
+            teaching=self.teaching.currentText(),
+            frequency=self.frequency.currentText(),
+            **{key: b.value() for key, b in self.pauses.items()},
+        )
 
     def apply(self):
         try:

@@ -34,9 +34,18 @@ def slide():
 
 
 def project():
+    from .delivery import DEFAULT
+
     s = slide()
     s["layers"] = [layer()]
-    return dict(id=uid(), schema_version=1, title="New lecture", slides=[s], assets={})
+    return dict(
+        id=uid(),
+        schema_version=1,
+        title="New lecture",
+        slides=[s],
+        assets={},
+        speech={"teaching": DEFAULT},
+    )
 
 
 def duplicate(s):

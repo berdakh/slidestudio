@@ -1,5 +1,6 @@
 """Academic workspaces and local production tools."""
 
+from . import script_editor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtCore import Qt, QSettings
@@ -122,7 +123,7 @@ def palette(w):
 
 
 def workspace(w, head, theme):
-    prefs = w.workspace = QSettings("SlideStudio", "Workspaces17")
+    prefs = w.workspace = QSettings("SlideStudio", "Workspaces20")
     for dock in w.findChildren(QDockWidget):
         dock.setObjectName("panel-" + dock.windowTitle())
     for n, t in enumerate(w.findChildren(QToolBar)):
@@ -143,7 +144,7 @@ def workspace(w, head, theme):
     menu.addAction(
         "Restore layout", lambda: w.restoreState(prefs.value("layout", baseline))
     )
-    menu.addAction(
+    w.baseline_action = menu.addAction(
         "Reset layout", lambda: (prefs.remove("layout"), w.restoreState(baseline))
     )
     if prefs.contains("layout"):
@@ -336,7 +337,7 @@ def drafts(w):
         w, "Instructor drafts", "Select", list(items), 0, False
     )
     if ok:
-        text, ok = QInputDialog.getMultiLineText(w, "Instructor draft", key, items[key])
+        text, ok = script_editor.edit(w, "Instructor draft", key, items[key])
         if ok:
             w.before()
             items[key] = text
@@ -358,7 +359,8 @@ def voice(w):
         try:
             spoken.setPlainText(
                 speech.voice_text(
-                    notes.toPlainText(), w.data.get("speech", {}).get("terms", "")
+                    speech.paced(notes.toPlainText(), w.data.get("speech", {})),
+                    w.data.get("speech", {}).get("terms", ""),
                 )
             )
         except ValueError as e:

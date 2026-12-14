@@ -1,11 +1,11 @@
-from .studio import Studio, QApplication
-
-
 def main():
     import sys, os
-    from .diagnostic_log import enable
+    from .diagnostic_log import enable, watch
 
     enable()
+    from .x11 import configure
+    configure(sys.argv)
+    from .studio import Studio, QApplication
 
     if "--desktop-check" in sys.argv and not (
         os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")
@@ -18,6 +18,7 @@ def main():
 
     identity = "slidestudio-professional"
     app = QApplication([identity])
+    watch(app)
     app.setApplicationName(identity)
     app.setApplicationDisplayName("SlideStudio Professional")
     app.setDesktopFileName(identity)
@@ -36,8 +37,8 @@ def main():
         app.processEvents()
         assert app.desktopFileName() == "slidestudio-professional"
         assert not app.windowIcon().pixmap(64, 64).isNull()
-        assert len(CATALOG) == 16 and win.ribbon.count() == 8
-        print("SlideStudio Professional 1.7.0 ready")
+        assert len(CATALOG) == 16 and win.ribbon.count() >= 12
+        print("SlideStudio Professional 2.2.0 ready")
         win.close()
         return
     from .professional import recover

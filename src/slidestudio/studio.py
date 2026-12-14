@@ -65,9 +65,31 @@ class Studio(Editor):
 
         setup_professional(self)
         from . import clipboard_ui
+
         clipboard_ui.setup(self)
+        from . import documents
+
+        documents.install(self)
+        from . import tutorial
+
+        from .ink import Drawing
+
+        self.drawing = Drawing(self)
+        from .voice_track import VoiceRanges
+
+        self.voice_ranges = VoiceRanges(self, row)
+        self.voice_ranges.refresh()
+        tutorial.install(self)
 
     def eventFilter(self, watched, event):
+        if (
+            event.type() == QEvent.Wheel
+            and hasattr(self, "lanes")
+            and watched is self.tracks.viewport()
+            and self.lanes.wheel(event)
+        ):
+            event.accept()
+            return True
         if (
             event.type()
             in (
@@ -105,6 +127,8 @@ class Studio(Editor):
         self.slider.setRange(0, self.s["frames"] - 1)
         self.slider.setValue(self.t)
         self.slider.blockSignals(False)
+        if hasattr(self, "lanes"):
+            self.lanes.ruler.update()
         self.clock.setText(
             f"{self.t} f   •   {self.t / 30:.2f} / {self.s['frames'] / 30:.2f} s"
         )
@@ -120,6 +144,8 @@ class Studio(Editor):
         self.tick.stop()
         for p, a in self.players.values():
             p.stop()
+            p.setAudioOutput(None)
+            p.setSource(QUrl())
             p.deleteLater()
         self.players.clear()
         self.meters.clear()
@@ -151,6 +177,9 @@ class Studio(Editor):
                 if key not in self.players:
                     p = QMediaPlayer(self)
                     a = QAudioOutput(p)
+                    from .device_check import configure_output
+
+                    configure_output(a, self.workspace)
                     self.players[key] = (p, a)
                     a.setVolume(min(1, o["gain"] / 100))
                     p.setAudioOutput(a)
@@ -179,6 +208,9 @@ class Studio(Editor):
 
     def pick(self, index):
         super().pick(index)
+        from .workspace import sync
+
+        sync(self)
         if self.obj and self.obj.get("detached"):
             for field in ("gain", "mute"):
                 self.fields[field].setEnabled(False)
@@ -287,6 +319,10 @@ class Studio(Editor):
         super().reset(d, root, saved)
 
     def closeEvent(self, e):
+        if hasattr(self, "voice_ranges") and self.voice_ranges.mic.session:
+            self.voice_ranges.mic.stop(False)
+            e.ignore()
+            return
         editor = getattr(self.canvas, "editor", None)
         if editor is not None:
             editor.finish()
@@ -298,6 +334,10 @@ class Studio(Editor):
             return
         self.stop()
         super().closeEvent(e)
+        if e.isAccepted():
+            from . import documents
+
+            documents.closed(self)
 
     def publish(self):
         self.stop()
@@ -338,6 +378,10 @@ class Studio(Editor):
             return
         path = Path(name) if separate else Path(name).with_suffix(".mp4")
         d = dict(self.data, slides=self.slides[a - 1 : b])
+        if choice == "Entire lecture":
+            d["slides"] = [s for s in d["slides"] if not s.get("omit")]
+            if not d["slides"]:
+                return self.error("Include at least one slide in the full MP4.")
         from .production_ui import background
 
         background(self, d, path, int(height))

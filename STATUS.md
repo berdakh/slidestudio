@@ -1,3 +1,89 @@
+# 2.2 Professional • Linux verification
+
+The 2.2 tests cover a recorded magnifier in decoded MP4 frames, slide fades, all six plot presets, editable diagrams, equation reuse across projects, and non-destructive audio cuts. A CPU run with local Qwen3 VL drafted an EEG pipeline. The Smart Audio dialog detected a repeated phrase, a filler and a quiet interval in synthetic English speech with Whisper Tiny. Selecting only the repetition left two audio segments referencing the original recording. These examples do not measure general model accuracy.
+
+The production test with Kokoro exposed a retake that changed the professor’s opening. Retakes now preserve its recorded samples and caption when replacing an individual sentence. The test checks the exact three captions and compares the retained and changed audio separately.
+
+Hardware scope was Debian 13 x86-64, offscreen Qt and CPU software encoding. The test host refused Unix domain sockets, preventing an Xvfb display. Real Pop!_OS and Ubuntu 22.04 desktops, display capture, GPU encoding, physical pen, microphone and camera still require device testing.
+
+# 2.1 slide zoom and centering
+
+Offscreen Qt tests exercise wheel and fine-scroll input, zoom around the pointer, constrained middle-button panning, both centering shortcuts and the Fit slide button. Four canvas sizes include 1142 × 651 and 1169 × 650. A separate text edit at 150% checked pointer mapping and fitting after toggling the timeline. These tests use simulated inputs. Physical ThinkPad scrolling remains unverified.
+
+# 2.1 local error history and interface shading
+
+Linux tests cover retained history across process restarts, main and worker exceptions, rotation, missing log storage, simulated native crash traces, filtering, clipboard and report output. The microphone error test uses an empty device list. No user audio or lecture content is needed.
+
+Offscreen Qt ran four alternating style passes in the same 1536 × 940 editor, each with seven timed batches of 120 timeline updates after warmup. Median times per update were 4.52 and 4.52 ms with the earlier stylesheet and 4.40 and 4.62 ms with the new one. The canvas stayed 943 × 548. These measurements cover synthetic seeking and event processing. Physical ThinkPad input, live capture and compositor performance remain unverified.
+
+# 2.1 automatic recording folders
+
+Offscreen Linux tests used generated microphone audio to verify recording from an unsaved lecture, copying draft assets, reusing the same project for a second take, recent project registration and saving the edited manifest. They also covered both recorder modes, cancellation of manual selection, missing inputs, invalid destinations and duplicate names. Physical audio input on Pop!_OS was not exercised.
+
+# 2.1 waveform zoom
+
+Offscreen Linux tests sent Qt wheel events on separate and combined audio rows, checked pointer anchoring, selection retention, fine scroll deltas and zoom limits on a simulated one-hour timeline. A generated WAV test zoomed to a six-frame interval, cut 200 ms, exported MP4 and decoded the output to confirm the adjoining tones. Physical ThinkPad mouse and trackpad input remains unverified.
+
+# 2.1 voice timeline
+
+The headless Linux run passed 581 tests with 20 skips before the final menu addition. All 17 focused recording, processing, pen and timeline tests passed after adding right-click deletion. Checks used an FFmpeg synthetic mic, Qt mouse and stylus events, and generated audio. They covered inline recording and cancellation, separate and combined rows, reversed drags, range handles, cut, paste, undo, deleting a take or narrator, locked overlaps and original-file preservation. A decoded MP4 contained 300 Hz followed by 900 Hz after deleting the middle 600 Hz second. Physical devices remain untested.
+
+# 2.1 microphone processing and stylus input
+
+Local Linux FFmpeg 7 synthetic tests measured 11.3 dB attenuation of seeded stationary noise at Medium, 39.8 dB attenuation of a 20 ms simulated echo after adaptation and 5× quiet-tone gain. A test sample and recorded take produced identical PCM. These results are specific to the fixtures. Offscreen Qt stylus tests verified pressure, erasing, undo, persistence, MP4 stroke thickness and timed ink. Real ThinkPad Yoga pen events, speaker latency, room noise and Pop!_OS 22.04 FFmpeg 4.4 remain hardware acceptance checks.
+
+# 2.1 microphone, speaker and webcam checks
+
+The voice-only path was tested from the Narration button through insertion with a synthetic FFmpeg microphone. Device capability tests cover a simulated metadata-only V4L2 node. Other tests exercise live levels, silence, five-second sample playback to a substitute output process, preview, cancellation, preferences and the no-device state. The focused run passed 35 tests with two optional Wayland checks skipped. Local PulseAudio server sockets were unavailable in this environment. Physical audio routing, audible playback, real webcam frames, and permissions on Pop!_OS remain unverified.
+
+# 2.1 Linux reliability checks
+
+Support targets are Pop!_OS 22.04 and Ubuntu 22.04 on x86-64. The Ubuntu workflow exercises a virtual X11 display. Physical camera and microphone timing, Wayland portal approval, GPU encoding and model inference on a particular laptop need separate hardware checks.
+
+On a local CPU-only Linux worker, a 50-slide alternating dark/light presentation passed background, transparent text box and shape pixel checks in both editable and LibreOffice-rendered modes. A 13-slide H.264/AAC export passed all 13 flash and tone onset checks. Local tests also exercised an interrupted save, interrupted media copy, a damaged latest draft and fallback to the previous draft.
+
+A synthetic 180-second recording during a simultaneous CPU HD encode had a nine-frame endpoint spread. That exceeds our six-frame target. The editor now warns on this condition and keeps the original clips. Endpoint spread is a duration check, separate from the export flash and tone test. Ubuntu 22.04 workflow 49161316361 passed the standalone capture check with a one-frame spread, the virtual X11 recording and narrated tab switch, both installation formats and a Manim render.
+
+During the local concurrent HD encode and offline suite, continuous playback missed its two-second test limit once. Three isolated reruns during encoding passed with the same limit. Background exports now run at reduced scheduling priority to favor the editor and recorder. This cannot guarantee real-time capture on a saturated machine.
+
+# 2.1 workspace help and script editor
+
+Tests cover the full ribbon toggle, keyboard restoration, saved preferences, tutorial search and navigation, hover text, and editing notes with Apply, Cancel and Undo. Long text dialogs share an editor sized to the available screen. Layout measurements are from Qt offscreen rendering.
+
+# 2.1 narrated tabs and menu visibility
+
+A repeated new-tab click during narration stalled the offscreen Qt editor during audio teardown. The regression test uses two synthetic 90-second tracks, clicks New tab during playback, checks recovery data, switches back and closes the new tab in a subprocess with a timeout. The menu shortcut and separate ribbon shortcut are exercised offscreen. The X11 workflow repeats the tab scenario on Xvfb. These tests do not certify physical audio devices.
+
+# 2.1 Manim installer
+
+The packaged interpreter can default to Clang on a GCC-only system. Manim installation now selects the system GCC and G++ from build-essential for this subprocess only. A local CPython 3.12.16 extension compiled, linked and imported with this configuration. The Linux verification job checks the packaged Manim render.
+
+# 2.1 setup progress
+
+Local tests cover progress messages split across reads, unknown sizes, stalls, redirected responses, cancellation, retry and verification with simulated downloads. Transfer speed and time remaining depend on the network and server. These checks do not download live model weights.
+
+# 2.1 PowerPoint and pacing update
+
+Offline tests use synthetic PPTX files, a deterministic 24 kHz voice and sample-level silence checks. They cover slide master and local backgrounds, transparent shapes, text runs, notes, bullet and paragraph delays, manual overrides, caption positions, retakes and incremental build timing. Model quality and physical desktop devices require separate validation.
+
+# 2.1 setup update
+
+Settings includes hardware discovery, optional dependency installation and local model checks. The setup regression tests exercise confirmation, cancellation, missing components, checksum failures and a read-only scan. The branch workflow additionally installs optional Python dependencies into a temporary packaged runtime and renders a Manim sample. Full inference requires the model files on the target desktop. A CPU-only runner cannot establish GPU support on a different host.
+
+# SlideStudio Professional 2.1.0 preview
+
+The 2.1 checks cover layer formatting, floating emphasis, both color themes, pinned inspectors, layout previews, thumbnail size, panel toggles, equal gaps, image placement, X11 selection and monitor offsets. Ubuntu 22.04 CI runs the native desktop check on Xvfb and records and decodes a temporary virtual screen before testing the packages. No test recording is uploaded. See the workflow result for each commit.
+
+The supplied Pop!_OS diagnostics show X11, capture devices and a successful software encoder probe on 2.0. These observations do not verify physical 2.1 desktop permissions, microphone synchronization, cameras, GPU encoding or Wayland portal approval. Optional local model tests require separate weights and runtimes. Long export results below are from 2.0.
+
+# SlideStudio Professional 2.0.0 preview
+
+Native PySide6 workspace on the existing project and rendering engine. The branch adds tests for contextual ribbons, six layouts, small windows, independent projects, clipboard transfer, formatting, zoom, sorting, layers and batch operations. Screenshots use Qt offscreen at 1600 × 1000 and 1366 × 768.
+
+During development a synthetic editable 200-slide PowerPoint export with periodic tones completed on CPU at 1280 × 720, 30 fps. FFmpeg decoded all 108,000 frames. The MP4 runs for 3,600 seconds and includes 200 chapters. This exercises long export with simple scenes. It does not measure continuous webcam, complex animation or model throughput.
+
+Ubuntu 22.04 CI is configured for the headless suite and both Linux packages. Physical Pop!_OS 22.04 X11 / Wayland, capture devices, GPU acceleration and optional local model inference still require host validation. Existing project schema and integer-frame timing are unchanged. A three-slide starter project created from 8723b4f opened in 2.0. After duplicating its video slide, saving and reopening, both assets passed checksum verification and the recovery copy matched the 1.7 manifest.
+
 # SlideStudio Professional 1.7.0
 
 Development validation used CPU processing with Qt offscreen. The 100 workspace tests include forced process exit after checkpointing, hash-based repair, presenter window rendering with a synthetic camera pixmap, PowerPoint objects, mixer DSP and signal math. Qwen3 VL drafted learning objectives from a frequency example. Kokoro Sky narrated a two-slide animated EEG project with a 720p video and SCORM export.

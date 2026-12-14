@@ -37,9 +37,21 @@ def parts(text, terms=""):
 
 
 def outdated(o, s, data):
+    from .delivery import context, opening
+
     return o.get("narration") and (
         o.get("script") != s.get("notes", "")
         or o.get("speech", {}) != data.get("speech", {})
+        or (
+            "opening" in o
+            and o["opening"]
+            != opening(
+                o.get("script", ""),
+                data.get("speech", {}),
+                o.get("voice", ""),
+                **context(data, s),
+            )
+        )
     )
 
 
@@ -106,3 +118,90 @@ def voice_text(text, terms=""):
         academic(x) if isinstance(x, str) else f"[pause {x}]"
         for x in parts(text, terms)
     )
+
+
+PAUSES = {"slide_pause": 0.9, "paragraph_pause": 0.6, "point_pause": 0.35}
+POINT = re.compile(r"^(?:[•◦▪‣●*–—-]|\(?\d{1,3}[.)])\s+")
+CUE = r"\[pause\s+\d+(?:\.\d+)?\]"
+
+
+def gap(settings, key):
+    value = float(settings.get(key, PAUSES[key]))
+    if not 0 <= value <= 10:
+        raise ValueError("Pauses must be between 0 and 10 seconds.")
+    return value
+
+
+def blocks(text, settings):
+    """Pair each script line with its leading silence. A written pause takes priority."""
+    prev = ""
+    prefix = ""
+    rows = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if not re.sub(CUE, "", line).strip():
+            if rows:
+                rows[-1][0] += " " + line
+                prev = rows[-1][0]
+            else:
+                prefix += line + " "
+            continue
+        line = prefix + line
+        prefix = ""
+        pause = 0
+        if prev and not (re.search(CUE + r"$", prev) or re.match(CUE, line)):
+            pause = gap(
+                settings, "point_pause" if POINT.match(line) else "paragraph_pause"
+            )
+        rows.append([line, pause])
+        prev = line
+    return rows
+
+
+def spoken_point(line):
+    return re.sub(r"^([•◦▪‣●*–—-])\s+", "", line)
+
+
+# Styles change silence only. Never prepend words to the lecturer's script.
+STYLES = {
+    "Professional": 0,
+    "Conversational": 0.45,
+    "Expressive": 0.65,
+    "Storytelling": 0.8,
+}
+
+
+def question_pause(text, settings, voice):
+    if not voice.startswith(("a", "b")) or re.search(CUE, text):
+        return 0
+    return STYLES.get(settings.get("style"), 0)
+
+
+def paced(text, settings, voice="af_heart"):
+    rows = blocks(text, settings)
+    if not rows:
+        return text
+    delay = question_pause(text, settings, voice)
+    if delay:
+        for row in rows:
+            row[0], found = re.subn(
+                r"\?(?=\s|$)", f"? [pause {delay}]", row[0], count=1
+            )
+            if found:
+                break
+    return " ".join(
+        (f"[pause {pause:.4f}] " if pause else "") + spoken_point(line)
+        for line, pause in rows
+    )
+
+
+def tail_frames(slide, data):
+    pages = data["slides"]
+    current = next((i for i, p in enumerate(pages) if p is slide), len(pages) - 1)
+    if not any(not p.get("omit") for p in pages[current + 1 :]):
+        return 12
+    if re.search(CUE + r"\s*$", slide.get("notes", "")):
+        return 0
+    return round(30 * gap(data.get("speech", {}), "slide_pause"))

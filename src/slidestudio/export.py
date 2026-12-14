@@ -71,16 +71,16 @@ def export(
     key, node = accel.choose(mode, height)
     status(accel.NAMES[key])
     try:
-        _encode(data, root, out, height, progress, cancel, key, node)
+        _encode(data, root, out, height, progress, cancel, status, key, node)
     except EncodeFailure:
         if key == "cpu" or mode != "auto" or cancel():
             raise
         status("GPU failed • retrying on CPU")
         progress(0)
-        _encode(data, root, out, height, progress, cancel, "cpu", "")
+        _encode(data, root, out, height, progress, cancel, status, "cpu", "")
 
 
-def _encode(data, root, out, height, progress, cancel, key, node):
+def _encode(data, root, out, height, progress, cancel, status, key, node):
     if out.exists():
         raise FileExistsError("Select a new filename")
     check_assets(root, data)
@@ -116,7 +116,8 @@ def _encode(data, root, out, height, progress, cancel, key, node):
             and len(data["slides"]) > 1
         ):
             audio = Path(temp) / "mix.pcm"
-            premix(data, root, audio, cancel)
+            premix(data, root, audio, cancel, status)
+            status(accel.NAMES[key])
             args += ["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(audio)]
             filters = ["[1:a]anull[m]"]
         else:
@@ -169,7 +170,14 @@ def _encode(data, root, out, height, progress, cancel, key, node):
                         if count % 5 == 0:
                             progress(count)
                 p.stdin.close()
-                if p.wait():
+                while p.poll() is None:
+                    if cancel():
+                        raise RuntimeError("Cancelled")
+                    try:
+                        p.wait(timeout=0.2)
+                    except subprocess.TimeoutExpired:
+                        continue
+                if p.returncode:
                     raise BrokenPipeError
             except BrokenPipeError:
                 log.seek(0)
@@ -239,6 +247,13 @@ class Job(QThread):
 
     def run(self):
         try:
+            # Linux nice values are per thread. FFmpeg inherits the export
+            # worker's priority, leaving playback and capture at normal priority.
+            if QThread.currentThread() is self:
+                try:
+                    os.nice(5)
+                except OSError:
+                    pass
             fn = separate if self.args[2].is_dir() else export
             fn(
                 *self.args,
@@ -278,10 +293,11 @@ def mix(data, root, args, total):
     return filters
 
 
-def premix(data, root, path, cancel):
+def premix(data, root, path, cancel, status=lambda msg: None):
     """Keep decoder count proportional to simultaneous layers, not lecture length."""
     with path.open("xb") as pcm:
-        for slide in data["slides"]:
+        for index, slide in enumerate(data["slides"], 1):
+            status(f"Mixing audio • slide {index} of {len(data['slides'])}")
             if cancel():
                 raise RuntimeError("Cancelled")
             start = pcm.tell()

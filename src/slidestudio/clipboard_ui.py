@@ -27,6 +27,46 @@ def remove(w, items):
     w.refresh()
 
 
+def page_rows(w):
+    rows = sorted(
+        w.nav.row(item) for item in w.nav.selectedItems() if not item.isHidden()
+    )
+    return rows or [w.i]
+
+
+def batch(w, action):
+    rows = page_rows(w)
+    if action == "section":
+        from PySide6.QtWidgets import QInputDialog
+
+        value, ok = QInputDialog.getText(
+            w, "Section", "Section name (empty removes it)", text=w.s.get("section", "")
+        )
+        if not ok:
+            return
+    w.before()
+    if action == "duplicate":
+        copies = [duplicate(w.slides[i]) for i in rows]
+        w.i = rows[-1] + 1
+        w.slides[w.i : w.i] = copies
+    elif action == "remove":
+        for i in reversed(rows):
+            del w.slides[i]
+        if not w.slides:
+            from .domain import slide
+
+            w.slides.append(slide())
+        w.i = min(rows[0], len(w.slides) - 1)
+    else:
+        hide = not w.slides[rows[0]].get("omit")
+        for i in rows:
+            if action == "section":
+                w.slides[i]["section"] = value.strip()
+            else:
+                w.slides[i]["omit"] = hide
+    w.refresh()
+
+
 def copy(w, page=False, cut=False):
     w.stop()
     items = selected(w)
@@ -43,11 +83,16 @@ def copy(w, page=False, cut=False):
         )
     else:
         mime.setText("\n".join(o["text"] for o in items if o["kind"] == "Text"))
-    w.clipboard_data = (token, w.data["id"], page, deepcopy(w.s if page else items))
+    w.clipboard_data = (
+        token,
+        w.data["id"],
+        page,
+        deepcopy([w.slides[i] for i in page_rows(w)] if page else items),
+    )
     QApplication.clipboard().setMimeData(mime)
     if cut:
         if page:
-            w.change("remove")
+            batch(w, "remove")
         else:
             remove(w, items)
 
@@ -58,20 +103,64 @@ def paste(w):
     if not m:
         return
     saved = getattr(w, "clipboard_data", None)
-    if saved and bytes(m.data(MIME)) == saved[0] and saved[1] == w.data["id"]:
+    source = w
+    if m.hasFormat(MIME):
+        for doc in getattr(w, "documents", [w]):
+            candidate = getattr(doc, "clipboard_data", None)
+            if (
+                candidate
+                and candidate[0] == bytes(m.data(MIME))
+                and candidate[1] == doc.data["id"]
+            ):
+                source, saved = doc, candidate
+                break
+    if saved and bytes(m.data(MIME)) == saved[0] and saved[1] == source.data["id"]:
         _, _, page, items = saved
-        copies = duplicate(items if page else dict(w.s, layers=items))
+        pages = (
+            [duplicate(s) for s in items]
+            if page
+            else [duplicate(dict(w.s, layers=items))]
+        )
+        objects = [o for s in pages for o in s["layers"]]
+        staged = {"assets": {}}
+        if source is not w:
+            mapped = {}
+            try:
+                refs = dict(source.data, slides=pages)
+                db.check_assets(source.root, refs)
+                for o in objects:
+                    key = o["asset"]
+                    if not key:
+                        continue
+                    if key not in mapped:
+                        a = source.data["assets"][key]
+                        meta = {
+                            k: v
+                            for k, v in a.items()
+                            if k not in ("name", "path", "sha256")
+                        }
+                        mapped[key] = db.ingest(
+                            w.root, source.root / a["path"], staged, meta
+                        )
+                        staged["assets"][mapped[key]]["name"] = a["name"]
+                    o["asset"] = mapped[key]
+            except Exception as ex:
+                return w.error(str(ex))
         if any(
-            o["asset"] and o["asset"] not in w.data["assets"] for o in copies["layers"]
+            o["asset"]
+            and o["asset"] not in w.data["assets"]
+            and o["asset"] not in staged["assets"]
+            for o in objects
         ):
             return w.error("The source media is unavailable. Copy the item again.")
         w.before()
+        w.data["assets"].update(staged["assets"])
         if page:
             w.i += 1
-            w.slides.insert(w.i, copies)
+            w.slides[w.i : w.i] = pages
         else:
             groups = {}
-            for o in copies["layers"]:
+            for o in objects:
                 if o.get("group"):
                     o["group"] = groups.setdefault(o["group"], uid())
                 if o["kind"] in ("Text", "Rectangle", "Ellipse", "Image"):
@@ -143,7 +232,7 @@ def context(w, page, pos):
     parent = w.nav.viewport() if page else w.canvas
     if page:
         row = w.nav.indexAt(pos).row()
-        if row >= 0:
+        if row >= 0 and not w.nav.item(row).isSelected():
             w.nav.setCurrentRow(row)
     else:
         point = (QPointF(pos) - w.canvas.origin) / w.canvas.scale
@@ -167,11 +256,25 @@ def context(w, page, pos):
         menu.addAction("Copy", lambda: copy(w, page))
     menu.addAction("Paste", lambda: paste(w))
     if page:
-        menu.addAction("Duplicate slide", lambda: w.change("copy"))
-        menu.addAction("Delete slide", lambda: w.change("remove"))
+        menu.addAction("Set section…", lambda: batch(w, "section"))
+        menu.addAction(
+            "Include in full MP4"
+            if w.slides[page_rows(w)[0]].get("omit")
+            else "Skip in full MP4",
+            lambda: batch(w, "omit"),
+        )
+        menu.addAction("Duplicate slide", lambda: batch(w, "duplicate"))
+        menu.addAction("Delete slide", lambda: batch(w, "remove"))
     else:
         o = w.obj
         if o:
+            from . import shape_format
+
+            if shape_format.supported(o):
+                menu.addSeparator()
+                for name in shape_format.ACTIONS:
+                    menu.addAction(w.commands[name])
+                menu.addSeparator()
             if o["kind"] == "Text" and not o["locked"]:
 
                 def edit():
@@ -203,6 +306,11 @@ def context(w, page, pos):
         menu.addAction("Slide background…", lambda: w.color(True))
     menu.addSeparator()
     slides_menu(w, menu)
+    from .tutorial import menu_tips
+
+    menu_tips(menu)
+    for submenu in menu.findChildren(QMenu):
+        menu_tips(submenu)
     menu.exec(parent.mapToGlobal(pos))
     menu.deleteLater()
 
@@ -240,8 +348,13 @@ def setup(w):
         row.addWidget(b)
         return b
 
+    from .workspace import quick
+
+    quick(w, row)
     new = tool("＋ New Slide")
-    new.setMenu(w.slide_layouts)
+    new.setMenu(w.gallery)
+    new.setVisible(w.right.isHidden())
+    w.right.visibilityChanged.connect(lambda visible:new.setVisible(not visible))
     new.setPopupMode(QToolButton.MenuButtonPopup)
     new.clicked.connect(w.add_slide_button.click)
     panels = tool("Panels")
@@ -250,18 +363,85 @@ def setup(w):
     panels.setPopupMode(QToolButton.InstantPopup)
     for dock in w.findChildren(QDockWidget):
         pm.addAction(dock.toggleViewAction())
-    compact = w.compact_button = tool("Hide ribbon")
+    compact = w.compact_button = tool("Tabs only")
     compact.setCheckable(True)
-    compact.setShortcut("Ctrl+F1")
+    w.ribbon_shortcut = QShortcut(QKeySequence("Ctrl+F1"), w, activated=compact.toggle)
     compact.setToolTip("Show or hide the command ribbon (Ctrl+F1)")
 
     def collapse(on):
         w.tools.setVisible(not on)
-        compact.setText("Show ribbon" if on else "Hide ribbon")
-        compact.setShortcut("Ctrl+F1")
+        compact.setText("Expand ribbon" if on else "Tabs only")
         w.workspace.setValue("compact", on)
 
     compact.toggled.connect(collapse)
     compact.setChecked(w.workspace.value("compact", False, type=bool))
     w.ribbon.tabBarDoubleClicked.connect(lambda i: compact.toggle())
     w.menuBar().setCornerWidget(strip, Qt.TopRightCorner)
+
+    # Qt disables shortcuts owned only by hidden menus. Associate the same
+    # actions with the window so Save, Undo and other bindings remain active.
+    for menu in w.menuBar().findChildren(QMenu):
+        for action in menu.actions():
+            if action.shortcuts() and action not in w.actions():
+                w.addAction(action)
+
+    view = next(m for m in w.menus if m.title() == "View")
+    view.addSeparator()
+    menu_action = w.menu_toggle = view.addAction("Menu bar")
+    menu_action.setCheckable(True)
+    menu_action.setShortcut("Ctrl+Shift+M")
+    w.addAction(menu_action)
+    w.commands["Menu bar"] = menu_action
+    button = w.menu_button = QToolButton()
+    button.setDefaultAction(menu_action)
+    button.setText("Menu")
+    button.setAccessibleName("Toggle menu bar")
+    button.setToolTip("Show or hide the top menu bar (Ctrl+Shift+M)")
+    w.statusBar().insertPermanentWidget(0, button)
+
+    def show_menu(visible):
+        from PySide6.QtCore import QSignalBlocker
+
+        w.workspace.setValue("menuVisible", visible)
+        for doc in getattr(w, "documents", [w]):
+            with QSignalBlocker(doc.menu_toggle):
+                doc.menu_toggle.setChecked(visible)
+            doc.menu_button.setChecked(visible)
+            doc.menu_button.setText("Menu" if visible else "Show menu")
+            doc.menuBar().setVisible(visible)
+
+    menu_action.toggled.connect(show_menu)
+    menu_action.setChecked(w.workspace.value("menuVisible", True, type=bool))
+    if not menu_action.isChecked():
+        show_menu(False)
+
+    # The whole toolbar includes the tab names, branding and the command strip.
+    # The dock's own action also follows layout restores and F11 focus mode.
+    w.top.setWindowTitle("Ribbon")
+    ribbon = w.full_ribbon = w.top.toggleViewAction()
+    ribbon.setShortcut("Ctrl+Shift+R")
+    view.addAction(ribbon)
+    w.addAction(ribbon)
+    w.commands["Ribbon"] = ribbon
+    toggle = w.ribbon_button = QToolButton()
+    toggle.setDefaultAction(ribbon)
+    toggle.setAccessibleName("Toggle entire ribbon")
+    toggle.setToolTip("Hide or show the entire ribbon (Ctrl+Shift+R)")
+    w.statusBar().insertPermanentWidget(1, toggle)
+
+    def sync_ribbon(visible):
+        w.workspace.setValue("ribbonVisible", visible)
+        for doc in w.documents:
+            if doc is not w and not hasattr(doc, "prior_layout"):
+                doc.top.setVisible(visible)
+
+    ribbon.triggered.connect(sync_ribbon)
+
+    def ribbon_visibility(visible):
+        toggle.setText("Ribbon" if visible else "Show ribbon")
+        compact.setVisible(visible)
+
+    w.top.visibilityChanged.connect(ribbon_visibility)
+    if w.workspace.contains("ribbonVisible"):
+        w.top.setVisible(w.workspace.value("ribbonVisible", True, type=bool))
+    ribbon_visibility(not w.top.isHidden())

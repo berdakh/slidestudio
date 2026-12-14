@@ -1,5 +1,6 @@
 """Lecture production commands and nonblocking MP4 rendering."""
 
+from . import script_editor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtCore import QUrl
@@ -76,7 +77,11 @@ def render(
     with TemporaryDirectory() as tmp:
         pages = []
         for n, s in enumerate(slides):
-            page = dict(script=s.get("notes", ""), anchors=prod.regions(s))
+            from .delivery import context
+
+            page = dict(
+                script=s.get("notes", ""), anchors=prod.regions(s), **context(w.data, s)
+            )
             if not page["script"].strip():
                 page.update(authoring.snapshot(w, s, Path(tmp) / f"{n}.png"))
             if retake:
@@ -160,21 +165,33 @@ def build(w):
 
 
 def preview(w, voice=None, settings=None):
-    lines = prod.sentences(w.s.get("notes", ""))
-    text, ok = QInputDialog.getMultiLineText(
+    from .delivery import context, opening
+
+    voice = voice or w.narrator.voice.currentText().split()[-1]
+    settings = dict(settings if settings is not None else w.data.get("speech", {}))
+    source = w.s.get("notes", "").strip() or "Welcome to today's lecture."
+    intro = opening(source, settings, voice, **context(w.data, w.s))
+    initial = (intro + "\n" + source).strip()
+    text, ok = script_editor.edit(
         w,
         "Preview voice",
         "Sample speech",
-        lines[0] if lines else "Welcome to today's lecture.",
+        initial,
     )
     if not ok or not text.strip():
         return
-    voice = voice or w.narrator.voice.currentText().split()[-1]
+    if text == initial:
+        text = source
+        settings.update(context(w.data, w.s))
+    else:
+        settings.pop("teaching", None)
 
     def ready(_, folder):
         d, f = authoring.form(w, "Listen • " + voice)
         player = QMediaPlayer(d)
         audio = QAudioOutput(d)
+        from .device_check import configure_output
+        configure_output(audio, w.workspace)
         player.setAudioOutput(audio)
         player.setSource(QUrl.fromLocalFile(str(folder / "Narration.wav")))
         play = QPushButton("Replay")
@@ -195,7 +212,7 @@ def preview(w, voice=None, settings=None):
             mode="voice",
             text=text,
             voice=voice,
-            **(settings if settings is not None else w.data.get("speech", {})),
+            **settings,
         ),
         ready,
     )
@@ -235,13 +252,18 @@ def retake(w, rate=None):
         return
     if len(prod.sentences(new)) != 1:
         return w.error("Enter a single sentence.")
-    lines[idx] = new.strip()
     try:
+        script = prod.replace_sentence(o["script"], idx, new.strip())
+        if len(prod.sentences(script)) != len(o["times"]):
+            return w.error("Keep the sentence boundary or produce this slide again.")
         db.check_assets(w.root, dict(w.data, slides=[w.s]))
     except Exception as e:
         return w.error(e)
     old = dict(
-        path=str(w.root / w.data["assets"][o["asset"]]["path"]), times=o["times"]
+        script=o["script"],
+        opening=o.get("opening"),
+        path=str(w.root / w.data["assets"][o["asset"]]["path"]),
+        times=o["times"],
     )
     render(
         w,
@@ -250,7 +272,7 @@ def retake(w, rate=None):
         o["focus"],
         o["subtitled"],
         o["revealed"],
-        retake=dict(old=old, sentence_speed=rate, retake=idx, script="\n".join(lines)),
+        retake=dict(old=old, sentence_speed=rate, retake=idx, script=script),
     )
 
 
@@ -263,7 +285,7 @@ def equation(w):
     )
     if not ok or not expr.strip():
         return
-    words, ok = QInputDialog.getMultiLineText(
+    words, ok = script_editor.edit(
         w,
         "Review spoken equation",
         "Edit before appending to the script",

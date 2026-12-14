@@ -152,7 +152,7 @@ class Start(QDialog):
             return h
 
         top = QHBoxLayout()
-        top.addWidget(heading("SLIDESTUDIO    /    PROFESSIONAL     1.7.0", 13))
+        top.addWidget(heading("SLIDESTUDIO    /    PROFESSIONAL     2.2.0", 13))
         top.addStretch()
         outer.addLayout(top)
 

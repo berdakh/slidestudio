@@ -89,10 +89,17 @@ def ingest(root, path, d, meta):
     prepare(root)
     key = uid()
     name = "assets/" + key + path.suffix.lower()
-    with path.open("rb") as src, (root / name).open("xb") as dst:
-        shutil.copyfileobj(src, dst)
-    with (root / name).open("rb") as f:
-        checksum = hashlib.file_digest(f, "sha256").hexdigest()
+    destination = root / name
+    with path.open("rb") as src:
+        dst = destination.open("xb")
+        try:
+            with dst:
+                shutil.copyfileobj(src, dst)
+            with destination.open("rb") as f:
+                checksum = hashlib.file_digest(f, "sha256").hexdigest()
+        except OSError:
+            destination.unlink(missing_ok=True)
+            raise
     d["assets"][key] = dict(path=name, name=path.name, sha256=checksum, **meta)
     return key
 

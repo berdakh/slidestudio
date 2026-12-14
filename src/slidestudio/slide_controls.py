@@ -57,10 +57,56 @@ def sidebar(w):
     w.add_slide_button = QPushButton("＋  New Slide")
     w.add_slide_button.setObjectName("primary")
     row.addWidget(w.add_slide_button, 1)
-    choices = QPushButton("Layout")
+    menu = w.slide_layouts = QMenu(panel)
+    from PySide6.QtWidgets import QToolButton, QWidgetAction, QGridLayout
+    from PySide6.QtCore import QSize
+
+    choices = QToolButton()
+    choices.setText("Layout")
+    choices.setAccessibleName("Choose slide layout")
+    choices.setPopupMode(QToolButton.InstantPopup)
+    choices.setObjectName("layoutArrow")
+    row.setSpacing(1)
     row.addWidget(choices)
-    menu = w.slide_layouts = QMenu(choices)
-    choices.setMenu(menu)
+    gallery = w.gallery = QMenu(panel)
+    choices.setMenu(gallery)
+    gallery_action = QWidgetAction(gallery)
+    grid = QWidget()
+    tiles = QGridLayout(grid)
+    gallery_action.setDefaultWidget(grid)
+    gallery.addAction(gallery_action)
+
+    def pick(name):
+        gallery.close()
+        insert(name)
+
+    def previews():
+        for j in range(tiles.count()):
+            tile = tiles.itemAt(j).widget()
+            pix = QPixmap(144, 81)
+            pix.fill(QColor(w.s["bg"]))
+            with QPainter(pix) as p:
+                p.setWindow(0, 0, 1920, 1080)
+                for o in new_layout(w, tile.text())["layers"]:
+                    if o.get("master"):
+                        continue
+                    color = QColor(o["color"])
+                    color.setAlpha(210 if o["size"] > 70 else 80)
+                    for line in range(1 if o["size"] > 70 else 3):
+                        p.fillRect(
+                            o["x"],
+                            o["y"] + line * 110,
+                            round(o["w"] * (0.77 if line == 0 else 0.55)),
+                            70 if o["size"] > 70 else 40,
+                            color,
+                        )
+            tile.setIcon(QIcon(pix))
+
+    gallery.aboutToShow.connect(previews)
+    w.pin = QPushButton("Pin")
+    w.pin.setCheckable(True)
+    w.pin.setToolTip("Keep this inspector tab when the ribbon changes")
+    row.addWidget(w.pin)
 
     def insert(name):
         w.stop()
@@ -78,6 +124,13 @@ def sidebar(w):
         "Title only",
         "Blank",
     ):
+        tile = QToolButton()
+        tile.setText(name)
+        tile.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        tile.setIconSize(QSize(144, 81))
+        tile.setFixedSize(166, 121)
+        tile.clicked.connect(lambda checked=False, n=name: pick(n))
+        tiles.addWidget(tile, tiles.count() // 2, tiles.count() % 2)
         pix = QPixmap(64, 40)
         pix.fill(QColor("#e4ebff"))
         with QPainter(pix) as p:
@@ -93,6 +146,8 @@ def sidebar(w):
     menu.addSeparator()
     menu.addAction("Duplicate current slide", lambda: w.change("copy"))
     menu.addAction("Video on new slide…", lambda: w.add_media(True))
+    gallery.addAction("Duplicate current slide", lambda: w.change("copy"))
+    gallery.addAction("Video on new slide…", lambda: w.add_media(True))
     return panel
 
 
@@ -104,13 +159,31 @@ class InlineText(QPlainTextEdit):
         self.setAccessibleName("Edit slide text")
         self.setPlainText(obj["text"])
         size = max(14, round(obj["size"] * w.canvas.scale))
+        from PySide6.QtGui import QFont
+
+        font = QFont(obj.get("family", "DejaVu Sans"))
+        font.setPixelSize(size)
+        font.setBold(obj.get("bold", True))
+        font.setItalic(obj.get("italic", False))
+        font.setUnderline(obj.get("underline", False))
+        self.setFont(font)
+        fg = QColor(obj["color"])
+        bg = QColor(w.s["bg"])
+        if abs(bg.lightness() - fg.lightness()) < 90:
+            bg = QColor("#222222" if fg.lightness() > 128 else "#ffffff")
         self.setStyleSheet(
-            f'QPlainTextEdit {{background: white; color: #152648; border: 2px solid #3765ed; font: bold {size}px "DejaVu Sans";}}'
+            f"QPlainTextEdit {{background:{bg.name()};color:{fg.name()};font-size:{size}px;padding:0px;border:2px solid #4587ee;}}"
         )
+        from .typography import apply
+
+        apply(self.document(), obj)
         self.setGeometry(bounds.adjusted(-3, -3, 3, 3).intersected(w.canvas.rect()))
         self.show()
         self.setFocus()
         self.selectAll()
+        from .formatting import floating
+
+        self.floatbar = floating(self)
         QApplication.instance().installEventFilter(self)
         w.statusBar().showMessage(
             "Enter for a new line   •   Ctrl+Enter to apply   •   Esc to cancel"
@@ -120,6 +193,8 @@ class InlineText(QPlainTextEdit):
         if event.type() == QEvent.MouseButtonPress and isinstance(watched, QWidget):
             if (
                 watched is not self
+                and watched is not self.floatbar
+                and not self.floatbar.isAncestorOf(watched)
                 and not self.isAncestorOf(watched)
                 and watched.window() is self.window()
             ):
@@ -133,6 +208,14 @@ class InlineText(QPlainTextEdit):
         return super().event(event)
 
     def keyPressEvent(self, event):
+        if (
+            event.key() in (Qt.Key_B, Qt.Key_I, Qt.Key_U)
+            and event.modifiers() == Qt.ControlModifier
+        ):
+            from .typography import decorate
+
+            decorate(self, event.key())
+            return
         if event.key() == Qt.Key_S and event.modifiers() == Qt.ControlModifier:
             self.finish()
             self.w.save()
@@ -156,6 +239,8 @@ class InlineText(QPlainTextEdit):
         if self.done or not isValid(self.w):
             return
         self.done = True
+        self.floatbar.hide()
+        self.floatbar.deleteLater()
         self.w.canvas.editor = None
         QApplication.instance().removeEventFilter(self)
         value = self.toPlainText()
@@ -163,11 +248,23 @@ class InlineText(QPlainTextEdit):
         self.deleteLater()
         w, o = self.w, self.obj
         w.statusBar().clearMessage()
-        if apply and w.s is self.page and not o["locked"] and value != o["text"]:
+        from .typography import capture
+
+        runs = capture(self.document())
+        if (
+            apply
+            and w.s is self.page
+            and not o["locked"]
+            and (value != o["text"] or runs != o.get("runs", []))
+        ):
             w.before()
             if o["text"] == w.s["title"] and value.strip():
                 w.s["title"] = value.strip().splitlines()[0][:80]
             o["text"] = value
+            if runs:
+                o["runs"] = runs
+            else:
+                o.pop("runs", None)
             w.redraw()
 
 
@@ -183,7 +280,13 @@ def edit_text(w, event):
         tr = transform(v, w.t) * lens(w, o)
         if not rect(v).contains(tr.inverted()[0].map(pos)):
             continue
-        if o["kind"] != "Text" or o["locked"]:
+        if o["locked"]:
+            return
+        if o["kind"] == "Image" and o.get("formula"):
+            w.tracks.setCurrentRow(index)
+            w.commands["Edit equation"].trigger()
+            return
+        if o["kind"] != "Text":
             return
         w.tracks.setCurrentRow(index)
         bounds = tr.mapRect(rect(v))
@@ -211,6 +314,9 @@ def equation_editor(w, latex, initial):
     box.setAccessibleName("Equation source")
     box.setTabChangesFocus(True)
     layout.addWidget(box, 1)
+    from .equation_preview import Preview
+
+    layout.addWidget(Preview(dialog, box, lambda: latex))
     row = QHBoxLayout()
     layout.addLayout(row)
     for title, fn in (

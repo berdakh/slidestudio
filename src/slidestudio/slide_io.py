@@ -51,7 +51,10 @@ def import_slides(w):
             w,
             "PowerPoint",
             "Import style",
-            ["Editable objects • simplified", "Rendered pages • LibreOffice"],
+            [
+                "Rendered pages • preserve appearance (LibreOffice)",
+                "Editable objects • simplified",
+            ],
             0,
             False,
         )

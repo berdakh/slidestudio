@@ -11,10 +11,93 @@ class Canvas(QWidget):
     def __init__(self, win):
         super().__init__()
         self.win = win
+        self.zoom = 100
+        self.wheel_delta = 0
+        self.pan = QPointF()
+        self.drag_pan = None
         self.setMinimumSize(320, 180)
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self,e):
+        if e.source() is getattr(self.win,"library",None) and e.mimeData().hasFormat("application/x-studio-asset"):
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dropEvent(self,e):
+        if e.source() is self.win.library and e.mimeData().hasFormat("application/x-studio-asset"):
+            from .media_bin import place
+            place(self.win,bytes(e.mimeData().data("application/x-studio-asset")).decode(),self.win.point(e))
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+
+    def fit_scale(self):
+        margin = 36 if getattr(self, "rulers", False) else (12 if self.height() < 540 else 22)
+        return min((self.width() - margin) / 1920, (self.height() - margin) / 1080)
+
+    def sync_view(self):
+        self.scale = self.fit_scale() * self.zoom / 100
+        dx = (self.width() - 1920 * self.scale) / 2
+        dy = (self.height() - 1080 * self.scale) / 2
+        # Center each axis that fits. On larger axes stop at the slide edge.
+        self.pan = QPointF(
+            max(dx, min(-dx, self.pan.x())) if dx < 0 else 0,
+            max(dy, min(-dy, self.pan.y())) if dy < 0 else 0,
+        )
+        self.origin = QPointF(dx, dy) + self.pan
+
+    def center_view(self):
+        self.pan = QPointF()
+        self.drag_pan = None
+        self.wheel_delta = 0
+        self.sync_view()
+        self.update()
+
+    def zoom_to(self, value, pointer=None):
+        value = max(30, min(300, value))
+        if pointer is not None and value > 100:
+            # Scale about the mouse even if several events precede a repaint.
+            center = QPointF(self.width() / 2, self.height() / 2)
+            delta = pointer - center
+            self.pan = delta - (delta - self.pan) * (value / self.zoom)
+        else:
+            self.pan = QPointF()
+            if pointer is None:
+                self.wheel_delta = 0
+        self.zoom = value
+        self.sync_view()
+        if hasattr(self, "zoom_slider"):
+            with QSignalBlocker(self.zoom_slider):
+                self.zoom_slider.setValue(value)
+            self.win.zoom_label.setText("Fit 100%" if value == 100 else f"{value}%")
+        self.update()
+
+    def wheelEvent(self, e):
+        if getattr(self, "editor", None) is not None or e.buttons():
+            e.ignore()
+            return
+        delta = e.angleDelta().y() or 2 * e.pixelDelta().y()
+        if not delta:
+            e.ignore()
+            return
+        if e.phase() == Qt.ScrollBegin or self.wheel_delta * delta < 0:
+            self.wheel_delta = 0
+        self.wheel_delta += delta
+        steps = int(self.wheel_delta / 120)
+        self.wheel_delta -= steps * 120
+        if steps:
+            step = 10 if e.modifiers() & Qt.ControlModifier else 5
+            value = self.zoom + steps * step
+            if min(value, self.zoom) < 100 < max(value, self.zoom):
+                value = 100
+            self.zoom_to(value, e.position())
+        e.accept()
 
     def mouseDoubleClickEvent(self, event):
         from .slide_controls import edit_text
+
         if event.button() == Qt.LeftButton:
             edit_text(self.win, event)
 
@@ -24,15 +107,33 @@ class Canvas(QWidget):
             self.rect(),
             QColor("#141414" if getattr(self.win, "dark", False) else "#dfe5ef"),
         )
-        self.scale = min((self.width() - 36) / 1920, (self.height() - 36) / 1080)
-        self.origin = QPointF(
-            self.width() / 2 - 960 * self.scale, self.height() / 2 - 540 * self.scale
-        )
+        self.sync_view()
         p.translate(self.origin)
         p.scale(self.scale, self.scale)
         self.win.draw(p)
+        if getattr(self, "grid", False):
+            p.setPen(QPen(QColor(125, 140, 146, 100), 1 / self.scale, Qt.DotLine))
+            for x in range(0, 1920, 80):
+                p.drawLine(x, 0, x, 1080)
+            for y in range(0, 1080, 80):
+                p.drawLine(0, y, 1920, y)
+        if getattr(self, "rulers", False):
+            p.save()
+            p.resetTransform()
+            p.setPen(QColor("#939393"))
+            for x in range(0, 1921, 200):
+                p.drawText(round(self.origin.x() + x * self.scale), 14, str(x))
+            for y in range(0, 1081, 200):
+                p.drawText(1, round(self.origin.y() + y * self.scale), str(y))
+            p.restore()
         if hasattr(self.win, "handles"):
             self.win.handles.draw(p)
+        drawing = getattr(self.win, "drawing", None)
+        if drawing and drawing.spot is not None:
+            from .render import lens_effect
+
+            w = self.win
+            lens_effect(p, drawing.tool, drawing.spot, w.s, w.data, w.root, w.t, w.decoder)
         p.end()
 
 
@@ -53,7 +154,9 @@ class Window(QMainWindow):
             ("↓", lambda: self.change("down"), "Alt+Down"),
         ]:
             self.action(name, fn, key)
-        self.nav = QListWidget()
+        from .workspace import Navigator
+
+        self.nav = Navigator()
         self.canvas = Canvas(self)
         self.setCentralWidget(self.canvas)
         self.props = QFormLayout()
@@ -124,8 +227,12 @@ class Window(QMainWindow):
             )
             if any(outdated(o, s, self.data) for o in s["layers"]):
                 state = "Outdated"
+            section = s.get("section", "")
+            if s.get("omit"):
+                state = "Skipped"
             self.nav.addItem(
-                f"{n + 1:02}   {s['title'][:22]}\n{s['frames'] / 30:.1f}s   {state}"
+                (section[:18] + "  /  " if section else "")
+                + f"{n + 1:02}   {s['title'][:22]}\n{s['frames'] / 30:.1f}s   {state}"
             )
         self.nav.setCurrentRow(self.i)
         self.nav.blockSignals(False)
@@ -136,7 +243,7 @@ class Window(QMainWindow):
             return
         self.i = i
         self.statusBar().showMessage(
-            f"Slide {i + 1} of {len(self.slides)}     •     1920 × 1080     •     30 fps"
+            "1920 × 1080     •     30 fps"
         )
         self.canvas.update()
 
@@ -160,7 +267,7 @@ class Editor(Window):
         self.index = -1
         self.decoder = None
         super().__init__()
-        self.setWindowTitle("SlideStudio • New lecture")
+        self.setWindowTitle("New lecture")
         for group, items in {
             "File": [
                 ("New", self.new, "Ctrl+N"),
@@ -215,7 +322,7 @@ class Editor(Window):
             a.setKeyboardTracking(False)
             field(
                 k,
-                dict(frames="Slide frames", offset="Source in", gain="Gain %").get(
+                dict(frames="Slide frames", offset="Source in", gain="Gain %", w="Width", h="Height", rotation="Rotation °", size="Font size", start="Start frame", length="Duration (f)").get(
                     k, k.title()
                 ),
                 a,
@@ -253,7 +360,7 @@ class Editor(Window):
         self.canvas.mouseReleaseEvent = self.handles.release
         self.canvas.setMouseTracking(True)
         self.canvas.setToolTip(
-            "Shift-click to select several objects. Drag corners to resize or the top circle to rotate. Alt bypasses snapping."
+            "Scroll to zoom • Middle-drag to pan • Ctrl+0 to fit and center.\nShift-click to select several objects. Drag corners to resize or the top circle to rotate. Alt bypasses snapping."
         )
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.backup)
@@ -298,6 +405,9 @@ class Editor(Window):
                 p.end()
                 self.thumb_cache[key] = QIcon(pix)
                 self.nav.item(i).setIcon(self.thumb_cache[key])
+            from .workspace import refresh
+
+            refresh(self)
 
     def select(self, i):
         super().select(i)
@@ -313,6 +423,8 @@ class Editor(Window):
             self.tracks.addItem(
                 f"{o['kind']}   ·   {o['start'] / 30:.2f} – {(o['start'] + o['length']) / 30:.2f} s      {o['text'][:40]}"
             )
+        if hasattr(self, "voice_ranges"):
+            self.voice_ranges.refresh()
         self.tracks.setCurrentRow(index)
         self.tracks.blockSignals(False)
         self.pick(index)
@@ -361,6 +473,8 @@ class Editor(Window):
             ):
                 return self.pick(self.index)
         self.before()
+        if k == "text":
+            target.pop("runs", None)
         target[k] = value
         if k == "frames":
             for item in self.layers:
@@ -406,6 +520,8 @@ class Editor(Window):
             self.redraw()
 
     def remove(self):
+        if hasattr(self, "voice_ranges") and self.voice_ranges.selected:
+            return self.voice_ranges.edit("delete")
         if self.obj and not self.obj["locked"]:
             self.before()
             self.layers.pop(self.index)
@@ -414,6 +530,9 @@ class Editor(Window):
     def color(self, bg):
         if not bg and (not self.obj or self.obj["locked"]):
             return
+        if not bg and self.obj["kind"] in ("Rectangle", "Ellipse"):
+            from .shape_format import apply
+            return apply(self, "Shape Fill")
         c = QColorDialog.getColor(parent=self)
         if c.isValid():
             self.before()
@@ -449,6 +568,9 @@ class Editor(Window):
             self.error(e)
 
     def error(self, e):
+        from .diagnostic_log import editor_error
+
+        editor_error(e)
         QMessageBox.warning(self, "SlideStudio", str(e))
 
     def confirm(self):
@@ -478,7 +600,7 @@ class Editor(Window):
         self.redo_stack.clear()
         self.i = 0
         self.dirty = False
-        self.setWindowTitle("SlideStudio • " + root.name)
+        self.setWindowTitle(root.name if saved else d["title"])
         self.refresh()
         if saved:
             from .welcome import remember
@@ -500,6 +622,11 @@ class Editor(Window):
         self.open_path(name, confirmed=True)
 
     def open_path(self, name, confirmed=False):
+        if any(
+            doc is not self and doc.root.resolve() == Path(name).parent.resolve()
+            for doc in getattr(self, "documents", [])
+        ):
+            return self.error("This project is already open in another tab.")
         if not confirmed and not self.confirm():
             return
         try:
@@ -556,11 +683,11 @@ class Editor(Window):
         except Exception as e:
             self.error(e)
 
-    def save(self, copy=False):
+    def save(self, copy=False, *, destination=None):
         try:
             root = self.root
             if copy or not self.saved:
-                name = QFileDialog.getExistingDirectory(
+                name = destination or QFileDialog.getExistingDirectory(
                     self, "Choose empty project folder"
                 )
                 if not name:
@@ -581,7 +708,7 @@ class Editor(Window):
 
             remember(root, self)
             self.dirty = False
-            self.setWindowTitle("SlideStudio • " + root.name)
+            self.setWindowTitle(root.name)
             self.statusBar().showMessage("Saved to " + str(root))
             return True
         except Exception as e:
@@ -596,6 +723,9 @@ class Editor(Window):
                     "Recovery copy updated • Ctrl+S to save a version", 3000
                 )
             except Exception as e:
+                from .diagnostic_log import failure
+
+                failure("Save recovery copy", e)
                 self.statusBar().showMessage(str(e))
 
 

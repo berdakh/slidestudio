@@ -75,12 +75,39 @@ def read_math(text):
     return " ".join(text.split())
 
 
+def sentence_plan(text, settings):
+    from .speech import blocks, POINT
+
+    result = []
+    for line, pause in blocks(text, settings):
+        marker = POINT.match(line)
+        prefix = marker[0] if marker else ""
+        pieces = re.split(r"(?<=[.!?。！？])\s+(?!\[pause\s)", line[len(prefix) :])
+        for i, piece in enumerate(pieces):
+            if piece.strip():
+                result.append(
+                    ((prefix if i == 0 else "") + piece.strip(), pause if i == 0 else 0)
+                )
+    return result
+
+
 def sentences(text):
-    return [
-        line.strip()
-        for line in re.split(r"(?<=[.!?。！？])\s+|\n+", text)
-        if line.strip()
-    ]
+    return [line for line, _ in sentence_plan(text, {})]
+
+
+def replace_sentence(script, index, replacement):
+    # Keep paragraph and bullet boundaries when a single phrase is re-recorded.
+    pos = 0
+    for i, line in enumerate(sentences(script)):
+        match = re.compile(r"\s+".join(map(re.escape, line.split()))).search(
+            script, pos
+        )
+        if not match:
+            raise ValueError("Produce this slide again before retaking this sentence.")
+        if i == index:
+            return script[: match.start()] + replacement + script[match.end() :]
+        pos = match.end()
+    raise ValueError("Missing sentence")
 
 
 def regions(slide):
@@ -166,6 +193,17 @@ def matching(lines, labels):
     return [int(np.argmax(row)) if max(row) > 0.18 else -1 for row in scores]
 
 
+def question_index(script, settings, voice):
+    from .speech import question_pause
+
+    delay = question_pause(script, settings, voice)
+    if delay:
+        for i, line in enumerate(sentences(script)):
+            if line.endswith("?"):
+                return i, delay
+    return None, 0
+
+
 def produce(folder, pages, voice, speech, focus=True, **options):
     from .ai import narrate
 
@@ -180,16 +218,57 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         script = page["script"]
         if not script.strip():
             script = next(drafts)
-        lines = sentences(script)
+        from .delivery import opening
+
+        intro = opening(
+            script, speech, voice, page.get("index", n - 1), page.get("overrides")
+        )
+        plan = sentence_plan(script, speech)
+        lines = [line for line, _ in plan]
         if not lines:
             raise ValueError("Missing script")
         anchors = page["anchors"]
         picks = matching(lines, [a[0] for a in anchors]) if focus else []
         timings = []
         old = page.get("old")
+        # A sentence retake must not rewrite the opening based on new keywords.
+        if old and old.get("opening") is not None:
+            intro = old["opening"]
+        question, delay = question_index(script, speech, voice)
+        if old and "script" in old:
+            previous, _ = question_index(old["script"], speech, voice)
+            if question != previous and any(
+                j is not None and j != page["retake"] for j in (question, previous)
+            ):
+                raise ValueError("Question pause moved. Produce this slide again.")
         with wave.open(str(folder / f"Voice-{n}.wav"), "wb") as f:
             f.setparams((1, 2, 24000, 0, "NONE", "NONE"))
+            # A fresh synthesis can change samples even for identical text.
+            reuse_intro = old and old.get("opening")
+            if reuse_intro:
+                end = old["times"][0][0]
+                with wave.open(old["path"], "rb") as source:
+                    if (
+                        source.getparams()[:3] != (1, 2, 24000)
+                        or not 0 < end <= source.getnframes()
+                    ):
+                        raise ValueError("Invalid take")
+                    f.writeframes(source.readframes(end))
+            elif intro:
+                tmp = folder / "opening.wav"
+                narrate(
+                    intro,
+                    voice,
+                    tmp,
+                    speed=speech.get("speed", 1),
+                    terms=speech.get("terms", ""),
+                )
+                with wave.open(str(tmp), "rb") as source:
+                    f.writeframes(source.readframes(source.getnframes()))
             for i, line in enumerate(lines):
+                pause = plan[i][1]
+                if pause and not (i == 0 and reuse_intro):
+                    f.writeframes(bytes(2 * round(24000 * pause)))
                 start = f.getnframes()
                 if old and i != page["retake"]:
                     a, b = old["times"][i]
@@ -209,13 +288,25 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                         else line
                     )
                     prefs = dict(speech)
+                    prefs.pop("style", None)
+                    prefs.pop("teaching", None)
+                    if i == question:
+                        spoken += f" [pause {delay}]"
                     if i == page.get("retake") and page.get("sentence_speed"):
                         prefs["speed"] = page["sentence_speed"]
                     narrate(spoken, voice, tmp, **prefs)
                     with wave.open(str(tmp), "rb") as source:
                         f.writeframes(source.readframes(source.getnframes()))
                 timings.append([start, f.getnframes()])
-        results.append(dict(script=script, times=timings, anchors=anchors, picks=picks))
+        results.append(
+            dict(
+                script=script,
+                times=timings,
+                anchors=anchors,
+                picks=picks,
+                opening=intro,
+            )
+        )
     return results
 
 
@@ -251,7 +342,10 @@ def decorate(s, clip, result, captions=True, reveal=True):
         subtitled=captions,
         revealed=reveal,
     )
-    for i, (line, (first, last)) in enumerate(zip(lines, times, strict=True)):
+    intervals = list(enumerate(zip(lines, times, strict=True)))
+    if result.get("opening") and times:
+        intervals.insert(0, (-1, (result["opening"], (0, times[0][0]))))
+    for i, (line, (first, last)) in intervals:
         a = round(first / 800)
         b = min(clip["length"], round(last / 800))
         if a >= b:
@@ -278,7 +372,7 @@ def decorate(s, clip, result, captions=True, reveal=True):
                             color="#ffffff",
                         )
                     )
-        if picks and picks[i] >= 0:
+        if i >= 0 and picks and picks[i] >= 0:
             label, _, _, x, y = anchors[picks[i]]
             dot = annotation(
                 "Laser", a, max(18, min(x - 22, 1900)), max(18, min(y, 1060))

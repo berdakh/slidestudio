@@ -1,10 +1,11 @@
-"""Exercise a full hour of 1080p timed builds using the saved Kokoro example."""
+"""Exercise a full hour of 1080p timed builds with reproducible sync markers."""
 
 from slidestudio.offline import offline
 
 offline()
 from pathlib import Path
 import json, subprocess, sys, time, wave, tempfile, math
+import numpy as np
 from PySide6.QtWidgets import QApplication
 from slidestudio import persistence as db, media
 from slidestudio.domain import layer, slide, project
@@ -21,15 +22,13 @@ with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
     audio = root / "lesson.wav"
     with wave.open(str(audio), "wb") as f:
         f.setparams((1, 2, 24000, 0, "NONE", "NONE"))
+        # A 100 ms burst at the first lit frame of every six-second build.
+        # No example audio or installed model is needed on a clean checkout.
+        tone = (12000 * np.sin(2 * np.pi * 440 * np.arange(2400) / 24000)).astype("<i2")
         for i in range(12):
-            s = sample["slides"][i % 3]
-            voice = next(o for o in s["layers"] if o.get("narration"))
-            with wave.open(
-                str(source / sample["assets"][voice["asset"]]["path"]), "rb"
-            ) as src:
-                assert src.getparams()[:3] == (1, 2, 24000)
-                f.writeframes(src.readframes(src.getnframes()))
-                f.writeframes(bytes(2 * (6 * 24000 - src.getnframes())))
+            f.writeframes(bytes(48000))
+            f.writeframes(tone.tobytes())
+            f.writeframes(bytes(2 * (5 * 24000 - len(tone))))
     meta = media.probe(audio)
     key = db.ingest(root, audio, d, meta)
     for n in range(50):
@@ -67,6 +66,7 @@ with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         for k in range(12):
             page = sample["slides"][k % 3]
             t = 6 * k
+            add("Rectangle", "Sync", 0, 0, 96, 96, t + 1, t + 2, 24, "#ffffff")
             add("Text", page["title"], 125, 180, 1690, 110, t, t + 6, 82, "#ffffff")
             lines = page["notes"].replace(". ", ".\n")
             add(
@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         for j in range(80):
             y = round(430 - 85 * math.sin(j * 0.31))
             add("Ellipse", "Wave", 140 + j * 20, y, 13, 13, 0, 72, 20, "#52dfcb")
-        s["layers"].append(media.clip(meta, key, "Kokoro", 0))
+        s["layers"].append(media.clip(meta, key, "Sync tones", 0))
     db.write(root / "manifest.json", d)
     export(
         db.read(root / "manifest.json"),
@@ -141,8 +141,7 @@ with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         and c["tags"]["title"] == d["slides"][i]["title"]
         for i, c in enumerate(info["chapters"])
     )
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-xerror", "-i", str(out), "-f", "null", "-"],
-        check=True,
-    )
+    from check_sync import verify_sync
+
+    verify_sync(out)
     print("Decode passed", time.monotonic() - start)

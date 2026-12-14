@@ -2,7 +2,7 @@ from .ai import animate
 import math, shutil
 
 
-def render(folder, prompt):
+def render(folder, prompt, *, preset=None):
     from manim import Scene, Axes, Create, Text, UP, linear, tempconfig
 
     names = {
@@ -10,7 +10,7 @@ def render(folder, prompt):
         "sum": "sum of two frequencies adding signals superposition",
         "decay": "decaying oscillation damped wave exponential decay",
     }
-    key = animate(prompt, names)
+    key = preset or animate(prompt, names)
     labels = {
         "sine": "A periodic signal",
         "sum": "Combining two frequencies",

@@ -1,4 +1,5 @@
 import shutil, subprocess
+from . import script_editor
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from PySide6.QtGui import QImage
@@ -54,8 +55,8 @@ def open_deck(w):
             "PowerPoint",
             "Import style",
             [
-                "Rendered pages • LibreOffice",
-                "Editable text, pictures, tables and basic shapes",
+                "Rendered pages • preserve appearance (LibreOffice)",
+                "Editable objects • simplified",
             ],
             0,
             False,
@@ -84,6 +85,8 @@ def add_voices(w, targets, folder, voice, results=None, captions=True, reveal=Tr
 
 
 def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=True):
+    from .speech import tail_frames
+
     staged = {"assets": {}}
     clips = []
     for j, s in enumerate(targets):
@@ -96,6 +99,13 @@ def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=
             speech=w.data.get("speech", {}),
             script=results[j]["script"] if results else s["notes"],
             voice=voice,
+        )
+        from .delivery import opening, context
+
+        obj["opening"] = (
+            results[j].get("opening", "")
+            if results
+            else opening(obj["script"], obj["speech"], voice, **context(w.data, s))
         )
         clips.append(obj)
     if hasattr(w, "before"):
@@ -112,12 +122,39 @@ def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=
         ]
         for item in keep:
             item.pop("reveals", None)
+        # Static full-slide objects follow narration. Preserve timed clips and animations.
+        full = {
+            item["id"]
+            for item in keep
+            if item.get("deck")
+            or (
+                item["kind"] in ("Text", "Rectangle", "Ellipse", "Image")
+                and item["start"] == 0
+                and item["length"] == s["frames"]
+                and not any(
+                    item.get(k)
+                    for k in (
+                        "locked",
+                        "keys",
+                        "animation",
+                        "anim",
+                        "motion",
+                        "caption",
+                        "keyframes",
+                    )
+                )
+            )
+        }
         s["frames"] = max(
-            [o["length"] + 12]
-            + [item["start"] + item["length"] for item in keep if not item.get("deck")]
+            [o["length"] + tail_frames(s, w.data)]
+            + [
+                item["start"] + item["length"]
+                for item in keep
+                if item["id"] not in full
+            ]
         )
         for item in keep:
-            if item.get("deck"):
+            if item["id"] in full:
                 item["length"] = max(1, s["frames"] - item["start"])
         s["layers"] = keep + [o]
         if results:
@@ -129,7 +166,7 @@ def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=
 def narrate(w, batch=False):
     w.stop()
     if not batch:
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w,
             "Narration • " + w.s["title"],
             "Script for this slide",
@@ -162,6 +199,8 @@ def narrate(w, batch=False):
     v, ok = QInputDialog.getItem(w, "Narration", "Voice", voices, 0, False)
     if not ok:
         return
+    from .delivery import context
+
     voice = v.split()[-1]
     run(
         w,
@@ -170,6 +209,7 @@ def narrate(w, batch=False):
             speech=w.data.get("speech", {}),
             voice=voice,
             scripts=[s["notes"] for s in targets],
+            contexts=[context(w.data, s) for s in targets],
         ),
         lambda _, folder: add_voices(w, targets, folder, voice),
     )
@@ -183,10 +223,10 @@ def setup(w):
 
     def notes():
         w.stop()
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w, "Speaker notes", w.s["title"], w.s.get("notes", "")
         )
-        if ok:
+        if ok and text != w.s.get("notes", ""):
             w.before()
             w.s["notes"] = text
             w.redraw()
@@ -210,6 +250,7 @@ def setup(w):
         if old and old["locked"]:
             return w.error("Unlock the equation first.")
         from .slide_controls import equation_editor
+
         expr, ok = equation_editor(w, latex, old["formula"] if old else "E=hf")
         if not ok or not expr.strip():
             return

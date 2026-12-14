@@ -197,7 +197,7 @@ def test_dark(w):
 
 def test_equation_ui(w, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("x^2", True))
-    monkeypatch.setattr(QInputDialog, "getMultiLineText", lambda *a: (a[-1], True))
+    monkeypatch.setattr(ui.script_editor, "edit", lambda *a: (a[-1], True))
     w.commands["Read equation"].trigger()
     assert w.s["notes"] == "x squared"
     w.history(False)
@@ -252,7 +252,11 @@ def test_real_production(w, monkeypatch, qtbot, tmp_path):
     )
     qtbot.waitUntil(lambda: w.job is None, timeout=20000)
     assert (tmp_path / "output.mp4").is_file()
-    assert len([o for o in w.layers if o.get("caption")]) == 2
+    assert [o["text"] for o in w.layers if o.get("caption")] == [
+        "Pay attention to both the value and its units.",
+        "Voltage changes.",
+        "Frequency is measured in hertz.",
+    ]
     assert any(o.get("tool") == "Laser" for o in w.layers)
 
     def take():
@@ -336,7 +340,7 @@ def test_preview(w, monkeypatch):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
-    monkeypatch.setattr(QInputDialog, "getMultiLineText", lambda *a: ("Welcome.", True))
+    monkeypatch.setattr(ui.script_editor, "edit", lambda *a: ("Welcome.", True))
     original = ui.run
     frames = []
 

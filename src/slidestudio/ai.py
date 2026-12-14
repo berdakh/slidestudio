@@ -74,10 +74,13 @@ def synthesizer():
     return Kokoro.from_session(session(root / "kokoro.onnx"), str(root / "voices.bin"))
 
 
-def narrate(text, voice, path, speed=1.0, terms=""):
-    from .speech import parts, academic
+def narrate(text, voice, path, speed=1.0, terms="", index=0, overrides=None, **pauses):
+    from .speech import parts, academic, paced
 
-    chunks = list(parts(text, terms))
+    from .delivery import opening
+
+    intro = opening(text, pauses, voice, index, overrides)
+    chunks = list(parts((intro + " " + paced(text, pauses, voice)).strip(), terms))
     model = synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"
@@ -161,7 +164,7 @@ def transcribe(path, offset, frames, size="whisper", terms=""):
     return result
 
 
-def window(model, path, offset, frames, terms):
+def window(model, path, offset, frames, terms, *, individual=False):
     import av, numpy as np
 
     with av.open(path) as c:
@@ -197,6 +200,14 @@ def window(model, path, offset, frames, terms):
     result = []
     for seg in segments:
         words = seg.words or [seg]
+        if individual:
+            for word in words:
+                a, b = round(word.start * 30), round(word.end * 30)
+                if min(b, frames) > max(a, 0):
+                    result.append(
+                        [max(0, a), min(frames, b), getattr(word, "word", seg.text).strip()]
+                    )
+            continue
         pending = ""
         for j, word in enumerate(words):
             if not pending:

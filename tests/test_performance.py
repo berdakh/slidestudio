@@ -118,7 +118,9 @@ def test_bounded_pcm(tmp_path):
     d = project()
     d["slides"] = [dict(slide(), frames=i) for i in (13, 29, 7)]
     path = tmp_path / "m.pcm"
-    ex.premix(d, tmp_path, path, lambda: False)
+    steps = []
+    ex.premix(d, tmp_path, path, lambda: False, steps.append)
+    assert len(steps) == 3 and steps[-1].endswith("3 of 3")
     assert path.read_bytes() == bytes(49 * 6400)
     with pytest.raises(RuntimeError):
         ex.premix(d, tmp_path, tmp_path / "cancel", lambda: True)
