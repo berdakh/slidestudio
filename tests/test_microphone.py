@@ -109,3 +109,16 @@ def test_test_and_take(qtbot, tmp_path, monkeypatch):
         ["ffmpeg", "-v", "error", "-i", str(path), "-f", "s16le", "-"]
     )
     assert sample == audio
+
+
+def test_filter_compatibility(monkeypatch):
+    from slidestudio import microphone
+
+    monkeypatch.setattr(microphone, "filter_help", lambda name: "out_mode")
+    args = Processing("Medium", echo=True).arguments(["mic"], ["monitor"])
+    graph = args[args.index("-filter_complex") + 1]
+    assert "out_mode=n" in graph and "apad" in graph
+    monkeypatch.setattr(microphone, "filter_help", lambda name: "noise_reduction error")
+    args = Processing("Medium", echo=True).arguments(["mic"], ["monitor"])
+    graph = args[args.index("-filter_complex") + 1]
+    assert "out_mode=o" in graph and "apad" not in graph

@@ -69,6 +69,7 @@ def test_multi(w, qtbot):
 
 @pytest.fixture
 def clip(w, tmp_path):
+    w.voice_ranges.show_all.setChecked(True)
     p = tmp_path / "Signals.mp4"
     subprocess.run(
         [
@@ -146,6 +147,7 @@ def test_mixer(w, clip, qtbot):
 
 
 def test_key_drag(w, qtbot):
+    w.voice_ranges.show_all.setChecked(True)
     o = w.obj
     o["offset"] = 8
     view = w.tracks.viewport()

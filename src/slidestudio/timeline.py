@@ -40,7 +40,12 @@ class Ruler(QWidget):
         p = QPainter(self)
         x, k, first = w.lanes.mapping()
         p.setPen(QColor("#bbbbbb" if getattr(w, "dark", False) else "#526684"))
-        p.drawText(10, 18, "LAYER   /   " + str(len(w.layers)))
+        ranges = getattr(w, "voice_ranges", None)
+        if ranges and not ranges.show_all.isChecked():
+            count = sum(o["kind"] == "Audio" for o in w.layers)
+            p.drawText(10, 18, f"AUDIO   /   {count}")
+        else:
+            p.drawText(10, 18, "LAYER   /   " + str(len(w.layers)))
         step = next(
             (
                 s

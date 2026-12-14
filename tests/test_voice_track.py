@@ -93,9 +93,11 @@ def test_range(editor, qtbot):
     assert not w.tracks.isRowHidden(2)
     r.combined.trigger()
     assert w.tracks.isRowHidden(2)
-    x, k, _ = w.lanes.mapping()
 
     def drag(a, b):
+        # Changing the number of visible rows can add or remove the scrollbar.
+        qtbot.wait(50)
+        x, k, _ = w.lanes.mapping()
         y = w.tracks.visualItemRect(w.tracks.item(1)).center().y()
         view = w.tracks.viewport()
         qtbot.mousePress(view, Qt.LeftButton, pos=QPoint(round(x + k * a), y))
@@ -273,6 +275,7 @@ def test_wheel_zoom_and_short_cut(editor, qtbot, combined):
 
 def test_wheel_limits_and_fine_input(editor, qtbot):
     w = editor
+    w.voice_ranges.show_all.setChecked(True)  # Check scrolling the text row, too.
     w.s["frames"] = 108000
     w.layers.append(take(0, 108000))
     w.redraw()
@@ -365,3 +368,21 @@ def test_zoomed_waveform_export(editor, qtbot):
     assert [
         np.abs(np.fft.rfft(samples[i : i + 4800])).argmax() * 10 for i in (42240, 48960)
     ] == [300, 900]
+
+
+def test_audio_only_view(editor):
+    w = editor
+    r = w.voice_ranges
+    assert not r.show_all.isChecked()
+    assert w.tracks.isRowHidden(0) and r.empty.isVisible()
+    w.layers.extend([layer("Rectangle"), take(0), take(50)])
+    w.redraw()
+    before = w.snapshot()
+    assert not r.empty.isVisible()
+    assert [w.tracks.isRowHidden(i) for i in range(4)] == [True, True, False, False]
+    r.combined.trigger()
+    r.show_all.click()
+    assert [w.tracks.isRowHidden(i) for i in range(4)] == [False, False, False, True]
+    r.show_all.click()
+    assert [w.tracks.isRowHidden(i) for i in range(4)] == [True, True, False, True]
+    assert w.snapshot() == before

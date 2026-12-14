@@ -46,7 +46,7 @@ def devices(size, voice_only=False):
             name = camera_name(dev)
             if name:
                 options["Camera"][f"{name} • {dev}"] = ["-f", "v4l2", "-i", str(dev)]
-    if "pulse" in formats and shutil.which("pactl"):
+    if "pulse" in formats:
         from .device_check import pulse
 
         for line in pulse("list", "short", "sources").splitlines():

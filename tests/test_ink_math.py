@@ -108,3 +108,46 @@ def test_open_from_draw(editor):
     editor.commands["Ink to LaTeX"].trigger()
     assert opened == [True]
     assert editor.drawing.tool == "Select"
+
+
+@pytest.mark.parametrize("latex", [True, False])
+def test_double_click_ink_formula(editor, qtbot, monkeypatch, tmp_path, latex):
+    from PySide6.QtCore import QPointF, QTimer
+    from PySide6.QtWidgets import QApplication, QPlainTextEdit
+    from slidestudio import lecture
+
+    w = editor
+
+    def render(parent, request, done):
+        assert request["mode"] == ("latex" if latex else "math")
+        image = QImage(220, 70, QImage.Format_ARGB32)
+        image.fill(Qt.transparent)
+        assert image.save(str(tmp_path / "formula.png"))
+        done(None, tmp_path)
+
+    monkeypatch.setattr(ink_math, "run", render)
+    monkeypatch.setattr(lecture, "run", render)
+    ink_math.insert_equation(w, "H+Y", latex, lambda: None)
+    obj = w.obj
+    obj.update(x=200, y=250, start=10, length=120)
+    w.seek(20)
+    w.tracks.setCurrentRow(0)
+    qtbot.wait(50)
+    point = (w.canvas.origin + QPointF(420, 340) * w.canvas.scale).toPoint()
+    seen = []
+
+    def revise():
+        dlg = QApplication.activeModalWidget()
+        if dlg:
+            box = dlg.findChild(QPlainTextEdit)
+            seen.append((dlg.windowTitle(), box.toPlainText()))
+            box.setPlainText("H+Y=Z")
+            dlg.accept()
+
+    QTimer.singleShot(60, revise)
+    qtbot.mouseDClick(w.canvas, Qt.LeftButton, pos=point)
+    assert seen == [("LaTeX equation" if latex else "MathText equation", "H+Y")]
+    assert len(w.layers) == 2 and w.obj is obj and obj["formula"] == "H+Y=Z"
+    assert (obj["x"], obj["y"], obj["start"], obj["length"]) == (200, 250, 10, 120)
+    w.history(False)
+    assert w.layers[-1]["formula"] == "H+Y"

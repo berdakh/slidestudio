@@ -7,7 +7,7 @@ from copy import deepcopy
 
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut, QWindow
-from PySide6.QtWidgets import QApplication, QMenu, QPushButton
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QPushButton, QVBoxLayout
 
 from . import capture, device_check, track_audio
 from .design import icon
@@ -210,6 +210,16 @@ class VoiceRanges:
             "Import audio at the playhead, export a voice track, or edit a range."
         )
         row.insertWidget(5, self.button)
+        self.show_all = QPushButton("Show all layers")
+        self.show_all.setCheckable(True)
+        self.show_all.setToolTip("Switch between audio tracks and all timed slide layers.")
+        self.show_all.toggled.connect(self.refresh)
+        row.insertWidget(6, self.show_all)
+        self.empty = QLabel("Drop MP3 or WAV here, or click the microphone to record.")
+        self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.empty.setAlignment(Qt.AlignCenter)
+        self.empty.setWordWrap(True)
+        QVBoxLayout(w.tracks.viewport()).addWidget(self.empty)
         self.menu = QMenu(self.button)
         self.button.setMenu(self.menu)
         self.menu.addAction("Import audio at playhead…", lambda: track_audio.import_tracks(w))
@@ -259,8 +269,16 @@ class VoiceRanges:
             if self.combined.isChecked()
             else []
         )
+        all_layers = self.show_all.isChecked()
+        self.show_all.setText("Audio only" if all_layers else "Show all layers")
+        grouped = set(self.rows[1:])
+        visible = 0
         for i in range(w.tracks.count()):
-            w.tracks.setRowHidden(i, i in self.rows[1:])
+            hidden = i in grouped or (not all_layers and w.layers[i]["kind"] != "Audio")
+            w.tracks.setRowHidden(i, hidden)
+            visible += not hidden
+        self.empty.setVisible(not visible and not all_layers)
+        self.w.lanes.ruler.update()
 
     def paint(self, p, r, idx):
         w = self.w

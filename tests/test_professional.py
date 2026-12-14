@@ -118,6 +118,7 @@ def test_trim_bounds(mode, delta, source):
     ],
 )
 def test_drag(win, qtbot, mode, at, dx, expected):
+    win.voice_ranges.show_all.setChecked(True)
     obj = win.obj
     obj.update(start=30, length=120)
     win.lanes.snap.setChecked(False)
@@ -273,6 +274,7 @@ def test_automatic_checkpoint(win, qtbot):
 
 
 def test_snap_edge(win, qtbot):
+    win.voice_ranges.show_all.setChecked(True)
     win.obj.update(start=30, length=120)
     win.layers.append(dict(layer(), start=180, length=90))
     win.sync(0)

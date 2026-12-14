@@ -280,7 +280,13 @@ def edit_text(w, event):
         tr = transform(v, w.t) * lens(w, o)
         if not rect(v).contains(tr.inverted()[0].map(pos)):
             continue
-        if o["kind"] != "Text" or o["locked"]:
+        if o["locked"]:
+            return
+        if o["kind"] == "Image" and o.get("formula"):
+            w.tracks.setCurrentRow(index)
+            w.commands["Edit equation"].trigger()
+            return
+        if o["kind"] != "Text":
             return
         w.tracks.setCurrentRow(index)
         bounds = tr.mapRect(rect(v))
