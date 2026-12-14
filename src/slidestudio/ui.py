@@ -258,6 +258,12 @@ class Editor(Window):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.backup)
         self.timer.start(20000)
+        # Continuous script typing uses a short idle checkpoint, while
+        # completed editor commands flush synchronously in refresh().
+        self.checkpoint_timer = QTimer(self)
+        self.checkpoint_timer.setSingleShot(True)
+        self.checkpoint_timer.setInterval(300)
+        self.checkpoint_timer.timeout.connect(lambda: self.backup(notify=False))
         self.ready = True
         self.refresh()
 
@@ -298,6 +304,9 @@ class Editor(Window):
                 p.end()
                 self.thumb_cache[key] = QIcon(pix)
                 self.nav.item(i).setIcon(self.thumb_cache[key])
+            # The mutation has completed, including drag release and undo/redo.
+            # Do not wait for the periodic autosave before making it recoverable.
+            self.backup(notify=False)
 
     def select(self, i):
         super().select(i)
@@ -468,9 +477,12 @@ class Editor(Window):
         if not self.confirm():
             e.ignore()
         else:
+            self.checkpoint_timer.stop()
+            self.timer.stop()
             db.dismiss(self.root)
 
     def reset(self, d, root, saved):
+        self.checkpoint_timer.stop()
         if self.root != root:
             db.dismiss(self.root)
         self.data, self.root, self.saved = d, root, saved
@@ -581,6 +593,7 @@ class Editor(Window):
 
             remember(root, self)
             self.dirty = False
+            self.checkpoint_timer.stop()
             self.setWindowTitle("SlideStudio • " + root.name)
             self.statusBar().showMessage("Saved to " + str(root))
             return True
@@ -588,15 +601,21 @@ class Editor(Window):
             self.error(e)
         return False
 
-    def backup(self):
+    def schedule_checkpoint(self):
+        if self.dirty:
+            self.checkpoint_timer.start()
+
+    def backup(self, notify=True):
+        self.checkpoint_timer.stop()
         if self.dirty:
             try:
                 db.checkpoint(self.root, self.data)
-                self.statusBar().showMessage(
-                    "Recovery copy updated • Ctrl+S to save a version", 3000
-                )
+                if notify:
+                    self.statusBar().showMessage(
+                        "Recovery copy updated • Ctrl+S to save a version", 3000
+                    )
             except Exception as e:
-                self.statusBar().showMessage(str(e))
+                self.statusBar().showMessage("Recovery checkpoint failed: " + str(e))
 
 
 class TrackDelegate(QStyledItemDelegate):

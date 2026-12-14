@@ -11,6 +11,31 @@
 - Paste one formula in the resizable LaTeX or MathText editor. Optional dollar signs and display delimiters are removed and line breaks become spaces. The restricted LaTeX renderer accepts up to 600 characters and requires a working pdflatex installation.
 
 
+## Linux reliability acceptance (1.7)
+
+Completed editing commands checkpoint immediately; inline narrator typing checkpoints after
+300 ms of idle time (or when switching slides). Recovery copies are not saved project
+versions, and the existing 20-second periodic backup remains a fallback.
+The speaker-note and narration dialogs are resizable and bounded to the available
+logical screen size. Narration batches validate and stage every new track before
+publishing files and replacing slides; failures preserve original media and undo history.
+
+From the committed checkout with the prepared Python 3.12 test environment:
+
+```bash
+bash scripts/test-linux-acceptance.sh --native
+bash scripts/test-linux-acceptance.sh --native --kokoro
+```
+
+Use `--headless` for the offscreen version; `--full` also exercises the core suite.
+The runner archives the exact local HEAD into a new `~/SlideStudio17-acceptance-*`
+directory, isolates Qt settings and recovery/project locations, and forces CPU mode.
+It does not install dependencies or download models. `--kokoro` uses existing model
+files only, verifies their integrity, and fails explicitly if they are unavailable.
+Inspect the generated XML/log and exit code; a skipped real-device or model test
+does not establish desktop acceptance. Core CI also runs the fast offline reliability
+regressions in `tests/test_acceptance_fixes.py`.
+
 ## Recommended installation and updates from Git
 
 On Pop!_OS or Ubuntu 22.04 amd64, install Git and curl once. Use the same checkout for future updates. Close SlideStudio before installing.

@@ -145,7 +145,14 @@ def checkpoint(root, d):
         if old is not None:
             protected(root / "recovery/previous.json", old)
         protected(latest, d)
-    elif not marker(root).exists():
+    else:
+        # An unchanged checkpoint with a valid pending marker needs no rewrite.
+        # Repair a missing/damaged marker instead of silently losing recovery.
+        try:
+            if marker(root).read_text() == str(root.resolve()):
+                return
+        except (OSError, UnicodeError):
+            pass
         protected(latest, d)
     atomic_text(marker(root), str(root.resolve()))
 

@@ -68,6 +68,7 @@ def example(w, folder):
             shutil.copyfile(folder / a["path"], root / a["path"])
         w.reset(d, root, False)
         w.dirty = True
+        w.backup(notify=False)
     except Exception as exc:
         w.error(exc)
 
@@ -130,6 +131,7 @@ def template(w, science, discipline=None):
         data["slides"].append(s)
     w.reset(data, db.draft(), False)
     w.dirty = True
+    w.backup(notify=False)
 
 
 class Start(QDialog):

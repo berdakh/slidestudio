@@ -1,9 +1,11 @@
-import shutil, subprocess
+import os, shutil, subprocess
+from copy import deepcopy
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from PySide6.QtGui import QImage
 from PySide6.QtCore import Qt
-from . import persistence as db, media
+from . import persistence as db, media, script_editor
 from .domain import layer
 from .assistant_ui import run
 
@@ -84,52 +86,95 @@ def add_voices(w, targets, folder, voice, results=None, captions=True, reveal=Tr
 
 
 def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=True):
-    staged = {"assets": {}}
-    clips = []
-    for j, s in enumerate(targets):
-        path = folder / f"Voice-{j + 1}.wav"
-        meta = media.probe(path)
-        key = db.ingest(w.root, path, staged, meta)
-        obj = media.clip(meta, key, "Narrator • " + voice, 0)
-        obj.update(
-            narration=True,
-            speech=w.data.get("speech", {}),
-            script=results[j]["script"] if results else s["notes"],
-            voice=voice,
-        )
-        clips.append(obj)
-    if hasattr(w, "before"):
-        w.before()
-    w.data["assets"].update(staged["assets"])
-    for idx, (s, o) in enumerate(zip(targets, clips)):
-        if results and s.get("notes", "") != o["script"]:
-            s["previous_notes"] = s.get("notes", "")
-            s["notes"] = o["script"]
-        keep = [
-            item
-            for item in s["layers"]
-            if not item.get("narration") and not item.get("auto")
-        ]
-        for item in keep:
-            item.pop("reveals", None)
-        s["frames"] = max(
-            [o["length"] + 12]
-            + [item["start"] + item["length"] for item in keep if not item.get("deck")]
-        )
-        for item in keep:
-            if item.get("deck"):
-                item["length"] = max(1, s["frames"] - item["start"])
-        s["layers"] = keep + [o]
-        if results:
-            from .production import decorate
+    """Prepare, validate and publish the entire batch before touching live slides."""
+    targets = list(targets)
+    if not targets:
+        return
+    if results is not None and len(results) != len(targets):
+        raise ValueError("Narration result count does not match the selected slides.")
+    target_ids = {id(s) for s in targets}
+    if len(target_ids) != len(targets) or not target_ids.issubset(
+        {id(s) for s in w.data["slides"]}
+    ):
+        raise ValueError("Narration targets are no longer in the active lecture.")
 
-            decorate(s, o, results[idx], captions, reveal)
+    db.prepare(w.root)
+    staged = {"assets": {}}
+    replacements = {}
+    # Private same-filesystem staging also cleans a partly copied file if ingest fails.
+    with TemporaryDirectory(prefix=".narration-", dir=w.root) as work:
+        staging = Path(work)
+        for j, target in enumerate(targets):
+            path = folder / f"Voice-{j + 1}.wav"
+            meta = media.probe(path)
+            if not meta["audio"] or meta["width"]:
+                raise ValueError("Narration output must be an audio file.")
+            key = db.ingest(staging, path, staged, meta)
+            o = media.clip(meta, key, "Narrator • " + voice, 0)
+            s = deepcopy(target)
+            o.update(
+                narration=True,
+                speech=deepcopy(w.data.get("speech", {})),
+                script=results[j]["script"] if results is not None else s["notes"],
+                voice=voice,
+            )
+            if results is not None and s.get("notes", "") != o["script"]:
+                s["previous_notes"] = s.get("notes", "")
+                s["notes"] = o["script"]
+            keep = [
+                item
+                for item in s["layers"]
+                if not item.get("narration") and not item.get("auto")
+            ]
+            for item in keep:
+                item.pop("reveals", None)
+            s["frames"] = max(
+                [o["length"] + 12]
+                + [item["start"] + item["length"] for item in keep if not item.get("deck")]
+            )
+            for item in keep:
+                if item.get("deck"):
+                    item["length"] = max(1, s["frames"] - item["start"])
+            s["layers"] = keep + [o]
+            if results is not None:
+                from .production import decorate
+
+                decorate(s, o, results[j], captions, reveal)
+            replacements[id(target)] = s
+
+        if staged["assets"].keys() & w.data["assets"].keys():
+            raise ValueError("Narration asset ID collision.")
+        db.validate(dict(
+            w.data,
+            assets={**w.data["assets"], **staged["assets"]},
+            slides=[replacements.get(id(s), s) for s in w.data["slides"]],
+        ))
+        installed = []
+        try:
+            for entry in staged["assets"].values():
+                dest = w.root / entry["path"]
+                # Never overwrite any existing asset, even on an ID/path collision.
+                os.link(staging / entry["path"], dest)
+                installed.append(dest)
+            if hasattr(w, "before"):
+                w.before()
+        except BaseException:
+            # Delete only the paths created by this invocation, not existing media.
+            for dest in installed:
+                dest.unlink(missing_ok=True)
+            raise
+
+        w.data["assets"].update(staged["assets"])
+        for target in targets:
+            # Preserve slide identity for the editor and headless course builder.
+            target.clear()
+            target.update(replacements[id(target)])
 
 
 def narrate(w, batch=False):
     w.stop()
     if not batch:
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w,
             "Narration • " + w.s["title"],
             "Script for this slide",
@@ -183,10 +228,10 @@ def setup(w):
 
     def notes():
         w.stop()
-        text, ok = QInputDialog.getMultiLineText(
+        text, ok = script_editor.edit(
             w, "Speaker notes", w.s["title"], w.s.get("notes", "")
         )
-        if ok:
+        if ok and text != w.s.get("notes", ""):
             w.before()
             w.s["notes"] = text
             w.redraw()

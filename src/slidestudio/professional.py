@@ -185,6 +185,8 @@ class Narrator(QWidget):
         self.sync()
 
     def sync(self):
+        if self.w.checkpoint_timer.isActive():
+            self.w.backup(notify=False)
         self.group = False
         s = self.w.s
         self.bound = s
@@ -216,6 +218,7 @@ class Narrator(QWidget):
             self.w.before()
         self.group = True
         self.w.s["notes"] = self.script.toPlainText()
+        self.w.schedule_checkpoint()
         s = self.w.s
         item = self.w.nav.item(self.w.i)
         if item is not None:
