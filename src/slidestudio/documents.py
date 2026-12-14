@@ -29,6 +29,11 @@ def install(w):
     tabs.setElideMode(Qt.ElideRight)
     tabs.setMinimumWidth(80)
     row.addWidget(tabs, 1)
+    fit = w.fit_slide = QPushButton("Fit slide")
+    fit.setObjectName("documentButton")
+    fit.setToolTip("Show the whole slide and center it (Ctrl+0)")
+    fit.clicked.connect(w.commands["Fit"].trigger)
+    row.addWidget(fit)
     w.tab_buttons = []
     for title, fn in [
         ("+ New tab", lambda: new(w)),

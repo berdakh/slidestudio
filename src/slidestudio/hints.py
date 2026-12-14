@@ -312,7 +312,8 @@ describe(
     "Export this slide only in the chosen format.",
 )
 describe("Export slides", "Save slides as still images, PDF or PowerPoint.")
-describe("Fit|Fit 100%", "Fit the whole slide inside the available canvas.")
+describe("Fit|Fit 100%|Fit slide", "Fit and center the entire slide (Ctrl+0). Scroll on the canvas to zoom.")
+describe("Center slide", "Center the slide at the current zoom (Ctrl+Shift+0). Middle-drag to pan when enlarged.")
 describe("Grid", "Show alignment guides on the canvas. They stay out of the video.")
 describe("Rulers", "Show or hide position scales around the slide.")
 describe(

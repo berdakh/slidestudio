@@ -1,3 +1,7 @@
+# 2.1 slide zoom and centering
+
+Offscreen Qt tests exercise wheel and fine-scroll input, zoom around the pointer, constrained middle-button panning, both centering shortcuts and the Fit slide button. Four canvas sizes include 1142 × 651 and 1169 × 650. A separate text edit at 150% checked pointer mapping and fitting after toggling the timeline. These tests use simulated inputs. Physical ThinkPad scrolling remains unverified.
+
 # 2.1 local error history and interface shading
 
 Linux tests cover retained history across process restarts, main and worker exceptions, rotation, missing log storage, simulated native crash traces, filtering, clipboard and report output. The microphone error test uses an empty device list. No user audio or lecture content is needed.

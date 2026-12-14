@@ -217,6 +217,7 @@ class Handles:
         if c.drag_pan is not None and e.buttons() & Qt.MiddleButton:
             c.pan += e.position() - c.drag_pan
             c.drag_pan = e.position()
+            c.sync_view()
             c.update()
             return
         w = self.w

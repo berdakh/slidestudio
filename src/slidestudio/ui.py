@@ -12,6 +12,7 @@ class Canvas(QWidget):
         super().__init__()
         self.win = win
         self.zoom = 100
+        self.wheel_delta = 0
         self.pan = QPointF()
         self.drag_pan = None
         self.setMinimumSize(320, 180)
@@ -32,22 +33,67 @@ class Canvas(QWidget):
             e.ignore()
 
 
-    def zoom_to(self, value):
-        self.zoom = value
-        if value <= 100:
+    def fit_scale(self):
+        margin = 36 if getattr(self, "rulers", False) else (12 if self.height() < 540 else 22)
+        return min((self.width() - margin) / 1920, (self.height() - margin) / 1080)
+
+    def sync_view(self):
+        self.scale = self.fit_scale() * self.zoom / 100
+        dx = (self.width() - 1920 * self.scale) / 2
+        dy = (self.height() - 1080 * self.scale) / 2
+        # Center each axis that fits. On larger axes stop at the slide edge.
+        self.pan = QPointF(
+            max(dx, min(-dx, self.pan.x())) if dx < 0 else 0,
+            max(dy, min(-dy, self.pan.y())) if dy < 0 else 0,
+        )
+        self.origin = QPointF(dx, dy) + self.pan
+
+    def center_view(self):
+        self.pan = QPointF()
+        self.drag_pan = None
+        self.wheel_delta = 0
+        self.sync_view()
+        self.update()
+
+    def zoom_to(self, value, pointer=None):
+        value = max(30, min(300, value))
+        if pointer is not None and value > 100:
+            # Scale about the mouse even if several events precede a repaint.
+            center = QPointF(self.width() / 2, self.height() / 2)
+            delta = pointer - center
+            self.pan = delta - (delta - self.pan) * (value / self.zoom)
+        else:
             self.pan = QPointF()
-        self.zoom_slider.setValue(value)
-        self.win.zoom_label.setText("Fit 100%" if value == 100 else f"{value}%")
+            if pointer is None:
+                self.wheel_delta = 0
+        self.zoom = value
+        self.sync_view()
+        if hasattr(self, "zoom_slider"):
+            with QSignalBlocker(self.zoom_slider):
+                self.zoom_slider.setValue(value)
+            self.win.zoom_label.setText("Fit 100%" if value == 100 else f"{value}%")
         self.update()
 
     def wheelEvent(self, e):
-        if e.modifiers() & Qt.ControlModifier:
-            self.zoom_to(
-                max(30, min(300, self.zoom + (10 if e.angleDelta().y() > 0 else -10)))
-            )
-            e.accept()
-        else:
+        if getattr(self, "editor", None) is not None or e.buttons():
             e.ignore()
+            return
+        delta = e.angleDelta().y() or 2 * e.pixelDelta().y()
+        if not delta:
+            e.ignore()
+            return
+        if e.phase() == Qt.ScrollBegin or self.wheel_delta * delta < 0:
+            self.wheel_delta = 0
+        self.wheel_delta += delta
+        steps = int(self.wheel_delta / 120)
+        self.wheel_delta -= steps * 120
+        if steps:
+            step = 10 if e.modifiers() & Qt.ControlModifier else 5
+            value = self.zoom + steps * step
+            if min(value, self.zoom) < 100 < max(value, self.zoom):
+                value = 100
+            self.zoom_to(value, e.position())
+        e.accept()
 
     def mouseDoubleClickEvent(self, event):
         from .slide_controls import edit_text
@@ -61,16 +107,7 @@ class Canvas(QWidget):
             self.rect(),
             QColor("#141414" if getattr(self.win, "dark", False) else "#dfe5ef"),
         )
-        margin=36 if getattr(self,"rulers",False) else (12 if self.height()<540 else 22)
-        self.scale = (
-            min((self.width() - margin) / 1920, (self.height() - margin) / 1080)
-            * self.zoom
-            / 100
-        )
-        self.origin = QPointF(
-            self.width() / 2 - 960 * self.scale, self.height() / 2 - 540 * self.scale
-        )
-        self.origin += self.pan
+        self.sync_view()
         p.translate(self.origin)
         p.scale(self.scale, self.scale)
         self.win.draw(p)
@@ -317,7 +354,7 @@ class Editor(Window):
         self.canvas.mouseReleaseEvent = self.handles.release
         self.canvas.setMouseTracking(True)
         self.canvas.setToolTip(
-            "Shift-click to select several objects. Drag corners to resize or the top circle to rotate. Alt bypasses snapping."
+            "Scroll to zoom • Middle-drag to pan • Ctrl+0 to fit and center.\nShift-click to select several objects. Drag corners to resize or the top circle to rotate. Alt bypasses snapping."
         )
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.backup)

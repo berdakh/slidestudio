@@ -102,7 +102,7 @@ PAGES = {
             "Workspace",
             "Presentation|Video editing|Narration|Recording|Scientific|AI production",
         ),
-        ("Canvas", "Fit|Grid|Rulers"),
+        ("Canvas", "Fit|Center slide|Grid|Rulers"),
         ("Panels", "Layers|Media|Properties|Reset panels"),
     ],
 }
@@ -372,6 +372,7 @@ def commands(w):
             edit(w, **w.brush) if getattr(w, "brush", None) else None
         ),
         "Fit": lambda: w.canvas.zoom_to(100),
+        "Center slide": w.canvas.center_view,
         "Reset panels": lambda: w.baseline_action.trigger(),
     }
     for index, name in enumerate(["Script", "Properties", "Layers", "Media"]):
@@ -408,6 +409,7 @@ def commands(w):
             "Lower": "down",
             "Replace": "folder",
             "Fit": "box",
+            "Center slide": "align",
             "Rulers": "sliders",
         }
     )
@@ -830,8 +832,14 @@ def panels(w):
     zoom.setFixedWidth(108)
     zoom.setRange(30, 300)
     zoom.setValue(100)
+    for name, shortcut in (("Fit", "Ctrl+0"), ("Center slide", "Ctrl+Shift+0")):
+        action = w.commands[name]
+        action.setShortcut(shortcut)
+        w.addAction(action)
+    zoom.setToolTip("Slide zoom • Scroll over the slide or move this slider")
     w.canvas.zoom_slider = zoom
     w.zoom_label = button("Fit 100%", lambda: w.canvas.zoom_to(100))
+    w.zoom_label.setToolTip("Fit and center the slide (Ctrl+0)")
     zoom.valueChanged.connect(w.canvas.zoom_to)
     w.statusBar().addPermanentWidget(zoom)
     w.statusBar().addPermanentWidget(w.zoom_label)
