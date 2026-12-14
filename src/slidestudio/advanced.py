@@ -1,4 +1,5 @@
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -69,7 +70,12 @@ def panel(w):
 
 
 def setup(w):
+    from . import track_audio
+
     menu = w.menuBar().addMenu("Timeline")
+    w.timeline_commands = menu
+    menu.addAction("Import audio at playhead…", lambda: track_audio.import_tracks(w))
+    menu.addSeparator()
 
     def edit(action):
         w.stop()
@@ -296,6 +302,14 @@ def setup(w):
     def popup(p):
         index = w.tracks.indexAt(p)
         if index.isValid():
+            # X11 can send a context event after the audio mouse press.
+            if w.layers[index.row()]["kind"] == "Audio" and hasattr(w, "voice_ranges"):
+                if QApplication.activePopupWidget() is None:
+                    w.tracks.setCurrentRow(index.row())
+                    ranges = w.voice_ranges
+                    frame = w.lanes.frame(p.x()) if p.x() >= w.lanes.mapping()[0] else None
+                    ranges.track_menu(index.row(), frame).popup(w.tracks.viewport().mapToGlobal(p))
+                return
             w.tracks.setCurrentRow(index.row())
             o = w.obj
             key = w.lanes.key_at(o, p.x(), p.y() - w.tracks.visualRect(index).y())

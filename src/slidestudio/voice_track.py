@@ -9,7 +9,7 @@ from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import QApplication, QMenu, QPushButton
 
-from . import capture, device_check
+from . import capture, device_check, track_audio
 from .design import icon
 from .diagnostic_log import failure
 from .domain import uid
@@ -206,11 +206,14 @@ class VoiceRanges:
         row.insertWidget(4, self.range)
         self.button = QPushButton("Audio")
         self.button.setToolTip(
-            "Cut, delete or paste a range, or show microphone takes together."
+            "Import audio at the playhead, export a voice track, or edit a range."
         )
         row.insertWidget(5, self.button)
         self.menu = QMenu(self.button)
         self.button.setMenu(self.menu)
+        self.menu.addAction("Import audio at playhead…", lambda: track_audio.import_tracks(w))
+        self.export_action = self.menu.addAction("Export voice track…", self.export_current)
+        self.menu.addSeparator()
         self.combined = self.menu.addAction("Single Voice track")
         self.combined.setCheckable(True)
         self.combined.toggled.connect(self.refresh)
@@ -230,7 +233,14 @@ class VoiceRanges:
             w.tracks.toolTip() + " Shift-drag a voice range. Right-click to edit."
         )
 
+    def export_current(self):
+        if self.w.obj and self.w.obj["kind"] == "Audio":
+            idx = self.w.index
+            track_audio.export_tracks(self.w, self.rows if idx in self.rows else [idx])
+
     def prepare(self):
+        obj = self.w.obj
+        self.export_action.setEnabled(bool(obj and obj["kind"] == "Audio"))
         self.cut.setEnabled(bool(self.selected))
         self.delete.setEnabled(bool(self.selected))
         self.paste.setEnabled(bool(self.clipboard and self.clipboard[0] == self.w.root))
@@ -291,8 +301,6 @@ class VoiceRanges:
         self.prepare()
         menu = QMenu(w.tracks)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        menu.addActions([self.cut, self.delete, self.paste])
-        menu.addSeparator()
         targets = [idx]
         if idx in self.rows:
             targets = [
@@ -303,6 +311,18 @@ class VoiceRanges:
                 <= frame
                 < w.layers[i]["start"] + w.layers[i]["length"]
             ]
+        below = max(self.rows) if idx in self.rows else idx
+        menu.addAction("Import audio below at playhead…", lambda: track_audio.import_tracks(w, below))
+        if idx in self.rows and len(self.rows) > 1:
+            menu.addAction("Export combined Voice track…", lambda: track_audio.export_tracks(w, self.rows))
+        for i in targets:
+            label = "Export voice track…" if len(targets) == 1 else f"Export take {i + 1} • {w.layers[i]['text'][:42]}…"
+            menu.addAction(label).triggered.connect(
+                lambda checked=False, index=i: track_audio.export_tracks(w, [index])
+            )
+        menu.addSeparator()
+        menu.addActions([self.cut, self.delete, self.paste])
+        menu.addSeparator()
         for i in targets:
             o = w.layers[i]
             label = (
@@ -320,6 +340,8 @@ class VoiceRanges:
             )
         menu.addSeparator()
         menu.addAction(self.combined)
+        if hasattr(w, "timeline_commands"):
+            menu.addMenu("More timeline tools").addActions(w.timeline_commands.actions())
         return menu
 
     def remove_take(self, clip):
