@@ -1,0 +1,214 @@
+import pytest
+from PySide6.QtCore import QPoint, Qt
+
+from slidestudio import capture
+from slidestudio import persistence as db
+from slidestudio.domain import layer
+from slidestudio.studio import Studio
+from slidestudio.voice_track import splice
+
+
+def take(start, length=90):
+    return dict(
+        layer("Audio", "Voice"),
+        recording="Audio",
+        group="",
+        start=start,
+        length=length,
+        offset=10,
+    )
+
+
+def test_overlap_and_locked():
+    a, b = take(0), take(80)
+    other = take(130)
+    ids = {a["id"], b["id"]}
+    clips, cut = splice([a, b, other], ids, 60, 100)
+    assert [(o["start"], o["length"], o["offset"]) for o in clips] == [
+        (0, 60, 10),
+        (60, 70, 30),
+        (130, 90, 10),
+    ]
+    assert [(o["start"], o["length"], o["offset"]) for o in cut] == [
+        (0, 30, 70),
+        (20, 20, 10),
+    ]
+    assert a["length"] == 90
+    b["locked"] = True
+    with pytest.raises(ValueError):
+        splice([a, b], ids, 10, 20)
+
+
+@pytest.fixture
+def editor(qtbot, tmp_path, monkeypatch):
+    w = Studio()
+    w.root = tmp_path
+    db.prepare(w.root)
+    w.saved = True
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.show()
+    monkeypatch.setattr(
+        capture,
+        "devices",
+        lambda *a, **kw: {
+            "Audio": {"Test": ["-re", "-f", "lavfi", "-i", "sine=frequency=440"]}
+        },
+    )
+    qtbot.wait(100)
+    yield w
+    if w.voice_ranges.mic.session:
+        w.voice_ranges.mic.stop(True)
+        qtbot.waitUntil(lambda: w.voice_ranges.mic.session is None, timeout=7000)
+    w.lanes.tiles.pool.waitForDone()
+
+
+def test_inline_record(editor, qtbot):
+    w = editor
+    w.seek(40)
+    mic = w.voice_ranges.mic
+    qtbot.mouseClick(mic.button, Qt.LeftButton)
+    assert mic.session
+    qtbot.wait(920)
+    assert w.t > 40
+    qtbot.mouseClick(mic.button, Qt.LeftButton)
+    qtbot.waitUntil(lambda: mic.session is None, timeout=8000)
+    assert len(w.layers) == 2 and w.layers[-1]["start"] == 40, (
+        w.statusBar().currentMessage()
+    )
+    assert w.layers[-1]["recording"] == "Audio"
+    qtbot.mouseClick(mic.button, Qt.LeftButton)
+    qtbot.wait(350)
+    qtbot.keyClick(w, Qt.Key_Escape)
+    qtbot.waitUntil(lambda: mic.session is None, timeout=8000)
+    assert len(w.layers) == 2
+
+
+def test_range(editor, qtbot):
+    w = editor
+    r = w.voice_ranges
+    w.layers.extend([take(0), take(90)])
+    w.redraw()
+    qtbot.wait(50)
+    assert not w.tracks.isRowHidden(2)
+    r.combined.trigger()
+    assert w.tracks.isRowHidden(2)
+    x, k, _ = w.lanes.mapping()
+
+    def drag(a, b):
+        y = w.tracks.visualItemRect(w.tracks.item(1)).center().y()
+        view = w.tracks.viewport()
+        qtbot.mousePress(view, Qt.LeftButton, pos=QPoint(round(x + k * a), y))
+        qtbot.mouseMove(view, QPoint(round(x + k * b), y))
+        qtbot.mouseRelease(view, Qt.LeftButton, pos=QPoint(round(x + k * b), y))
+
+    drag(120, 60)
+    assert r.selected == (1, 60, 120)
+    drag(60, 45)
+    assert r.selected == (1, 45, 120)
+    r.edit("cut")
+    assert [(o["start"], o["length"]) for o in w.layers[1:]] == [(0, 45), (45, 60)]
+    r.edit("paste")
+    assert sorted((o["start"], o["length"]) for o in w.layers[1:]) == [
+        (0, 45),
+        (45, 45),
+        (90, 30),
+        (120, 60),
+    ]
+    db.validate(w.data)
+    w.history(False)
+    w.history(False)
+    r.combined.trigger()
+    r.range.click()
+    drag(20, 40)
+    r.edit("delete")
+    assert [o["length"] for o in w.layers[1:]] == [20, 50, 90]
+    assert w.layers[-1]["start"] == 90
+
+
+def test_right_click_delete(editor, qtbot):
+    from PySide6.QtWidgets import QApplication
+
+    w = editor
+    w.layers.extend(
+        [take(0), take(70), dict(layer("Audio", "Narrator"), narration=True)]
+    )
+    w.redraw()
+    qtbot.wait(60)
+    r = w.voice_ranges
+    for idx in (1, 3):
+        before = w.snapshot()
+        w.tracks.scrollToItem(w.tracks.item(idx))
+        y = w.tracks.visualItemRect(w.tracks.item(idx)).center().y()
+        qtbot.mouseClick(w.tracks.viewport(), Qt.RightButton, pos=QPoint(40, y))
+        menu = QApplication.activePopupWidget()
+        a = next(a for a in menu.actions() if a.text() == "Delete voice track")
+        qtbot.mouseClick(menu, Qt.LeftButton, pos=menu.actionGeometry(a).center())
+        assert len(w.layers) == 3
+        assert [o["id"] for o in w.layers] == [
+            o["id"] for i, o in enumerate(before[0]["slides"][0]["layers"]) if i != idx
+        ]
+        w.history(False)
+        assert w.snapshot() == before
+    w.layers[1]["locked"] = True
+    r.combined.trigger()
+    menu = r.track_menu(1, 80)
+    actions = [a for a in menu.actions() if a.text().startswith("Delete voice track")]
+    assert len(actions) == 2 and not actions[0].isEnabled()
+    actions[1].trigger()
+    assert len(w.layers) == 3 and w.layers[1]["locked"] and w.layers[2]["narration"]
+
+
+def test_export_range(editor):
+    import subprocess
+
+    import numpy as np
+
+    from slidestudio.export import export
+
+    w = editor
+    w.s["frames"] = 90
+    source = w.root / "recordings" / "tones.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "aevalsrc=0.35*sin(2*PI*(300+300*floor(t))*t):s=48000:d=3",
+            str(source),
+        ],
+        check=True,
+    )
+    original = source.read_bytes()
+    capture.insert_segments(w, [[("Audio", source, 0)]], 0, "")
+    w.voice_ranges.selected = (1, 30, 60)
+    w.voice_ranges.edit("delete")
+    out = w.root / "trim.mp4"
+    export(w.data, w.root, out, 720)
+    samples = np.frombuffer(
+        subprocess.check_output(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(out),
+                "-ac",
+                "1",
+                "-ar",
+                "48000",
+                "-f",
+                "f32le",
+                "-",
+            ]
+        ),
+        dtype="<f4",
+    )
+    assert [
+        np.abs(np.fft.rfft(samples[i : i + 24000])).argmax() * 2 for i in (12000, 60000)
+    ] == [300, 900]
+    assert abs(samples[108000:132000]).max() < 0.001
+    assert source.read_bytes() == original

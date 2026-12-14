@@ -12,6 +12,7 @@ from PySide6.QtCore import QProcess, QTimer, Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -21,6 +22,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
+
+from .microphone import Processing, REDUCTION
 
 RATE = 24000
 SECONDS = 5
@@ -188,6 +191,34 @@ class DeviceCheck(QDialog):
                 self.level.setFormat("Input level")
                 form.addRow(self.level)
         self.boxes["Audio"].currentIndexChanged.connect(self.clear_sample)
+        self.boxes["Speaker"].currentIndexChanged.connect(self.clear_sample)
+        prefs = Processing.load(settings)
+        self.noise = QComboBox()
+        self.noise.addItems(list(REDUCTION))
+        self.noise.setCurrentText(prefs.noise)
+        self.noise.setAccessibleName("Noise suppression")
+        self.automatic = QCheckBox("Auto mic volume")
+        self.automatic.setChecked(prefs.automatic)
+        self.automatic.setToolTip(
+            "Adjust digital voice gain without changing the system input volume."
+        )
+        self.echo = QCheckBox("Echo cancellation")
+        self.echo.setChecked(prefs.echo)
+        self.echo.setToolTip(
+            "Use the selected speaker monitor as a live reference. No separate track is saved."
+        )
+        row = QHBoxLayout()
+        for widget in (self.noise, self.automatic, self.echo):
+            row.addWidget(widget)
+        form.addRow("Noise suppression", row)
+        self.noise.currentIndexChanged.connect(self.clear_sample)
+        self.automatic.toggled.connect(self.clear_sample)
+        self.echo.toggled.connect(self.clear_sample)
+        form.addRow(
+            QLabel(
+                "Echo cancellation listens to speaker output while recording. Use headphones if possible."
+            )
+        )
         self.preview = QLabel("Start preview to check framing and lighting")
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setMinimumSize(320, 180)
@@ -231,7 +262,14 @@ class DeviceCheck(QDialog):
         self.level.setValue(0)
         self.level.setFormat("Input level")
 
+    def processing(self):
+        return Processing(
+            self.noise.currentText(), self.automatic.isChecked(), self.echo.isChecked()
+        )
+
     def busy(self, active):
+        for control in (self.noise, self.automatic, self.echo):
+            control.setEnabled(not active)
         for key, box in self.boxes.items():
             box.setEnabled(not active and box.count() > 0)
             self.buttons[key].setEnabled(box.isEnabled())
@@ -242,12 +280,22 @@ class DeviceCheck(QDialog):
         if kind == "Speaker":
             return self.play(tone(), kind)
         choice = self.boxes[kind].currentData()
+        source = self.options[kind][choice]
+        if kind == "Audio":
+            prefs = self.processing()
+            try:
+                source = prefs.arguments(
+                    source, prefs.reference(self.boxes["Speaker"].currentData())
+                )
+            except ValueError as exc:
+                self.status.setText(str(exc))
+                return
         args = [
             "-nostdin",
             "-hide_banner",
             "-loglevel",
             "error",
-            *self.options[kind][choice],
+            *source,
         ]
         if kind == "Audio":
             self.clear_sample()
@@ -389,6 +437,7 @@ class DeviceCheck(QDialog):
         self.cancel()
         self.clear_sample()
         if result == QDialog.Accepted:
+            self.processing().save(self.settings)
             for kind, box in self.boxes.items():
                 if box.count():
                     value = (

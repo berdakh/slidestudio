@@ -380,6 +380,8 @@ class Editor(Window):
             self.tracks.addItem(
                 f"{o['kind']}   ·   {o['start'] / 30:.2f} – {(o['start'] + o['length']) / 30:.2f} s      {o['text'][:40]}"
             )
+        if hasattr(self, "voice_ranges"):
+            self.voice_ranges.refresh()
         self.tracks.setCurrentRow(index)
         self.tracks.blockSignals(False)
         self.pick(index)
@@ -475,6 +477,8 @@ class Editor(Window):
             self.redraw()
 
     def remove(self):
+        if hasattr(self, "voice_ranges") and self.voice_ranges.selected:
+            return self.voice_ranges.edit("delete")
         if self.obj and not self.obj["locked"]:
             self.before()
             self.layers.pop(self.index)

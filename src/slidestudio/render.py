@@ -112,13 +112,28 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                     p.setPen(
                         QPen(
                             c,
-                            46 if o["tool"] == "Highlighter" else o.get("stroke", 9),
+                            o.get("stroke", 46 if o["tool"] == "Highlighter" else 9),
                             Qt.SolidLine,
                             Qt.RoundCap,
                             Qt.RoundJoin,
                         )
                     )
-                    if len(points) == 1:
+                    pressure = o.get("pressure", [])
+                    if pressure and len(pressure) >= len(points) and o["tool"] == "Pen":
+                        pen = p.pen()
+                        width = pen.widthF()
+                        previous = points[0]
+                        for i, point in enumerate(points):
+                            pen.setWidthF(
+                                width * (0.2 + 0.8 * max(0, min(1, pressure[i])))
+                            )
+                            p.setPen(pen)
+                            if i:
+                                p.drawLine(previous, point)
+                            else:
+                                p.drawPoint(point)
+                            previous = point
+                    elif len(points) == 1:
                         p.drawPoint(points[0])
                     else:
                         p.drawPolyline(points)
@@ -134,14 +149,16 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                 o.get("align"), Qt.AlignLeft
             )
             p.setFont(f)
-            if (o.get("runs") or o.get("spacing",100)!=100) and not o.get("reveals"):
+            if (o.get("runs") or o.get("spacing", 100) != 100) and not o.get("reveals"):
                 from .typography import draw
 
                 draw(p, o, r, f, align)
             elif o.get("reveals") and len(o["reveals"]) == len(o["text"].splitlines()):
                 lines = o["text"].splitlines()
                 sizes = [
-                    p.boundingRect(r, Qt.TextWordWrap, line or " ").height()*o.get("spacing",100)/100
+                    p.boundingRect(r, Qt.TextWordWrap, line or " ").height()
+                    * o.get("spacing", 100)
+                    / 100
                     for line in lines
                 ]
                 y = r.center().y() - sum(sizes) / 2

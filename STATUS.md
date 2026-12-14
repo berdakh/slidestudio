@@ -1,3 +1,11 @@
+# 2.1 voice timeline
+
+The headless Linux run passed 581 tests with 20 skips before the final menu addition. All 17 focused recording, processing, pen and timeline tests passed after adding right-click deletion. Checks used an FFmpeg synthetic mic, Qt mouse and stylus events, and generated audio. They covered inline recording and cancellation, separate and combined rows, reversed drags, range handles, cut, paste, undo, deleting a take or narrator, locked overlaps and original-file preservation. A decoded MP4 contained 300 Hz followed by 900 Hz after deleting the middle 600 Hz second. Physical devices remain untested.
+
+# 2.1 microphone processing and stylus input
+
+Local Linux FFmpeg 7 synthetic tests measured 11.3 dB attenuation of seeded stationary noise at Medium, 39.8 dB attenuation of a 20 ms simulated echo after adaptation and 5× quiet-tone gain. A test sample and recorded take produced identical PCM. These results are specific to the fixtures. Offscreen Qt stylus tests verified pressure, erasing, undo, persistence, MP4 stroke thickness and timed ink. Real ThinkPad Yoga pen events, speaker latency, room noise and Pop!_OS 22.04 FFmpeg 4.4 remain hardware acceptance checks.
+
 # 2.1 microphone, speaker and webcam checks
 
 The voice-only path was tested from the Narration button through insertion with a synthetic FFmpeg microphone. Device capability tests cover a simulated metadata-only V4L2 node. Other tests exercise live levels, silence, five-second sample playback to a substitute output process, preview, cancellation, preferences and the no-device state. The focused run passed 35 tests with two optional Wayland checks skipped. Local PulseAudio server sockets were unavailable in this environment. Physical audio routing, audible playback, real webcam frames, and permissions on Pop!_OS remain unverified.

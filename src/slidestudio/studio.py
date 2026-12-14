@@ -72,6 +72,13 @@ class Studio(Editor):
         documents.install(self)
         from . import tutorial
 
+        from .ink import Drawing
+
+        self.drawing = Drawing(self)
+        from .voice_track import VoiceRanges
+
+        self.voice_ranges = VoiceRanges(self, row)
+        self.voice_ranges.refresh()
         tutorial.install(self)
 
     def eventFilter(self, watched, event):
@@ -112,7 +119,7 @@ class Studio(Editor):
         self.slider.setRange(0, self.s["frames"] - 1)
         self.slider.setValue(self.t)
         self.slider.blockSignals(False)
-        if hasattr(self,"lanes"):
+        if hasattr(self, "lanes"):
             self.lanes.ruler.update()
         self.clock.setText(
             f"{self.t} f   •   {self.t / 30:.2f} / {self.s['frames'] / 30:.2f} s"
@@ -163,6 +170,7 @@ class Studio(Editor):
                     p = QMediaPlayer(self)
                     a = QAudioOutput(p)
                     from .device_check import configure_output
+
                     configure_output(a, self.workspace)
                     self.players[key] = (p, a)
                     a.setVolume(min(1, o["gain"] / 100))
@@ -303,6 +311,10 @@ class Studio(Editor):
         super().reset(d, root, saved)
 
     def closeEvent(self, e):
+        if hasattr(self, "voice_ranges") and self.voice_ranges.mic.session:
+            self.voice_ranges.mic.stop(False)
+            e.ignore()
+            return
         editor = getattr(self.canvas, "editor", None)
         if editor is not None:
             editor.finish()

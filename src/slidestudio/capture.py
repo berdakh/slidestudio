@@ -1,6 +1,7 @@
 from pathlib import Path
 import os, subprocess, time, shutil, tempfile, sys, json
 from . import wayland, x11
+from .microphone import Processing
 from PySide6.QtWidgets import (
     QDialog,
     QFormLayout,
@@ -72,6 +73,8 @@ class Session:
     def __init__(self, root):
         self.folder = Path(tempfile.mkdtemp(dir=root, prefix="take-"))
         self.jobs = []
+        self.processing = Processing()
+        self.reference = None
         self.epoch = time.monotonic()
 
     def portal(self):
@@ -95,10 +98,11 @@ class Session:
             else ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "3"]
         )
         if kind == "Audio":
-            codec += [
-                "-af",
+            args = self.processing.arguments(
+                args,
+                self.reference,
                 "asetnsamples=n=2400:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=levels.txt:direct=1",
-            ]
+            )
         if kind == "Camera":
             codec += ["-pix_fmt", "yuv420p"]
         preview = (
@@ -325,6 +329,10 @@ class Recorder(QDialog):
         )
         self.checkButton.clicked.connect(self.check_devices)
         form.addRow(self.checkButton)
+        self.processing_label = QLabel()
+        self.processing_label.setWordWrap(True)
+        form.addRow(self.processing_label)
+        self.update_processing()
         right = QVBoxLayout()
         columns.addLayout(right, 1)
         right.addWidget(QLabel("TELEPROMPTER   /   " + w.s["title"][:38]))
@@ -351,6 +359,10 @@ class Recorder(QDialog):
                 )
             )
             tools.addWidget(b)
+        ink_options = QPushButton("Ink")
+        ink_options.setMenu(self.pad.drawing.menu)
+        ink_options.setToolTip("Eraser, pen pressure, ink color and width")
+        tools.addWidget(ink_options)
         right.addLayout(tools)
         self.speed = QSpinBox()
         self.speed.setRange(0, 180)
@@ -408,6 +420,17 @@ class Recorder(QDialog):
             self.startButton.setEnabled(bool(options["Audio"]))
             self.retake.hide()
 
+    def update_processing(self):
+        prefs = Processing.load(self.w.workspace)
+        active = []
+        if prefs.noise != "Off":
+            active.append(f"Noise suppression ({prefs.noise})")
+        if prefs.automatic:
+            active.append("Auto volume")
+        if prefs.echo:
+            active.append("Echo cancellation")
+        self.processing_label.setText(" • ".join(active) or "Microphone processing off")
+
     def check_devices(self):
         from .device_check import DeviceCheck, select
 
@@ -418,6 +441,7 @@ class Recorder(QDialog):
             self, self.w.workspace, self.options, self.voice_only, selected
         )
         if dialog.exec():
+            self.update_processing()
             for key in ("Audio", "Camera"):
                 if key in dialog.boxes and (key in selected or self.voice_only):
                     select(self.boxes[key], dialog.boxes[key].currentData())
@@ -441,6 +465,17 @@ class Recorder(QDialog):
         if shutil.disk_usage(self.w.root).free < 512 * 1024**2:
             self.status.setText("At least 512 MiB free space required.")
             return
+        processing = Processing.load(self.w.workspace)
+        try:
+            reference = (
+                processing.reference(self.w.workspace.value("devices/Speaker", ""))
+                if "Audio" in self.choices
+                else None
+            )
+        except ValueError as exc:
+            self.status.setWordWrap(True)
+            self.status.setText(str(exc))
+            return
         for b in self.boxes.values():
             b.setEnabled(False)
         self.checkButton.setEnabled(False)
@@ -449,6 +484,8 @@ class Recorder(QDialog):
         self.pauseButton.setEnabled(False)
         try:
             self.session = Session(self.w.root / "recordings")
+            self.session.processing = processing
+            self.session.reference = reference
             if self.choices.get("Screen") == "portal":
                 self.state = "consent"
                 self.status.setText("Waiting for desktop permission…")
@@ -464,7 +501,7 @@ class Recorder(QDialog):
 
     def begin(self):
         self.ink = []
-        self.pad.active = None
+        self.pad.drawing.finish()
         self.session.begin()
         for k, args in self.choices.items():
             if args != "portal":

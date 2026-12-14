@@ -8,6 +8,20 @@ In the Narration panel, **Record my voice** starts at the beginning of this slid
 
 A webcam can expose a separate metadata node. The camera list checks the capture capability of each Linux device node before offering it. If a webcam fails its preview, try another listed camera and check whether another application is using it.
 
+## Record and edit voice on the timeline
+
+Place the playhead and click the red microphone next to playback. Save a new project if prompted. Click **Stop** to insert a separate microphone take at that frame. Esc cancels insertion. Original recordings stay in the project recordings folder. The inline recorder uses the saved microphone and processing settings. Use the full recorder for timed handwriting or camera capture.
+
+- Right-click the track name or waveform and choose **Delete voice track**. This removes that audio layer, including a generated narrator layer if selected. Ctrl+Z restores it. Locked or linked layers are protected.
+- Click **Range** or hold Shift and drag either direction across audio. Adjust either colored edge. Right-click and choose **Delete range** to close the gap within that take or **Cut range** to keep the section for **Paste at playhead** in this project. The original file stays intact. Remaining pieces can be edited separately.
+- **Audio → Single Voice track** shows unlinked microphone takes together. Range edits in this view shift later microphone audio together. Other media and slide timing stay in place on deletion. Right-click overlapping takes to choose one by number and time. Switch back to separate rows to trim or move individual takes.
+
+## Voice processing and pen input
+
+In **Settings → Microphone, speakers and camera**, start with Medium noise suppression and Auto mic volume. Compare the five-second sample before saving. All three effects start off. Automatic gain changes the recorded signal only. Echo cancellation uses the selected speaker monitor as a live reference. Choose the output actually playing sound, or switch this option off if using headphones. The reference is not saved separately. The effects are baked into new microphone recordings, including voice-only takes. Leave them off to keep raw microphone audio.
+
+Use **Draw → Pen** or **Highlighter** on the slide. Choose color and width for the active tool. Pen pressure works when the desktop reports tablet input. Finger events are ignored in drawing mode. A mouse works at fixed width. Use **Eraser**, a stylus eraser or a right button to erase strokes. Press Esc to resume selection. Ctrl+Z undoes a drawing edit. During recording, draw on the slide preview and open **Ink** for pressure, color, width and eraser. Erasing ends that stroke at the current frame so earlier video keeps the handwriting.
+
 ## Teaching styles
 
 Open **AI Studio → Voice & pronunciation**. Select the voice, teaching style and opening frequency, then choose **Preview voice**. Choose **Apply voice settings to editor** before generating a new take. Existing audio stays unchanged until you regenerate it.

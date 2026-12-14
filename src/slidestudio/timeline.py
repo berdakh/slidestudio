@@ -174,6 +174,10 @@ class Lanes(QStyledItemDelegate):
             return
         o = w.layers[idx.row()]
         r = opt.rect
+        ranges = getattr(w, "voice_ranges", None)
+        if ranges and idx.row() in ranges.rows:
+            ranges.paint(p, r, idx.row())
+            return
         x, k, first = self.mapping()
         p.save()
         dark = getattr(w, "dark", False)
@@ -313,6 +317,8 @@ class Lanes(QStyledItemDelegate):
                 )
         p.fillRect(round(x + (w.t - first) * k), r.y(), 2, 50, QColor("#e74364"))
         p.restore()
+        if ranges and ranges.selected:
+            ranges.paint(p, r, idx.row())
 
     def sound(self, o):
         return (
@@ -339,6 +345,8 @@ class Lanes(QStyledItemDelegate):
 
     def handle(self, e):
         w = self.w
+        if hasattr(w, "voice_ranges") and w.voice_ranges.handle(e):
+            return True
         if e.type() == QEvent.MouseButtonRelease and self.drag:
             changed = self.drag[-1]
             self.drag = None
