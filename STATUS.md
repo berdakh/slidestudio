@@ -4,6 +4,38 @@ Development validation used CPU processing with Qt offscreen. The 100 workspace 
 
 During development the CPU export pipeline completed synthetic editable PowerPoint workloads with occasional tone tracks. A 200-slide 640×360 run produced 324,000 frames over three hours. A 30-slide 3840×2160 run produced 54,000 frames over 30 minutes. Both passed full decode, chapter timing, audio duration and frame count checks. These exercise static rendering, not sustained camera footage. No native Pop!_OS desktop, physical second monitor, GPU, live devices, Wayland portal, FUSE mount or LMS server was available. Project schema remains 1. Historical projects have not been exhaustively tested.
 
+## 1.7 Linux acceptance reliability follow-up (draft PR #1)
+
+Original pinned main `8723b4f` passed Linux CI #7 and 389 local core tests (20 skipped).
+The additional starter-project audit exposed 3 failures: recent accepted edits missing from
+recovery, small notes/narration dialogs, and an orphan WAV left by a failed narration batch.
+The focused fix branch does not merge the separate v2 feature branch.
+
+Post-fix validation on Debian 13 x86-64, Python 3.12.16, PySide6 6.8.3, FFmpeg 7.1.6,
+Qt offscreen, CPU export, no physical audio device:
+
+- Starter acceptance: 10 passed, 2 skipped, 0 failed (152.87 s). All three original failed
+  gates passed. Fast targeted suite: 12 passed (43.50 s), including pre-existing slide
+  workflow tests and new fix regressions. The later stricter dialog-height gate and
+  damaged pending-marker repair passed 2 separately run tests (3.47 s).
+- Core offline suite: 397 passed, 20 skipped, 0 failed (155.08 s) on code snapshot 13e0414, excluding the separately opt-in starter suite. Subsequent marker repair and stricter dialog gate were retested separately as noted above. Both acceptance and core runner exit codes were 0.
+- 50 ms UI heartbeat during 720p CPU export: p95 94.7 ms, max 668.3 ms (687 observations).
+  Meets proposed <=200 ms / <=1 s acceptance thresholds on this host; test workload
+  overlapped part of the focused suite, so this is not a controlled before/after speed comparison.
+- Notes and narration 740×660 logical px; equation 740×430; no cancelled edit applied.
+  Decoded export timing matched audio envelopes at 10 ms resolution (0 ms measured
+  lag); 11 decoded frames matched the preview renderer. 1080p CPU starter: 450 frames,
+  15 s media, 37.60 s wall; three separate 720p files each contained 150 frames.
+- Completed commands flush recovery; continuous typing has a 300 ms idle checkpoint plus
+  the periodic 20 s fallback. Normal failed narration staging/publication is rolled back;
+  it is not a multi-file power-loss atomic transaction, and requires hard-link support
+  in the project filesystem.
+
+Still outstanding: real model inference, native Pop!_OS screen/scale and audio clock,
+listening, longer desktop workloads, physical recording and hardware sync. Do not treat
+headless results as native acceptance. Run `bash scripts/test-linux-acceptance.sh --native`
+and optionally `--kokoro` from a committed checkout with the prepared test runtime.
+
 # SlideStudio Professional 1.6.0 • AI Lecture Production Edition
 
 Development validation used Qt offscreen, CPU inference and Ubuntu 22.04 FFmpeg 4.4.1. A 50-slide synthetic PPTX with speaker notes completed at 720p with captions, timed camera cues, chapter markers, transcript and SCORM output. Full decode and 49 unchanged narration hashes passed. MODNet produced a transparent presenter overlay from a prerecorded sample. No native Pop!_OS, GPU, live microphone, live camera, FUSE mount, Wayland portal or real Moodle server has been validated. The 1.5.1 compatibility limits below still apply.
