@@ -37,9 +37,21 @@ def parts(text, terms=""):
 
 
 def outdated(o, s, data):
+    from .delivery import context, opening
+
     return o.get("narration") and (
         o.get("script") != s.get("notes", "")
         or o.get("speech", {}) != data.get("speech", {})
+        or (
+            "opening" in o
+            and o["opening"]
+            != opening(
+                o.get("script", ""),
+                data.get("speech", {}),
+                o.get("voice", ""),
+                **context(data, s),
+            )
+        )
     )
 
 
@@ -153,7 +165,12 @@ def spoken_point(line):
 
 
 # Styles change silence only. Never prepend words to the lecturer's script.
-STYLES = {"Professional": 0, "Conversational": 0.45, "Expressive": 0.65, "Storytelling": 0.8}
+STYLES = {
+    "Professional": 0,
+    "Conversational": 0.45,
+    "Expressive": 0.65,
+    "Storytelling": 0.8,
+}
 
 
 def question_pause(text, settings, voice):
@@ -169,7 +186,9 @@ def paced(text, settings, voice="af_heart"):
     delay = question_pause(text, settings, voice)
     if delay:
         for row in rows:
-            row[0], found = re.subn(r"\?(?=\s|$)", f"? [pause {delay}]", row[0], count=1)
+            row[0], found = re.subn(
+                r"\?(?=\s|$)", f"? [pause {delay}]", row[0], count=1
+            )
             if found:
                 break
     return " ".join(

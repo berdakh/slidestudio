@@ -1,6 +1,7 @@
 """Academic tasks share the offline slide reader. Never apply an unreviewed answer."""
 
 TASKS = {
+    "Teaching opening": "Write one short spoken opening grounded in the notes. Use no fillers, greetings, new facts or stage directions. Return only that sentence.",
     "Explain the slide": "Explain the central idea and one consequence.",
     "Simplify": "Use everyday language. Explain technical terms for a first-year student.",
     "Graduate discussion": "Explain assumptions and limitations, then ask a research question.",

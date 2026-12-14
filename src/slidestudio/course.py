@@ -266,7 +266,17 @@ def build(
     used = []
     rebuilt = []
     for i, s in enumerate(d["slides"]):
-        key = fingerprint(s, d, [*settings, speech.PAUSES, speech.tail_frames(s, d)])
+        key = fingerprint(
+            s,
+            d,
+            [
+                *settings,
+                speech.PAUSES,
+                speech.tail_frames(s, d),
+                i if speech_settings.get("teaching") else None,
+                s.get("teaching_openings"),
+            ],
+        )
         s["build_key"] = key
         if cached.get(key):
             old, saved = cached[key].pop(0)
@@ -285,7 +295,12 @@ def build(
             used.append(i + 1)
             continue
         script = "" if redraft else s.get("notes", "")
-        page = dict(script=script, anchors=prod.regions(s))
+        page = dict(
+            script=script,
+            anchors=prod.regions(s),
+            index=i,
+            overrides=s.get("teaching_openings"),
+        )
         if not script.strip():
             page.update(authoring.snapshot(w, s, work / f"slide{i}.png"))
         pages.append(page)

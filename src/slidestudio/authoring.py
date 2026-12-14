@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
+    QPushButton,
     QDialogButtonBox,
     QFormLayout,
     QComboBox,
@@ -228,12 +229,108 @@ def pause_controls(settings):
     return controls
 
 
+def teaching_controls(current):
+    from .delivery import STYLES, FREQUENCIES
+
+    style = choice(list(STYLES))
+    style.setCurrentText(current.get("teaching", "Professional"))
+    style.setAccessibleName("Teaching style")
+    style.setToolTip(
+        "Add a short English opening without changing notes. Professional follows your script."
+    )
+    frequency = choice(list(FREQUENCIES))
+    frequency.setCurrentText(current.get("frequency", "Occasional"))
+    frequency.setAccessibleName("Opening frequency")
+    frequency.setToolTip(
+        "Occasional uses every second slide. Sparse uses every third slide. Both start on slide one."
+    )
+    return style, frequency
+
+
+def edit_opening(w, style, voice):
+    from . import delivery
+    from PySide6.QtWidgets import QMessageBox
+
+    if style == "Professional" or not voice.startswith(("a", "b")):
+        QMessageBox.information(
+            w,
+            "Teaching opening",
+            "Choose an English voice and a teaching style other than Professional.",
+        )
+        return
+    slide = w.s
+    script = slide.get("notes", "")
+    d, form_layout = form(w, f"{style} • Teaching opening")
+    d.resize(700, 430)
+    current = slide.get("teaching_openings", {})
+    suggested = delivery.opening(script, dict(teaching=style), voice, w.i)
+    field = QPlainTextEdit(current.get(style, suggested.partition(" [pause ")[0]))
+    field.setPlaceholderText("Leave blank to skip the opening on this slide.")
+    form_layout.addRow("Opening", field)
+    notes = QPlainTextEdit(script)
+    notes.setReadOnly(True)
+    form_layout.addRow("Original notes", notes)
+    label = QLabel(
+        "Review the opening before saving. Notes remain unchanged. Apply the selected style to hear it."
+    )
+    label.setWordWrap(True)
+    form_layout.addRow(label)
+    ask = QPushButton("Suggest with local Qwen3 VL")
+    ask.setAutoDefault(False)
+
+    def suggest():
+        with TemporaryDirectory() as tmp:
+            page = snapshot(w, slide, Path(tmp) / "slide.png")
+            page["notes"] = script
+            run(
+                w,
+                dict(
+                    mode="draft",
+                    task="Teaching opening",
+                    pages=[page],
+                    audience="university students",
+                    language="English",
+                    seconds=8,
+                    guidance=style,
+                ),
+                lambda drafts, _: field.setPlainText(drafts[0].strip()),
+            )
+
+    ask.clicked.connect(suggest)
+    form_layout.addRow(ask)
+    controls = buttons(d, "Save opening")
+    reset = controls.addButton("Use automatic", QDialogButtonBox.ResetRole)
+    reset.clicked.connect(lambda: d.done(2))
+    form_layout.addRow(controls)
+    while True:
+        result = d.exec()
+        if not result:
+            return
+        updated = dict(current)
+        if result == 2:
+            updated.pop(style, None)
+        else:
+            value = " ".join(field.toPlainText().split())
+            if delivery.HESITATION.search(value) or len(value) > 240 or "[" in value:
+                label.setText(
+                    "Use at most 240 characters without hesitation sounds or pause tags."
+                )
+                continue
+            updated[style] = value
+        w.before()
+        slide["teaching_openings"] = updated
+        w.refresh()
+        return
+
+
 def narration_style(current):
     from .speech import STYLES
 
     box = choice(list(STYLES))
     box.setCurrentText(current.get("style", "Professional"))
-    box.setToolTip("English narration adds only silence after the first question. Written pauses take priority.")
+    box.setToolTip(
+        "English narration adds only silence after the first question. Written pauses take priority."
+    )
     return box
 
 
@@ -247,6 +344,9 @@ def settings(w):
     speed.setSuffix(" ×")
     terms = QPlainTextEdit(current.get("terms", ""))
     terms.setPlaceholderText("EEG = E E G\nBCI = B C I\nHz = hertz")
+    teaching, frequency = teaching_controls(current)
+    f.addRow("Teaching style (English)", teaching)
+    f.addRow("Opening frequency", frequency)
     style = narration_style(current)
     f.addRow("Question pause style (English)", style)
     f.addRow("Speaking rate", speed)
@@ -271,6 +371,8 @@ def settings(w):
             speed=speed.value(),
             terms=terms.toPlainText(),
             style=style.currentText(),
+            teaching=teaching.currentText(),
+            frequency=frequency.currentText(),
             **{key: b.value() for key, b in pauses.items()},
         )
         w.refresh()

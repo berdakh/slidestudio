@@ -218,6 +218,11 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         script = page["script"]
         if not script.strip():
             script = next(drafts)
+        from .delivery import opening
+
+        intro = opening(
+            script, speech, voice, page.get("index", n - 1), page.get("overrides")
+        )
         plan = sentence_plan(script, speech)
         lines = [line for line, _ in plan]
         if not lines:
@@ -229,11 +234,23 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         question, delay = question_index(script, speech, voice)
         if old and "script" in old:
             previous, _ = question_index(old["script"], speech, voice)
-            if (question != previous and
-                any(j is not None and j != page["retake"] for j in (question, previous))):
+            if question != previous and any(
+                j is not None and j != page["retake"] for j in (question, previous)
+            ):
                 raise ValueError("Question pause moved. Produce this slide again.")
         with wave.open(str(folder / f"Voice-{n}.wav"), "wb") as f:
             f.setparams((1, 2, 24000, 0, "NONE", "NONE"))
+            if intro:
+                tmp = folder / "opening.wav"
+                narrate(
+                    intro,
+                    voice,
+                    tmp,
+                    speed=speech.get("speed", 1),
+                    terms=speech.get("terms", ""),
+                )
+                with wave.open(str(tmp), "rb") as source:
+                    f.writeframes(source.readframes(source.getnframes()))
             for i, line in enumerate(lines):
                 pause = plan[i][1]
                 if pause:
@@ -258,6 +275,7 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     )
                     prefs = dict(speech)
                     prefs.pop("style", None)
+                    prefs.pop("teaching", None)
                     if i == question:
                         spoken += f" [pause {delay}]"
                     if i == page.get("retake") and page.get("sentence_speed"):
@@ -266,7 +284,15 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     with wave.open(str(tmp), "rb") as source:
                         f.writeframes(source.readframes(source.getnframes()))
                 timings.append([start, f.getnframes()])
-        results.append(dict(script=script, times=timings, anchors=anchors, picks=picks))
+        results.append(
+            dict(
+                script=script,
+                times=timings,
+                anchors=anchors,
+                picks=picks,
+                opening=intro,
+            )
+        )
     return results
 
 
@@ -302,7 +328,10 @@ def decorate(s, clip, result, captions=True, reveal=True):
         subtitled=captions,
         revealed=reveal,
     )
-    for i, (line, (first, last)) in enumerate(zip(lines, times, strict=True)):
+    intervals = list(enumerate(zip(lines, times, strict=True)))
+    if result.get("opening") and times:
+        intervals.insert(0, (-1, (result["opening"], (0, times[0][0]))))
+    for i, (line, (first, last)) in intervals:
         a = round(first / 800)
         b = min(clip["length"], round(last / 800))
         if a >= b:
@@ -329,7 +358,7 @@ def decorate(s, clip, result, captions=True, reveal=True):
                             color="#ffffff",
                         )
                     )
-        if picks and picks[i] >= 0:
+        if i >= 0 and picks and picks[i] >= 0:
             label, _, _, x, y = anchors[picks[i]]
             dot = annotation(
                 "Laser", a, max(18, min(x - 22, 1900)), max(18, min(y, 1060))

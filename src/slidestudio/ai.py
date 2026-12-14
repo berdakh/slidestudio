@@ -74,10 +74,13 @@ def synthesizer():
     return Kokoro.from_session(session(root / "kokoro.onnx"), str(root / "voices.bin"))
 
 
-def narrate(text, voice, path, speed=1.0, terms="", **pauses):
+def narrate(text, voice, path, speed=1.0, terms="", index=0, overrides=None, **pauses):
     from .speech import parts, academic, paced
 
-    chunks = list(parts(paced(text, pauses, voice), terms))
+    from .delivery import opening
+
+    intro = opening(text, pauses, voice, index, overrides)
+    chunks = list(parts((intro + " " + paced(text, pauses, voice)).strip(), terms))
     model = synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"

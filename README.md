@@ -1,5 +1,23 @@
 # SlideStudio Professional 2.1.0 • Linux x86-64
 
+## Teaching styles
+
+Open **AI Studio → Voice & pronunciation**. Select the voice, teaching style and opening frequency, then choose **Preview voice**. Choose **Apply voice settings to editor** before generating a new take. Existing audio stays unchanged until you regenerate it.
+
+New projects default to **University Professor** with occasional openings on slides 1, 3, 5 and so on. Older projects without a teaching preference keep their original wording. The opening is separate from the notes and is included in produced script captions. Only English voices use teaching openings.
+
+| Style | Spoken introduction | Pause after opening |
+| --- | --- | --- |
+| Professional | No extra words | None |
+| University Professor | Points out a concept or distinction | 0.55 s |
+| Conversational | Invites the listener to consider an idea | 0.40 s |
+| Storytelling | Sets a scene | 0.70 s |
+| Interactive Tutor | Asks a reflection question | 2.50 s |
+
+**Every slide**, **Occasional**, **Sparse** and **Off** set automatic openings to every slide, every second slide, every third slide or none. To override an individual slide, use **Edit opening** in AI Studio. Save an empty opening to skip that slide or use **Use automatic** to reset it. **Off** disables custom openings too. Changes to the preview text are temporary.
+
+The default suggestions use local rules for equations, graphs, measurements and other contexts. **Suggest with local Qwen3 VL** uses the optional installed model. Review the wording before saving. Voice choice, pronunciation, question pauses and slide timing remain separate controls.
+
 ## Linux health and recovery
 
 On Pop!_OS 22.04 or Ubuntu 22.04, open **Help → System health and recovery** for editor memory use, queued exports, saved versions and recoverable drafts. The window refreshes counters every two seconds. Click **Refresh drafts** to rescan. **Copy system summary** copies only the counters, runtime versions and display backend shown above the buttons. No project text, paths or logs are copied. Nothing is uploaded.

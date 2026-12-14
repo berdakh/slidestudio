@@ -247,6 +247,7 @@ class Narrator(QWidget):
         self.w.toggle()
 
     def generate(self):
+        from .delivery import context
         w = self.w
         w.stop()
         script = w.s.get("notes", "")
@@ -271,6 +272,7 @@ class Narrator(QWidget):
                 speech=w.data.get("speech", {}),
                 voice=voice,
                 scripts=[script],
+                contexts=[context(w.data, w.s)],
             ),
             lambda _, folder: lecture.add_voices(w, [w.s], folder, voice),
         )

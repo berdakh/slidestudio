@@ -100,6 +100,13 @@ def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=
             script=results[j]["script"] if results else s["notes"],
             voice=voice,
         )
+        from .delivery import opening, context
+
+        obj["opening"] = (
+            results[j].get("opening", "")
+            if results
+            else opening(obj["script"], obj["speech"], voice, **context(w.data, s))
+        )
         clips.append(obj)
     if hasattr(w, "before"):
         w.before()
@@ -192,6 +199,8 @@ def narrate(w, batch=False):
     v, ok = QInputDialog.getItem(w, "Narration", "Voice", voices, 0, False)
     if not ok:
         return
+    from .delivery import context
+
     voice = v.split()[-1]
     run(
         w,
@@ -200,6 +209,7 @@ def narrate(w, batch=False):
             speech=w.data.get("speech", {}),
             voice=voice,
             scripts=[s["notes"] for s in targets],
+            contexts=[context(w.data, s) for s in targets],
         ),
         lambda _, folder: add_voices(w, targets, folder, voice),
     )

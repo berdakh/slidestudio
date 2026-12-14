@@ -223,6 +223,7 @@ def process(mode, folder, **args):
                 args["voice"],
                 folder / f"Voice-{i + 1}.wav",
                 **args.get("speech", {}),
+                **(args["contexts"][i] if "contexts" in args else {"index": i}),
             )
         return len(args["scripts"])
     if mode == "latex":

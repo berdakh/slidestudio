@@ -77,7 +77,11 @@ def render(
     with TemporaryDirectory() as tmp:
         pages = []
         for n, s in enumerate(slides):
-            page = dict(script=s.get("notes", ""), anchors=prod.regions(s))
+            from .delivery import context
+
+            page = dict(
+                script=s.get("notes", ""), anchors=prod.regions(s), **context(w.data, s)
+            )
             if not page["script"].strip():
                 page.update(authoring.snapshot(w, s, Path(tmp) / f"{n}.png"))
             if retake:
@@ -161,16 +165,26 @@ def build(w):
 
 
 def preview(w, voice=None, settings=None):
-    lines = prod.sentences(w.s.get("notes", ""))
+    from .delivery import context, opening
+
+    voice = voice or w.narrator.voice.currentText().split()[-1]
+    settings = dict(settings if settings is not None else w.data.get("speech", {}))
+    source = w.s.get("notes", "").strip() or "Welcome to today's lecture."
+    intro = opening(source, settings, voice, **context(w.data, w.s))
+    initial = (intro + "\n" + source).strip()
     text, ok = script_editor.edit(
         w,
         "Preview voice",
         "Sample speech",
-        lines[0] if lines else "Welcome to today's lecture.",
+        initial,
     )
     if not ok or not text.strip():
         return
-    voice = voice or w.narrator.voice.currentText().split()[-1]
+    if text == initial:
+        text = source
+        settings.update(context(w.data, w.s))
+    else:
+        settings.pop("teaching", None)
 
     def ready(_, folder):
         d, f = authoring.form(w, "Listen • " + voice)
@@ -196,7 +210,7 @@ def preview(w, voice=None, settings=None):
             mode="voice",
             text=text,
             voice=voice,
-            **(settings if settings is not None else w.data.get("speech", {})),
+            **settings,
         ),
         ready,
     )
@@ -244,7 +258,9 @@ def retake(w, rate=None):
     except Exception as e:
         return w.error(e)
     old = dict(
-        script=o["script"], path=str(w.root / w.data["assets"][o["asset"]]["path"]), times=o["times"]
+        script=o["script"],
+        path=str(w.root / w.data["assets"][o["asset"]]["path"]),
+        times=o["times"],
     )
     render(
         w,
