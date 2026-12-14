@@ -226,6 +226,8 @@ class StudioDialog(QDialog):
             None,
             button("Retake sentence", lambda: production_ui.retake(w)),
         )
+        self.narration_style = authoring.narration_style(w.data.get("speech", {}))
+        line(voice, QLabel("Question pause style (English)"), self.narration_style, None)
         self.extra = authoring.choice(["No additional edition"] + lecture.voices)
         line(voice, QLabel("Additional language edition"), self.extra, None)
         note = QLabel(
@@ -438,6 +440,7 @@ class StudioDialog(QDialog):
         return dict(
             terms=text,
             speed=self.speed.value(),
+            style=self.narration_style.currentText(),
             **{key: b.value() for key, b in self.pauses.items()},
         )
 

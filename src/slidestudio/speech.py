@@ -152,10 +152,26 @@ def spoken_point(line):
     return re.sub(r"^([•◦▪‣●*–—-])\s+", "", line)
 
 
-def paced(text, settings):
+# Styles change silence only. Never prepend words to the lecturer's script.
+STYLES = {"Professional": 0, "Conversational": 0.45, "Expressive": 0.65, "Storytelling": 0.8}
+
+
+def question_pause(text, settings, voice):
+    if not voice.startswith(("a", "b")) or re.search(CUE, text):
+        return 0
+    return STYLES.get(settings.get("style"), 0)
+
+
+def paced(text, settings, voice="af_heart"):
     rows = blocks(text, settings)
     if not rows:
         return text
+    delay = question_pause(text, settings, voice)
+    if delay:
+        for row in rows:
+            row[0], found = re.subn(r"\?(?=\s|$)", f"? [pause {delay}]", row[0], count=1)
+            if found:
+                break
     return " ".join(
         (f"[pause {pause:.4f}] " if pause else "") + spoken_point(line)
         for line, pause in rows

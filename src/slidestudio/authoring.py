@@ -228,6 +228,15 @@ def pause_controls(settings):
     return controls
 
 
+def narration_style(current):
+    from .speech import STYLES
+
+    box = choice(list(STYLES))
+    box.setCurrentText(current.get("style", "Professional"))
+    box.setToolTip("English narration adds only silence after the first question. Written pauses take priority.")
+    return box
+
+
 def settings(w):
     d, f = form(w, "Narrator studio  •  Project voice settings")
     current = w.data.get("speech", {})
@@ -238,6 +247,8 @@ def settings(w):
     speed.setSuffix(" ×")
     terms = QPlainTextEdit(current.get("terms", ""))
     terms.setPlaceholderText("EEG = E E G\nBCI = B C I\nHz = hertz")
+    style = narration_style(current)
+    f.addRow("Question pause style (English)", style)
     f.addRow("Speaking rate", speed)
     pauses = pause_controls(current)
     for field in pauses.values():
@@ -259,6 +270,7 @@ def settings(w):
         w.data["speech"] = dict(
             speed=speed.value(),
             terms=terms.toPlainText(),
+            style=style.currentText(),
             **{key: b.value() for key, b in pauses.items()},
         )
         w.refresh()

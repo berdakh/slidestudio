@@ -77,7 +77,7 @@ def synthesizer():
 def narrate(text, voice, path, speed=1.0, terms="", **pauses):
     from .speech import parts, academic, paced
 
-    chunks = list(parts(paced(text, pauses), terms))
+    chunks = list(parts(paced(text, pauses, voice), terms))
     model = synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"

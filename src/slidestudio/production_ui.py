@@ -244,7 +244,7 @@ def retake(w, rate=None):
     except Exception as e:
         return w.error(e)
     old = dict(
-        path=str(w.root / w.data["assets"][o["asset"]]["path"]), times=o["times"]
+        script=o["script"], path=str(w.root / w.data["assets"][o["asset"]]["path"]), times=o["times"]
     )
     render(
         w,

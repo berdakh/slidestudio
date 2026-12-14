@@ -193,6 +193,17 @@ def matching(lines, labels):
     return [int(np.argmax(row)) if max(row) > 0.18 else -1 for row in scores]
 
 
+def question_index(script, settings, voice):
+    from .speech import question_pause
+
+    delay = question_pause(script, settings, voice)
+    if delay:
+        for i, line in enumerate(sentences(script)):
+            if line.endswith("?"):
+                return i, delay
+    return None, 0
+
+
 def produce(folder, pages, voice, speech, focus=True, **options):
     from .ai import narrate
 
@@ -215,6 +226,12 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         picks = matching(lines, [a[0] for a in anchors]) if focus else []
         timings = []
         old = page.get("old")
+        question, delay = question_index(script, speech, voice)
+        if old and "script" in old:
+            previous, _ = question_index(old["script"], speech, voice)
+            if (question != previous and
+                any(j is not None and j != page["retake"] for j in (question, previous))):
+                raise ValueError("Question pause moved. Produce this slide again.")
         with wave.open(str(folder / f"Voice-{n}.wav"), "wb") as f:
             f.setparams((1, 2, 24000, 0, "NONE", "NONE"))
             for i, line in enumerate(lines):
@@ -240,6 +257,9 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                         else line
                     )
                     prefs = dict(speech)
+                    prefs.pop("style", None)
+                    if i == question:
+                        spoken += f" [pause {delay}]"
                     if i == page.get("retake") and page.get("sentence_speed"):
                         prefs["speed"] = page["sentence_speed"]
                     narrate(spoken, voice, tmp, **prefs)
