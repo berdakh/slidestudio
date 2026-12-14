@@ -524,6 +524,9 @@ class Editor(Window):
     def color(self, bg):
         if not bg and (not self.obj or self.obj["locked"]):
             return
+        if not bg and self.obj["kind"] in ("Rectangle", "Ellipse"):
+            from .shape_format import apply
+            return apply(self, "Shape Fill")
         c = QColorDialog.getColor(parent=self)
         if c.isValid():
             self.before()

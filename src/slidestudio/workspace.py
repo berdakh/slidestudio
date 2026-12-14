@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import clipboard_ui as clipboard
-from . import domain, media, slide_io
+from . import domain, media, shape_format, slide_io
 from . import persistence as db
 from .design import Tool, icon, lookup, short
 
@@ -136,7 +136,8 @@ CONTEXT = {
         ("Animation", "Set keyframe|Clip settings"),
     ],
     "Shape": [
-        ("Appearance", "Color|Copy style|Apply style"),
+        ("Appearance", "|".join(shape_format.ACTIONS)),
+        ("Style", "Copy style|Apply style"),
         ("Arrange", "Align|Raise|Lower|Properties"),
         ("Timing", "Clip settings|Set keyframe"),
     ],
@@ -324,6 +325,9 @@ def commands(w):
                 )
             }
 
+            if shape_format.supported(w.obj):
+                w.brush.update(shape_format.style(w.obj))
+
     def crop():
         value, ok = QInputDialog.getInt(
             w,
@@ -389,12 +393,19 @@ def commands(w):
     for name in ("Grid", "Rulers"):
         key = name.lower()
         items[name] = lambda k=key: overlay(w, k)
+    for name in shape_format.ACTIONS:
+        items[name] = lambda n=name: shape_format.apply(w, n)
     for name, fn in items.items():
         a = QAction(name, w)
         a.triggered.connect(lambda checked=False, f=fn: f())
         w.commands[name] = a
     lookup.update(
         {
+            "Shape Fill": "fill",
+            "No Fill": "empty",
+            "Outline Color": "box",
+            "No Outline": "noline",
+            "Line Width": "weight",
             "Cut": "split",
             "Copy": "copy",
             "Video slide": "video",
@@ -757,6 +768,12 @@ def sync(w):
     w.formatbar.sync()
     o = w.obj
     k = kind(o)
+    shape = shape_format.supported(o)
+    w.props.setRowVisible(w.shape_panel, shape)
+    for name in shape_format.ACTIONS:
+        w.commands[name].setEnabled(
+            shape and not o["locked"] and not (name == "No Outline" and o.get("no_fill"))
+        )
     if k != w.context_kind:
         actual = w.tools.currentIndex()
         previous = w.pages[w.context_kind]
@@ -824,6 +841,7 @@ def panels(w):
     w.selection_name = QLabel()
     w.selection_name.setObjectName("heading")
     w.props.insertRow(0, w.selection_name)
+    w.shape_panel = shape_format.inspector(w)
     w.inspector.currentChanged.connect(lambda: refresh(w))
     panel_switches(w)
     w.info = QLabel()

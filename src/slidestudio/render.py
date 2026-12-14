@@ -202,6 +202,18 @@ def paint(p, s, d, root, t, selected=-1, decoder=None):
                 crop = o.get("crop", 0) / 100
                 dx, dy = src.width() * crop, src.height() * crop
                 p.drawImage(r, im, src.adjusted(dx, dy, -dx, -dy))
+        elif o["kind"] in ("Rectangle", "Ellipse") and (
+            o.get("no_fill") or o.get("outline_width")
+        ):
+            width = o.get("outline_width") or 6
+            pen = QPen(QColor(o.get("outline_color", o["color"])), width)
+            pen.setJoinStyle(Qt.MiterJoin)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush if o.get("no_fill") else c)
+            if o["kind"] == "Ellipse":
+                p.drawEllipse(r)
+            else:
+                p.drawRect(r)
         elif o["kind"] == "Ellipse":
             p.setBrush(c)
             p.drawEllipse(r)

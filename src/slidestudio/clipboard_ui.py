@@ -268,6 +268,13 @@ def context(w, page, pos):
     else:
         o = w.obj
         if o:
+            from . import shape_format
+
+            if shape_format.supported(o):
+                menu.addSeparator()
+                for name in shape_format.ACTIONS:
+                    menu.addAction(w.commands[name])
+                menu.addSeparator()
             if o["kind"] == "Text" and not o["locked"]:
 
                 def edit():
