@@ -44,7 +44,15 @@ def project():
         title="New lecture",
         slides=[s],
         assets={},
-        speech={"teaching": DEFAULT},
+        narrator_voice="bm_george",
+        speech=dict(
+            speed=0.80,
+            teaching=DEFAULT,
+            frequency="Sparse",
+            slide_pause=1.50,
+            paragraph_pause=0.80,
+            point_pause=0.60,
+        ),
     )
 
 

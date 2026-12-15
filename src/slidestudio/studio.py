@@ -316,6 +316,8 @@ class Studio(Editor):
             self.decoder.clear()
             self.peaks.clear()
             image.clear()
+        if hasattr(self, "narrator"):
+            self.narrator.select_project_voice(d)
         super().reset(d, root, saved)
 
     def closeEvent(self, e):

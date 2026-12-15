@@ -82,7 +82,7 @@ def test_panel_voice(win, qtbot):
         if b.text() == "Generate narration"
     )
     qtbot.mouseClick(button, Qt.LeftButton)
-    assert win.obj["narration"] and win.obj["voice"] == "af_heart"
+    assert win.obj["narration"] and win.obj["voice"] == "bm_george"
     assert (win.root / win.data["assets"][win.obj["asset"]]["path"]).is_file()
     win.narrator.script.setPlainText("Changed")
     assert "outdated" in win.narrator.stats.text()

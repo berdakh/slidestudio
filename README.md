@@ -36,7 +36,7 @@ Use **Draw → Pen** or **Highlighter** on the slide. Choose color and width for
 
 Open **AI Studio → Voice & pronunciation**. Select the voice, teaching style and opening frequency, then choose **Preview voice**. Choose **Apply voice settings to editor** before generating a new take. Existing audio stays unchanged until you regenerate it.
 
-New projects default to **University Professor** with occasional openings on slides 1, 3, 5 and so on. Older projects without a teaching preference keep their original wording. The opening is separate from the notes and is included in produced script captions. Only English voices use teaching openings.
+New projects default to **George** (UK English) at **0.80×**, with **University Professor** and **Sparse** openings on slides 1, 4, 7 and so on. Older projects without a teaching preference keep their original wording. The opening is separate from the notes and is included in produced script captions. Only English voices use teaching openings.
 
 | Style | Spoken introduction | Pause after opening |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Open **Help → Tutorial and command guide** (Shift+F1) for 12 short lessons. Se
 
 **Question pause style (English)** changes silence only. Professional follows your script. Conversational, Expressive and Storytelling add 0.45, 0.65 or 0.80 seconds after the first question. Written pauses take priority. Regenerate existing narration to replace earlier audio.
 
-In **Narrate → Voice** (Voice settings), set pauses for the current project. The defaults are 0.90 seconds between slides, 0.60 before a new paragraph and 0.35 before a bullet or numbered point. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
+In **Narrate → Voice** (Voice settings), set pauses for the current project. New projects start with 1.50 seconds between slides, 0.80 before a new paragraph and 0.60 before a bullet or numbered point. Existing projects without saved pause settings use 0.90, 0.60 and 0.35 seconds respectively. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
 
 Open a PowerPoint file as **Rendered pages** for the closest visual match using LibreOffice. Choose **Editable objects** for simpler shapes, text and pictures. The importer reads slide and inherited solid backgrounds and transparent shapes. Complex artwork, gradients and font substitutions can still differ. Open a fresh copy to reimport an older project without losing existing edits.
 
