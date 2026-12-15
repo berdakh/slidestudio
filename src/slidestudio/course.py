@@ -54,6 +54,7 @@ def fingerprint(s, data, settings):
             s.get("dip"),
             s.get("frames"),
             layers,
+            *(["Fade white"] if s.get("dip") and s.get("dip_color") == "white" else []),
         ]
     )
 

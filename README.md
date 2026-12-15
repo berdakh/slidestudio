@@ -411,6 +411,7 @@ The **Timeline** menu and track context menu expose additional actions. Select a
 * **Set keyframe** stores x, y, width, height, rotation and opacity. Move the playhead, edit Properties and store another key to interpolate. Clear keys removes the animation. Use Slide fade for a fade through black on both edges of the current slide. There is no overlap between neighboring slides.
 * **Speed** creates a separate media copy of the selected trim at 0.5×, 0.75×, 1.25×, 1.5× or 2×. It leaves the original file intact. Unlink first. Freeze inserts a still overlay for up to three seconds while underlying audio continues.
 * **Play through** previews from the beginning of the selected slide through the last slide. Preview may pause briefly at boundaries. Final MP4 export uses one continuous render.
+* **Animate → Transitions → Slide fade** offers None, Fade black or Fade white. Set the duration in frames per edge at 30 fps. **Preview** plays the fade at the start and end of the selected slide so you can review it before applying the change.
 ## Working in Professional
 
 * **Home and Insert** provide project, slide and canvas tools. Select Properties to edit layer geometry. The Home, Insert, Narrate, Record, Edit, Animate, Review and Publish ribbon tabs keep the slide and playhead visible.

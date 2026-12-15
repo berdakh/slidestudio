@@ -3,7 +3,14 @@ import subprocess
 import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QImage, QPainter
-from PySide6.QtWidgets import QApplication, QLineEdit, QPushButton
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSpinBox,
+)
 
 from slidestudio import audio_review as audio
 from slidestudio import diagram_assistant as diagrams
@@ -204,3 +211,55 @@ def test_magnifier_single_fade(w):
     with QPainter(im) as painter:
         render.paint(painter, w.s, w.data, w.root, 5)
     assert im.pixelColor(960, 540) == im.pixelColor(50, 50)
+
+
+def test_fade_white_dialog_and_render(w, tmp_path):
+    from slidestudio.export import step
+
+    w.s.update(frames=30, bg="#406080", layers=[], dip=8)
+    shown = {}
+
+    def adjust():
+        dialog = QApplication.activeModalWidget()
+        try:
+            effect = dialog.findChild(QComboBox)
+            duration = dialog.findChild(QSpinBox)
+            shown["original"] = (effect.currentText(), duration.value())
+            effect.setCurrentText("Fade white")
+            duration.setValue(10)
+            preview = next(
+                b for b in dialog.findChildren(QPushButton) if b.text() == "Preview"
+            )
+            preview.click()
+            picture = next(
+                label
+                for label in dialog.findChildren(QLabel)
+                if label.accessibleName() == "Slide transition preview"
+            )
+            shown["preview"] = picture.pixmap().toImage().pixelColor(0, 0).name()
+            shown["before_accept"] = w.s.get("dip_color")
+        finally:
+            dialog.accept()
+
+    QTimer.singleShot(0, adjust)
+    w.commands["Slide fade"].trigger()
+    assert shown == {
+        "original": ("Fade black", 8),
+        "preview": "#ffffff",
+        "before_accept": None,
+    }
+    assert w.s["dip"] == 10
+    assert step(w.data) == 1
+    path = tmp_path / "manifest.json"
+    db.write(path, w.data)
+    data = db.read(path)
+    slide = data["slides"][0]
+    assert slide["dip_color"] == "white"
+    image = QImage(1920, 1080, QImage.Format_RGB32)
+    for frame, expected in [(0, "#ffffff"), (10, "#406080"), (29, "#ffffff")]:
+        with QPainter(image) as painter:
+            render.paint(painter, slide, data, w.root, frame)
+        assert image.pixelColor(0, 0).name() == expected
+
+    w.history(False)
+    assert w.s["dip"] == 8 and "dip_color" not in w.s
