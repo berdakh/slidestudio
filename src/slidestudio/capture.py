@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QMessageBox,
+    QWidget,
 )
 from PySide6.QtCore import QTimer
 
@@ -271,11 +272,14 @@ class Recorder(QDialog):
         self.state = "idle"
         self.elapsed = 0
         self.base = w.t
+        self.prompt_window = None
+        self.display_labels = []
+        self.display_timer = QTimer(self)
+        self.display_timer.setSingleShot(True)
+        self.display_timer.timeout.connect(self.hide_display_labels)
         self.setWindowTitle("SlideStudio • Recording studio")
         self.resize(850, 530)
         if getattr(self, "teaching", False):
-            from PySide6.QtWidgets import QWidget
-
             self.settings_holder = QWidget(self)
             self.settings_holder.hide()
             outer = QVBoxLayout(self.settings_holder)
@@ -313,6 +317,19 @@ class Recorder(QDialog):
                     dict(Audio="Microphone", System="System audio").get(k, k), box
                 )
             self.boxes[k] = box
+        if not voice_only:
+            identify = QPushButton("Identify displays")
+            identify.setAutoDefault(False)
+            identify.setToolTip("Show the numbers used in Screen and Audience display")
+            identify.clicked.connect(self.identify_displays)
+            form.addRow(identify)
+            tip = QLabel(
+                "Screen records a display. System audio records sound played by your "
+                "computer. For voice only, choose a microphone and leave the other inputs off."
+            )
+            tip.setWordWrap(True)
+            tip.setMaximumWidth(320)
+            form.addRow(tip)
         self.corner = QComboBox()
         self.corner.addItems(["Bottom right", "Bottom left", "Top right", "Top left"])
         form.addRow("Camera position", self.corner)
@@ -349,12 +366,49 @@ class Recorder(QDialog):
         self.update_processing()
         right = QVBoxLayout()
         columns.addLayout(right, 1)
-        right.addWidget(QLabel("TELEPROMPTER   /   " + w.s["title"][:38]))
+        self.prompt_dock = QWidget()
+        self.prompt_dock_layout = QVBoxLayout(self.prompt_dock)
+        self.prompt_dock_layout.setContentsMargins(0, 0, 0, 0)
+        self.prompt_panel = QWidget()
+        prompt_layout = QVBoxLayout(self.prompt_panel)
+        prompt_layout.setContentsMargins(0, 0, 0, 0)
+        prompt_layout.addWidget(QLabel("TELEPROMPTER   /   " + w.s["title"][:38]))
         self.prompt = QTextEdit()
         self.prompt.setPlainText(w.s.get("notes", ""))
         self.prompt.setPlaceholderText("No script. Enter temporary cue notes here.")
-        self.prompt.setStyleSheet("font-size:21px;padding:10px")
-        right.addWidget(self.prompt, 1)
+        self.prompt.setAccessibleName("Teleprompter notes")
+        prompt_layout.addWidget(self.prompt, 1)
+        prompt_controls = QFormLayout()
+        self.prompt_size = QSpinBox()
+        self.prompt_size.setRange(16, 96)
+        self.prompt_size.setSuffix(" px")
+        self.prompt_size.setAccessibleName("Teleprompter text size")
+        self.prompt_size.setValue(
+            w.workspace.value("teleprompter/textSize", 21, type=int)
+        )
+        self.prompt_size.valueChanged.connect(self.set_prompt_size)
+        self.apply_prompt_size(self.prompt_size.value())
+        prompt_controls.addRow("Text size", self.prompt_size)
+        self.speed = QSpinBox()
+        self.speed.setRange(0, 180)
+        self.speed.setValue(120)
+        self.speed.setSuffix(" words/min")
+        self.speed.setSpecialValueText("Manual")
+        self.speed.setAccessibleName("Teleprompter scroll speed")
+        prompt_controls.addRow("Scroll speed", self.speed)
+        prompt_layout.addLayout(prompt_controls)
+        prompt_tip = QLabel("Set scroll speed to Manual to read at your own pace.")
+        prompt_tip.setWordWrap(True)
+        prompt_layout.addWidget(prompt_tip)
+        self.prompt_dock_layout.addWidget(self.prompt_panel)
+        right.addWidget(self.prompt_dock, 1)
+        self.prompt_button = QPushButton("Open teleprompter window")
+        self.prompt_button.setAutoDefault(False)
+        self.prompt_button.setToolTip(
+            "Open a resizable window you can move to another display"
+        )
+        self.prompt_button.clicked.connect(self.open_teleprompter)
+        right.addWidget(self.prompt_button)
         from .ink import Pad
 
         self.pad = Pad(self)
@@ -378,11 +432,6 @@ class Recorder(QDialog):
         ink_options.setToolTip("Eraser, pen pressure, ink color and width")
         tools.addWidget(ink_options)
         right.addLayout(tools)
-        self.speed = QSpinBox()
-        self.speed.setRange(0, 180)
-        self.speed.setValue(120)
-        self.speed.setSuffix(" words/min • 0 for manual")
-        right.addWidget(self.speed)
         self.notice = QLabel(
             "Screen recording includes visible controls. Move this panel to another monitor or select a window. Pause saves a segment."
         )
@@ -434,6 +483,74 @@ class Recorder(QDialog):
             self.startButton.setEnabled(bool(options["Audio"]))
             self.retake.hide()
 
+    def apply_prompt_size(self, size):
+        self.prompt.setStyleSheet(f"font-size:{size}px;padding:10px")
+
+    def set_prompt_size(self, size):
+        self.apply_prompt_size(size)
+        self.w.workspace.setValue("teleprompter/textSize", size)
+
+    def open_teleprompter(self):
+        if self.prompt_window is None:
+            window = self.prompt_window = QDialog(
+                self, Qt.Window | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint
+            )
+            window.setWindowTitle("SlideStudio • Teleprompter")
+            window.resize(540, 690)
+            QVBoxLayout(window)
+            window.finished.connect(self.dock_teleprompter)
+        window = self.prompt_window
+        window.layout().addWidget(self.prompt_panel)
+        self.prompt_panel.show()
+        self.prompt_dock.hide()
+        self.prompt_button.setText("Show teleprompter window")
+        if window.isMinimized():
+            window.showNormal()
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def dock_teleprompter(self):
+        self.prompt_dock_layout.addWidget(self.prompt_panel)
+        self.prompt_panel.show()
+        self.prompt_dock.show()
+        self.prompt_button.setText("Open teleprompter window")
+
+    def identify_displays(self):
+        self.hide_display_labels()
+        for number, screen in enumerate(x11.ordered_screens(self.w), 1):
+            overlay = QWidget(
+                self,
+                Qt.Tool
+                | Qt.FramelessWindowHint
+                | Qt.WindowStaysOnTopHint
+                | Qt.WindowTransparentForInput
+                | Qt.WindowDoesNotAcceptFocus,
+            )
+            overlay.setAttribute(Qt.WA_TranslucentBackground)
+            overlay.setAttribute(Qt.WA_ShowWithoutActivating)
+            layout = QVBoxLayout(overlay)
+            badge = QLabel(f"{number}\n{screen.name()}")
+            badge.setAlignment(Qt.AlignCenter)
+            badge.setStyleSheet(
+                "background:#18283c;color:white;border:3px solid white;"
+                "border-radius:18px;padding:18px 42px;font-size:54px;font-weight:bold"
+            )
+            layout.addWidget(badge, alignment=Qt.AlignCenter)
+            overlay.winId()
+            overlay.windowHandle().setScreen(screen)
+            overlay.setGeometry(screen.geometry())
+            overlay.showFullScreen()
+            self.display_labels.append(overlay)
+        self.display_timer.start(3000)
+
+    def hide_display_labels(self):
+        self.display_timer.stop()
+        for overlay in self.display_labels:
+            overlay.close()
+            overlay.deleteLater()
+        self.display_labels.clear()
+
     def update_processing(self):
         prefs = Processing.load(self.w.workspace)
         active = []
@@ -466,6 +583,7 @@ class Recorder(QDialog):
         dialog.deleteLater()
 
     def start(self):
+        self.hide_display_labels()
         if self.state not in ("idle", "paused"):
             return
         self.choices = {
@@ -659,6 +777,9 @@ class Recorder(QDialog):
                 )
 
     def done(self, result):
+        if self.prompt_window is not None:
+            self.prompt_window.close()
+        self.hide_display_labels()
         if getattr(self, "audience", None):
             self.audience.close()
         self.timer.stop()
@@ -771,13 +892,13 @@ def check_wayland(w):
 
 def audience(panel):
     """Mirror only the presentation surface. Notes and controls stay private."""
-    from PySide6.QtWidgets import QApplication, QInputDialog
+    from PySide6.QtWidgets import QInputDialog
     from .ink import Pad
 
     if getattr(panel, "audience", None) and panel.audience.isVisible():
         panel.audience.close()
         return
-    screens = QApplication.screens()
+    screens = x11.ordered_screens(panel.w)
     names = [
         f"{n + 1}   {s.name()}   {s.size().width()}×{s.size().height()}"
         for n, s in enumerate(screens)
