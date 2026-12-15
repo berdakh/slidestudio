@@ -1,7 +1,7 @@
 """Local lecture production, review and course queue."""
 
 from pathlib import Path
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QTimer, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDialog,
@@ -334,6 +334,18 @@ class StudioDialog(QDialog):
             None,
         )
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Selecting a row during construction can enter Qt's tree layout before
+        # the dialog and header are ready.
+        QTimer.singleShot(0, self.tree, self.select_first_lecture)
+
+    def select_first_lecture(self):
+        if self.tree.isVisible() and self.tree.currentItem() is None:
+            item = self.tree.topLevelItem(0)
+            if item is not None:
+                self.tree.setCurrentItem(item)
+
     def add(self, path):
         if any(
             self.tree.topLevelItem(i).data(0, Qt.UserRole) == path
@@ -350,7 +362,6 @@ class StudioDialog(QDialog):
             )
         )
         item = QTreeWidgetItem(
-            self.tree,
             [
                 name or "Untitled",
                 "Open editor" if path is None else Path(path).suffix[1:].upper(),
@@ -359,7 +370,9 @@ class StudioDialog(QDialog):
         )
         item.setData(0, Qt.UserRole, path)
         item.setToolTip(0, path or "Uses the current unsaved edits")
-        self.tree.setCurrentItem(item)
+        self.tree.addTopLevelItem(item)
+        if self.tree.isVisible():
+            self.tree.setCurrentItem(item)
         self.summary.setText(
             "Each edition gets a new folder. Review generated scripts and captions before sharing."
         )
@@ -378,7 +391,7 @@ class StudioDialog(QDialog):
             and not self.w.dirty
             and not self.w.saved
         ):
-            self.remove()
+            self.tree.takeTopLevelItem(0)
         for path in paths:
             self.add(path)
 

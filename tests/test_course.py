@@ -2,6 +2,8 @@ from pathlib import Path
 import os, wave
 from copy import deepcopy
 import pytest
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QTreeWidget
 from slidestudio import course, domain, persistence as db, ai_studio, production as prod
 from slidestudio.studio import Studio
 
@@ -35,6 +37,38 @@ def test_queue(ui, tmp_path):
     assert ui.settings()["terms"].count("EEG =") == 1
     ui.apply()
     assert "BCI" in ui.w.data["speech"]["terms"]
+
+
+@pytest.mark.parametrize("command", ["AI Studio", "Lecture Director"])
+def test_open_course_from_editor(qtbot, monkeypatch, tmp_path, command):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    w = Studio()
+    qtbot.addWidget(w)
+    w.show()
+    selection_visibility = []
+    select = QTreeWidget.setCurrentItem
+
+    def record_selection(tree, item):
+        selection_visibility.append(tree.isVisible())
+        if tree.isVisible():
+            select(tree, item)
+
+    monkeypatch.setattr(QTreeWidget, "setCurrentItem", record_selection)
+    opened = []
+
+    def inspect():
+        dialog = QApplication.activeModalWidget()
+        if isinstance(dialog, ai_studio.StudioDialog):
+            row = dialog.tree.currentItem()
+            if row is not None:
+                opened.append((row.text(1), dialog.moodle.isChecked()))
+            dialog.reject()
+
+    QTimer.singleShot(80, inspect)
+    w.commands[command].trigger()
+    assert selection_visibility == [True]
+    assert opened == [("Open editor", command == "Lecture Director")]
 
 
 def test_preview(ui, monkeypatch):
