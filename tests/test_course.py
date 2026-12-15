@@ -55,7 +55,7 @@ def test_secondary(ui, monkeypatch):
     ui.extra.setCurrentIndex(6)
     ui.build()
     assert (
-        seen[0]["voices"] == ["af_heart", "ef_dora"] and seen[0]["captions"] == "script"
+        seen[0]["voices"] == ["bm_george", "ef_dora"] and seen[0]["captions"] == "script"
     )
 
 

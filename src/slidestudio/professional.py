@@ -177,6 +177,7 @@ class Narrator(QWidget):
         layout.addWidget(self.stats)
         self.voice = QComboBox()
         self.voice.addItems(lecture.voices)
+        self.select_project_voice(w.data)
         from . import capture
         layout.addWidget(self.voice)
         for label, fn in [
@@ -193,6 +194,14 @@ class Narrator(QWidget):
             b.clicked.connect(lambda checked=False, f=fn: f())
             layout.addWidget(b)
         self.sync()
+
+    def select_project_voice(self, data):
+        voice = data.get("narrator_voice", "af_heart")
+        index = next(
+            (i for i, label in enumerate(lecture.voices) if label.split()[-1] == voice),
+            0,
+        )
+        self.voice.setCurrentIndex(index)
 
     def sync(self):
         self.group = False

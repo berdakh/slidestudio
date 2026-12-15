@@ -55,7 +55,7 @@ def test_context_frequency_and_legacy(tmp_path):
     assert not delivery.opening(SOURCE, prefs, "ef_dora")
     assert not delivery.opening(SOURCE, dict(prefs, frequency="Off"), "af_sky")
     openings = [delivery.opening(SOURCE, prefs, "af_sky", i) for i in range(6)]
-    assert len(set(openings[::2])) == 3 and not any(openings[1::2])
+    assert [i for i, opening in enumerate(openings) if opening] == [0, 3]
     assert "variables" in delivery.opening("Consideration of x = y.", prefs, "af_sky")
     assert "figure" in delivery.opening("This chart shows a curve.", prefs, "af_sky")
     assert (
@@ -88,7 +88,16 @@ def test_custom_opening(qtbot, monkeypatch, tmp_path):
     w.s["notes"] = SOURCE
     d = ai_studio.StudioDialog(w)
     qtbot.addWidget(d)
+    assert w.narrator.voice.currentText().endswith("bm_george")
+    assert d.voice.currentText().endswith("bm_george")
+    assert d.speed.value() == 0.80
     assert d.teaching.currentText() == delivery.DEFAULT
+    assert d.frequency.currentText() == "Sparse"
+    assert {key: field.value() for key, field in d.pauses.items()} == {
+        "slide_pause": 1.50,
+        "paragraph_pause": 0.80,
+        "point_pause": 0.60,
+    }
     d.teaching.setCurrentText("Interactive Tutor")
     d.frequency.setCurrentText("Every slide")
     d.apply()
@@ -111,6 +120,22 @@ def test_custom_opening(qtbot, monkeypatch, tmp_path):
         == "Can you predict the change? [pause 2.5]"
     )
     assert w.data["speech"]["frequency"] == "Every slide"
+
+
+def test_voice_on_project_reset(qtbot, tmp_path):
+    from slidestudio.studio import Studio
+
+    w = Studio()
+    qtbot.addWidget(w)
+    legacy = domain.project()
+    del legacy["narrator_voice"]
+    legacy["speech"] = {"speed": 1.15, "point_pause": 0.25}
+    w.reset(legacy, tmp_path / "legacy", False)
+    assert w.narrator.voice.currentText().endswith("af_heart")
+    assert w.data["speech"] == {"speed": 1.15, "point_pause": 0.25}
+
+    w.reset(domain.project(), tmp_path / "new", False)
+    assert w.narrator.voice.currentText().endswith("bm_george")
 
 
 def test_edited_opening_and_retake(tmp_path, monkeypatch):

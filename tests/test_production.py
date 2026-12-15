@@ -288,7 +288,7 @@ def test_production_button(w, monkeypatch, tmp_path):
     w.commands["Produce lecture"].trigger()
     assert calls[0][1:] == (
         w.slides,
-        "af_heart",
+        "bm_george",
         True,
         True,
         True,
