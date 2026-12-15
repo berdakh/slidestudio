@@ -1,0 +1,237 @@
+"""Live, manually advanced slide presentation with private speaker notes."""
+
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QPainter, QShortcut
+from PySide6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import media, x11
+from .render import paint
+
+
+class SlideSurface(QWidget):
+    def __init__(self, session, name):
+        super().__init__()
+        self.session = session
+        self.slide = None
+        self.setAccessibleName(name)
+        self.setMinimumSize(160, 90)
+
+    def show_slide(self, slide):
+        self.slide = slide
+        self.update()
+
+    def paintEvent(self, event):
+        with QPainter(self) as painter:
+            painter.fillRect(self.rect(), Qt.black)
+            if self.slide is None:
+                return
+            scale = min(self.width() / 1920, self.height() / 1080)
+            painter.translate(
+                (self.width() - 1920 * scale) / 2,
+                (self.height() - 1080 * scale) / 2,
+            )
+            painter.scale(scale, scale)
+            paint(
+                painter,
+                dict(self.slide, dip=0),
+                self.session.editor.data,
+                self.session.editor.root,
+                0,
+                decoder=self.session.decoder,
+            )
+
+
+class Presentation(QDialog):
+    def __init__(self, editor, slides, start, screen):
+        super().__init__(editor)
+        self.editor = editor
+        self.slides = slides
+        self.index = start
+        self.screen_target = screen
+        self.decoder = media.Decoder()
+        self.blanked = False
+        self.stage = None
+        self.setWindowTitle("SlideStudio • Present")
+        self.audience = SlideSurface(self, "Audience slide")
+        self.audience.setCursor(Qt.BlankCursor)
+        if screen != editor.screen():
+            self.stage = QDialog(self, Qt.Window)
+            self.stage.setWindowTitle("SlideStudio • Audience")
+            stage_layout = QVBoxLayout(self.stage)
+            stage_layout.setContentsMargins(0, 0, 0, 0)
+            stage_layout.addWidget(self.audience)
+            self.stage.finished.connect(self.reject)
+            self.finished.connect(self.stage.hide)
+            self.bind_keys(self.stage)
+            self.build_controls()
+        else:
+            layout = QVBoxLayout(self)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(self.audience)
+        self.bind_keys(self)
+        self.finished.connect(self.decoder.clear)
+        self.refresh()
+
+    def build_controls(self):
+        self.resize(940, 690)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        header = QHBoxLayout()
+        self.position = QLabel()
+        header.addWidget(self.position, 1)
+        self.elapsed = QLabel("00:00")
+        header.addWidget(self.elapsed)
+        layout.addLayout(header)
+
+        split = QSplitter(Qt.Horizontal)
+        previews = QWidget()
+        column = QVBoxLayout(previews)
+        column.setContentsMargins(0, 0, 0, 0)
+        self.current = SlideSurface(self, "Current slide preview")
+        self.next_slide = SlideSurface(self, "Next slide preview")
+        column.addWidget(QLabel("Current slide"))
+        column.addWidget(self.current, 2)
+        self.next_label = QLabel("Next slide")
+        column.addWidget(self.next_label)
+        column.addWidget(self.next_slide, 1)
+        split.addWidget(previews)
+
+        notes_panel = QWidget()
+        notes_layout = QVBoxLayout(notes_panel)
+        notes_layout.setContentsMargins(12, 0, 0, 0)
+        notes_layout.addWidget(QLabel("Speaker notes"))
+        self.notes = QPlainTextEdit()
+        self.notes.setAccessibleName("Speaker notes")
+        self.notes.setReadOnly(True)
+        self.notes.setPlaceholderText("No speaker notes for this slide.")
+        self.notes.setStyleSheet("font-size: 22px;")
+        notes_layout.addWidget(self.notes)
+        split.addWidget(notes_panel)
+        split.setSizes([540, 360])
+        layout.addWidget(split, 1)
+
+        controls = QHBoxLayout()
+        self.previous = QPushButton("Previous")
+        self.following = QPushButton("Next")
+        self.blank = QPushButton("Black screen")
+        self.blank.setCheckable(True)
+        stop = QPushButton("End show")
+        self.previous.clicked.connect(lambda: self.move(-1))
+        self.following.clicked.connect(lambda: self.move(1))
+        self.blank.toggled.connect(self.set_blanked)
+        stop.clicked.connect(self.reject)
+        for button in (self.previous, self.following, self.blank, stop):
+            button.setAutoDefault(False)
+            controls.addWidget(button)
+        layout.addLayout(controls)
+        self.clock = QElapsedTimer()
+        self.clock.start()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.update_elapsed)
+        self.timer.start(1000)
+        self.finished.connect(self.timer.stop)
+
+    def update_elapsed(self):
+        seconds = self.clock.elapsed() // 1000
+        minutes, seconds = divmod(seconds, 60)
+        self.elapsed.setText(f"{minutes:02d}:{seconds:02d}")
+
+    def bind_keys(self, window):
+        for keys, callback in [
+            (("Right", "Down", "PgDown", "Space"), lambda: self.move(1)),
+            (("Left", "Up", "PgUp"), lambda: self.move(-1)),
+            (("Home",), lambda: self.go_to(0)),
+            (("End",), lambda: self.go_to(len(self.slides) - 1)),
+            (("B",), self.toggle_black),
+        ]:
+            for key in keys:
+                shortcut = QShortcut(QKeySequence(key), window, activated=callback)
+                shortcut.setAutoRepeat(False)
+
+    def move(self, offset):
+        self.go_to(self.index + offset)
+
+    def go_to(self, index):
+        index = max(0, min(index, len(self.slides) - 1))
+        if index != self.index:
+            self.index = index
+            self.refresh()
+
+    def toggle_black(self):
+        if self.stage:
+            self.blank.toggle()
+        else:
+            self.set_blanked(not self.blanked)
+
+    def set_blanked(self, blanked):
+        self.blanked = blanked
+        self.audience.show_slide(None if blanked else self.slides[self.index])
+
+    def refresh(self):
+        slide = self.slides[self.index]
+        self.audience.show_slide(None if self.blanked else slide)
+        if self.stage:
+            next_index = self.index + 1
+            has_next = next_index < len(self.slides)
+            self.current.show_slide(slide)
+            self.next_slide.show_slide(self.slides[next_index] if has_next else None)
+            self.next_label.setText("Next slide" if has_next else "End of deck")
+            self.notes.setPlainText(slide.get("notes", ""))
+            self.position.setText(f"Slide {self.index + 1} of {len(self.slides)}")
+            self.previous.setEnabled(self.index > 0)
+            self.following.setEnabled(has_next)
+
+    def prepare_audience(self):
+        window = self.stage or self
+        window.winId()
+        window.windowHandle().setScreen(self.screen_target)
+        window.setGeometry(self.screen_target.geometry())
+        if self.stage:
+            window.showFullScreen()
+            self.raise_()
+            self.activateWindow()
+        else:
+            window.setWindowState(window.windowState() | Qt.WindowFullScreen)
+
+
+def present(editor, from_start=False):
+    indices = [i for i, slide in enumerate(editor.slides) if not slide.get("omit")]
+    if not indices:
+        return editor.error("There are no visible slides to present.")
+    editor.stop()
+    screens = x11.ordered_screens(editor)
+    screen = screens[0]
+    if len(screens) > 1:
+        labels = [
+            f"{i}  {item.name()}  {item.size().width()} × {item.size().height()}"
+            for i, item in enumerate(screens, 1)
+        ]
+        label, ok = QInputDialog.getItem(
+            editor, "Present slides", "Audience display", labels, 1, False
+        )
+        if not ok:
+            return
+        screen = screens[labels.index(label)]
+    start = 0
+    if not from_start:
+        start = next(
+            (position for position, index in enumerate(indices) if index >= editor.i),
+            len(indices) - 1,
+        )
+    session = Presentation(editor, [editor.slides[i] for i in indices], start, screen)
+    if session.stage:
+        QTimer.singleShot(0, session, session.prepare_audience)
+    else:
+        session.prepare_audience()
+    session.exec()
+    session.deleteLater()

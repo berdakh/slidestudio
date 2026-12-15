@@ -33,6 +33,7 @@ from .design import Tool, icon, lookup, short
 # Groups are lists of existing command names, shared with menus and command search.
 PAGES = {
     "Home": [
+        ("Slide show", "Open deck|Present"),
         ("Clipboard", "Paste|Cut|Copy"),
         ("Slides", "New slide|Layout|Duplicate|↑|↓"),
         ("Insert", "Text|Image|Video slide"),
@@ -100,6 +101,7 @@ PAGES = {
         ("Offline", "Models"),
     ],
     "View": [
+        ("Slide show", "Present from start|Present"),
         (
             "Workspace",
             "Presentation|Video editing|Narration|Recording|Scientific|AI production",

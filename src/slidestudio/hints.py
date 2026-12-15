@@ -256,6 +256,8 @@ describe(
 describe("Clear keys", "Remove keyframes from the selected layer.")
 describe("Slide fade", "Fade the slide at its boundaries.")
 describe("Crossfade", "Blend overlapping clips for a smoother transition.")
+describe("Present", "Show slides from the current slide with private speaker notes on a separate display.")
+describe("Present from start", "Start a live slide show from the first visible slide.")
 describe("Quality check", "Find potential project issues before you export.")
 describe("Instructor drafts", "Prepare teaching materials for instructor review.")
 describe("Chapters", "Review lecture sections and chapter markers.")
