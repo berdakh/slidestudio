@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog, QPlainTextEdit
 
@@ -55,8 +55,16 @@ def test_presenter_notes_are_private(deck, monkeypatch):
     screens = ordered_screens(deck)
     if len(screens) < 2:
         pytest.skip("Presenter privacy check needs a second display")
+    portrait = next(
+        (s for s in screens if s.geometry().height() > s.geometry().width()), screens[-1]
+    )
+    deck.windowHandle().setScreen(portrait)
+    deck.windowHandle().setPosition(portrait.availableGeometry().topLeft())
+    QTest.qWait(50)
+    screens = ordered_screens(deck)
+    assert screens[0] == portrait
     monkeypatch.setattr(
-        QInputDialog, "getItem", lambda *args: (args[3][-1], True)
+        QInputDialog, "getItem", lambda *args: (args[3][1], True)
     )
     shown = []
 
@@ -73,6 +81,7 @@ def test_presenter_notes_are_private(deck, monkeypatch):
                     session.stage.isFullScreen(),
                     bool(session.stage.findChildren(QPlainTextEdit)),
                     session.stage.screen().name(),
+                    session.screen().name(),
                     session.notes.toPlainText(),
                     session.next_slide.slide,
                     audience_color(),
@@ -93,7 +102,58 @@ def test_presenter_notes_are_private(deck, monkeypatch):
     QTimer.singleShot(120, inspect)
     deck.commands["Present from start"].trigger()
     assert shown == [
-        (True, False, screens[-1].name(), "Private opening", deck.slides[2], "#244c70"),
+        (
+            True,
+            False,
+            screens[1].name(),
+            screens[0].name(),
+            "Private opening",
+            deck.slides[2],
+            "#244c70",
+        ),
         ("Private closing", "#000000"),
         "#358360",
     ]
+
+
+def test_fullscreen_ink_is_temporary(deck, monkeypatch):
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: (args[3][0], True))
+    shown = []
+
+    def inspect():
+        session = deck.findChildren(Presentation)[-1]
+        slide = session.audience
+        try:
+            session.activateWindow()
+            QTest.qWaitForWindowActive(session, 500)
+            shown.append(slide.cursor().shape())
+            center = slide.slide_rect().center().toPoint()
+            for key, offset in [(Qt.Key_P, -36), (Qt.Key_H, 36)]:
+                QTest.keyClick(session, key)
+                start = QPoint(center.x() - 40, center.y() + offset)
+                end = QPoint(center.x() + 40, center.y() + offset)
+                QTest.mousePress(slide, Qt.LeftButton, pos=start)
+                QTest.mouseMove(slide, pos=end)
+                QTest.mouseRelease(slide, Qt.LeftButton, pos=end)
+                image = slide.grab().toImage()
+                scale = image.devicePixelRatio()
+                shown.append(
+                    image.pixelColor(round(center.x() * scale), round(start.y() * scale)).name()
+                )
+            QTest.keyClick(session, Qt.Key_Right)
+            assert not session.marks.get(deck.slides[2]["id"])
+            QTest.keyClick(session, Qt.Key_Left)
+            shown.append([mark["tool"] for mark in session.marks[deck.slides[0]["id"]]])
+            QTest.keyClick(session, Qt.Key_E)
+            QTest.keyClick(session, Qt.Key_A)
+            shown.append((not session.marks, slide.cursor().shape()))
+        finally:
+            session.reject()
+
+    QTimer.singleShot(80, inspect)
+    deck.commands["Present"].trigger()
+    assert shown[0] == Qt.ArrowCursor
+    assert shown[1] == "#e63b52"
+    assert shown[2] not in ("#244c70", "#ffe65c")
+    assert shown[3:] == [["Pen", "Highlighter"], (True, Qt.ArrowCursor)]
+    assert not any(slide["layers"] for slide in deck.slides) and not deck.dirty

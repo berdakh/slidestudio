@@ -1,12 +1,13 @@
 """Live, manually advanced slide presentation with private speaker notes."""
 
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, QRectF, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QSplitter,
@@ -15,40 +16,119 @@ from PySide6.QtWidgets import (
 )
 
 from . import media, x11
+from .ink import annotation
 from .render import paint
 
 
 class SlideSurface(QWidget):
-    def __init__(self, session, name):
+    def __init__(self, session, name, *, interactive=False):
         super().__init__()
         self.session = session
         self.slide = None
+        self.interactive = interactive
+        self.stroke = None
         self.setAccessibleName(name)
         self.setMinimumSize(160, 90)
 
     def show_slide(self, slide):
+        self.stroke = None
         self.slide = slide
         self.update()
+
+    def slide_rect(self):
+        scale = min(self.width() / 1920, self.height() / 1080)
+        width, height = 1920 * scale, 1080 * scale
+        return QRectF(
+            (self.width() - width) / 2, (self.height() - height) / 2, width, height
+        )
 
     def paintEvent(self, event):
         with QPainter(self) as painter:
             painter.fillRect(self.rect(), Qt.black)
             if self.slide is None:
                 return
-            scale = min(self.width() / 1920, self.height() / 1080)
-            painter.translate(
-                (self.width() - 1920 * scale) / 2,
-                (self.height() - 1080 * scale) / 2,
-            )
+            area = self.slide_rect()
+            scale = area.width() / 1920
+            painter.translate(area.topLeft())
             painter.scale(scale, scale)
+            scene = dict(self.slide, dip=0)
+            marks = self.session.marks.get(scene["id"])
+            if marks:
+                scene["layers"] = [*scene["layers"], *marks]
             paint(
                 painter,
-                dict(self.slide, dip=0),
+                scene,
                 self.session.editor.data,
                 self.session.editor.root,
                 0,
                 decoder=self.session.decoder,
             )
+
+    def slide_point(self, position):
+        area = self.slide_rect()
+        position -= area.topLeft()
+        return [
+            0,
+            round(1920 * max(0, min(1, position.x() / area.width()))),
+            round(1080 * max(0, min(1, position.y() / area.height()))),
+        ]
+
+    def mousePressEvent(self, event):
+        tool = self.session.pointer_tool
+        if (
+            self.interactive
+            and self.slide is not None
+            and tool != "Arrow"
+            and event.button() == Qt.LeftButton
+            and self.slide_rect().contains(event.position())
+        ):
+            _, x, y = self.slide_point(event.position())
+            self.stroke = annotation(tool, 0, x, y)
+            self.stroke["presenter"] = True
+            self.session.marks.setdefault(self.slide["id"], []).append(self.stroke)
+            self.session.update_marks()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def extend_stroke(self, position):
+        point = self.slide_point(position)
+        if point != self.stroke["points"][-1]:
+            self.stroke["points"].append(point)
+            self.session.update_marks()
+
+    def mouseMoveEvent(self, event):
+        if self.stroke is not None and event.buttons() & Qt.LeftButton:
+            self.extend_stroke(event.position())
+            event.accept()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self.stroke is not None and event.button() == Qt.LeftButton:
+            self.extend_stroke(event.position())
+            self.stroke = None
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+    def contextMenuEvent(self, event):
+        if not self.interactive:
+            return super().contextMenuEvent(event)
+        menu = QMenu(self)
+        for tool, key in [("Arrow", "A"), ("Pen", "P"), ("Highlighter", "H")]:
+            action = menu.addAction(f"{tool}\t{key}")
+            action.setCheckable(True)
+            action.setChecked(self.session.pointer_tool == tool)
+            action.triggered.connect(
+                lambda _, selected=tool: self.session.set_pointer_tool(selected)
+            )
+        menu.addSeparator()
+        menu.addAction("Clear slide ink\tE", self.session.clear_marks)
+        menu.addAction("End show\tEsc", self.session.reject)
+        menu.exec(event.globalPos())
+        menu.deleteLater()
+        event.accept()
 
 
 class Presentation(QDialog):
@@ -61,21 +141,26 @@ class Presentation(QDialog):
         self.decoder = media.Decoder()
         self.blanked = False
         self.stage = None
+        self.pointer_tool = "Arrow"
+        self.marks = {}
         self.show_keys = {
-            Qt.Key_Right: lambda: self.move(1),
-            Qt.Key_Down: lambda: self.move(1),
-            Qt.Key_PageDown: lambda: self.move(1),
-            Qt.Key_Space: lambda: self.move(1),
-            Qt.Key_Left: lambda: self.move(-1),
-            Qt.Key_Up: lambda: self.move(-1),
-            Qt.Key_PageUp: lambda: self.move(-1),
+            Qt.Key_Right: lambda: self.advance(1),
+            Qt.Key_Down: lambda: self.advance(1),
+            Qt.Key_PageDown: lambda: self.advance(1),
+            Qt.Key_Space: lambda: self.advance(1),
+            Qt.Key_Left: lambda: self.advance(-1),
+            Qt.Key_Up: lambda: self.advance(-1),
+            Qt.Key_PageUp: lambda: self.advance(-1),
             Qt.Key_Home: lambda: self.go_to(0),
             Qt.Key_End: lambda: self.go_to(len(self.slides) - 1),
             Qt.Key_B: self.toggle_black,
+            Qt.Key_A: lambda: self.set_pointer_tool("Arrow"),
+            Qt.Key_P: lambda: self.set_pointer_tool("Pen"),
+            Qt.Key_H: lambda: self.set_pointer_tool("Highlighter"),
+            Qt.Key_E: self.clear_marks,
         }
         self.setWindowTitle("SlideStudio • Present")
-        self.audience = SlideSurface(self, "Audience slide")
-        self.audience.setCursor(Qt.BlankCursor)
+        self.audience = SlideSurface(self, "Audience slide", interactive=True)
         if screen != editor.screen():
             self.stage = QDialog(self, Qt.Window)
             self.stage.setWindowTitle("SlideStudio • Audience")
@@ -91,7 +176,10 @@ class Presentation(QDialog):
             layout = QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.audience)
+            self.setFocusPolicy(Qt.StrongFocus)
+            self.setFocus()
         self.finished.connect(self.decoder.clear)
+        self.update_pointer_cursors()
         self.refresh()
 
     def build_controls(self):
@@ -109,7 +197,8 @@ class Presentation(QDialog):
         previews = QWidget()
         column = QVBoxLayout(previews)
         column.setContentsMargins(0, 0, 0, 0)
-        self.current = SlideSurface(self, "Current slide preview")
+        self.current = SlideSurface(self, "Current slide preview", interactive=True)
+        self.current.setToolTip("Right-click for the arrow, pen, and highlighter")
         self.next_slide = SlideSurface(self, "Next slide preview")
         column.addWidget(QLabel("Current slide"))
         column.addWidget(self.current, 2)
@@ -138,8 +227,8 @@ class Presentation(QDialog):
         self.blank = QPushButton("Black screen")
         self.blank.setCheckable(True)
         stop = QPushButton("End show")
-        self.previous.clicked.connect(lambda: self.move(-1))
-        self.following.clicked.connect(lambda: self.move(1))
+        self.previous.clicked.connect(lambda: self.advance(-1))
+        self.following.clicked.connect(lambda: self.advance(1))
         self.blank.toggled.connect(self.set_blanked)
         stop.clicked.connect(self.reject)
         for button in (self.previous, self.following, self.blank, stop):
@@ -173,7 +262,7 @@ class Presentation(QDialog):
         else:
             super().keyPressEvent(event)
 
-    def move(self, offset):
+    def advance(self, offset):
         self.go_to(self.index + offset)
 
     def go_to(self, index):
@@ -191,6 +280,30 @@ class Presentation(QDialog):
     def set_blanked(self, blanked):
         self.blanked = blanked
         self.audience.show_slide(None if blanked else self.slides[self.index])
+        self.update_pointer_cursors()
+
+    def set_pointer_tool(self, tool):
+        self.pointer_tool = tool
+        self.update_pointer_cursors()
+
+    def update_pointer_cursors(self):
+        cursor = Qt.ArrowCursor if self.pointer_tool == "Arrow" else Qt.CrossCursor
+        self.audience.setCursor(Qt.BlankCursor if self.blanked else cursor)
+        if self.stage:
+            self.current.setCursor(cursor)
+
+    def update_marks(self):
+        self.audience.update()
+        if self.stage:
+            self.current.update()
+            self.next_slide.update()
+
+    def clear_marks(self):
+        self.marks.pop(self.slides[self.index]["id"], None)
+        self.audience.stroke = None
+        if self.stage:
+            self.current.stroke = None
+        self.update_marks()
 
     def refresh(self):
         slide = self.slides[self.index]
@@ -217,6 +330,14 @@ class Presentation(QDialog):
             self.activateWindow()
         else:
             window.setWindowState(window.windowState() | Qt.WindowFullScreen)
+
+    def prepare_controls(self):
+        screen = self.editor.screen()
+        area = screen.availableGeometry()
+        self.winId()
+        self.windowHandle().setScreen(screen)
+        self.resize(self.size().boundedTo(area.size()))
+        self.move(area.center() - self.rect().center())
 
 
 def present(editor, from_start=False):
@@ -245,6 +366,7 @@ def present(editor, from_start=False):
         )
     session = Presentation(editor, [editor.slides[i] for i in indices], start, screen)
     if session.stage:
+        session.prepare_controls()
         QTimer.singleShot(0, session, session.prepare_audience)
     else:
         session.prepare_audience()

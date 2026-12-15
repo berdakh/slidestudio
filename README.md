@@ -456,6 +456,8 @@ For development use pip install -e '.[test]' in the environment. Build a wheel w
 
 For a live class, open a project or use **Home → Open deck** to import a PDF or PowerPoint. Choose **Home → Present** or press **Shift+F5** to start from the selected slide. **F5** starts from the beginning. When using a second screen, choose the audience display. The classroom sees the full-screen slide. The presenter window shows the current and next slides, speaker notes, and elapsed time. For PDFs, enter speaker notes under **Narrate → Script**. Use the arrow keys, Space, or a clicker that sends Page Up and Page Down. **B** toggles a black audience screen and **Esc** ends the show. Live presentation displays slide frames and advances manually. You can play rendered narration and video through the editor.
 
+Right-click the slide or the current-slide preview to choose **Arrow**, **Pen**, or **Highlighter**. Use **A**, **P**, and **H** as shortcuts. Drag to mark the slide and press **E** to clear marks from that slide. Marks stay with the slide during the show and are discarded when it ends.
+
 ## Turn a slide deck into a narrated lecture
 
 After installing, run `bash scripts/enable-ai.sh` once for offline voices, Whisper and motion matching. Relaunch with `.venv/bin/slidestudio`. You can also use microphone recordings without the AI installation.
