@@ -393,6 +393,7 @@ class Editor(Window):
                     ).digest(),
                     s["bg"],
                     s.get("dip"),
+                    s.get("dip_color"),
                 )
                 if key in old:
                     self.thumb_cache[key] = old[key]

@@ -297,5 +297,6 @@ def paint(p, s, d, root, t, selected=-1, decoder=None, *, magnified=False):
     fade = s.get("dip", 0)
     if fade and not magnified:
         p.setOpacity(max(0, 1 - min(t, s["frames"] - 1 - t) / fade))
-        p.fillRect(0, 0, 1920, 1080, QColor("#000000"))
+        color = Qt.white if s.get("dip_color") == "white" else Qt.black
+        p.fillRect(0, 0, 1920, 1080, color)
     p.restore()

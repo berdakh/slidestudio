@@ -6,11 +6,14 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QCheckBox,
     QComboBox,
+    QLabel,
     QMessageBox,
     QInputDialog,
     QMenu,
+    QPushButton,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QElapsedTimer, QTimer, Qt
+from PySide6.QtGui import QPainter, QPixmap
 from . import editing as ed, persistence as db, media
 from .domain import uid, layer
 from .assistant_ui import run
@@ -67,6 +70,113 @@ def panel(w):
         if o.get("circle"):
             o["w"] = o["h"] = min(o["w"], o["h"])
         w.redraw()
+
+
+def slide_transition(w):
+    from .render import paint
+
+    w.stop()
+    slide = w.s
+    frames = slide["frames"]
+    limit = min(90, frames // 2)
+    dialog = QDialog(w)
+    dialog.setWindowTitle("Slide transition")
+    form = QFormLayout(dialog)
+
+    effect = QComboBox()
+    effect.addItem("None")
+    effect.addItem("Fade black", "black")
+    effect.addItem("Fade white", "white")
+    if slide.get("dip") and limit:
+        effect.setCurrentIndex(2 if slide.get("dip_color") == "white" else 1)
+    effect.setEnabled(bool(limit))
+    form.addRow("Effect", effect)
+
+    duration = QSpinBox()
+    duration.setRange(1, max(1, limit))
+    duration.setValue(slide.get("dip") or 12)
+    duration.setSuffix(" frames")
+    duration.setAccessibleName("Duration per edge")
+    form.addRow("Duration per edge", duration)
+
+    picture = QLabel()
+    picture.setAccessibleName("Slide transition preview")
+    picture.setAlignment(Qt.AlignCenter)
+    form.addRow(picture)
+    preview = QPushButton("Preview")
+    preview.setAutoDefault(False)
+    form.addRow(preview)
+    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    form.addRow(buttons)
+
+    decoder = media.Decoder()
+    timer = QTimer(dialog)
+    timer.setTimerType(Qt.PreciseTimer)
+    clock = QElapsedTimer()
+    preview_frames = []
+
+    def show_frame(t, fade):
+        pixmap = QPixmap(480, 270)
+        with QPainter(pixmap) as painter:
+            painter.scale(0.25, 0.25)
+            paint(
+                painter,
+                dict(slide, dip=fade, dip_color=effect.currentData()),
+                w.data,
+                w.root,
+                t,
+                decoder=decoder,
+            )
+        picture.setPixmap(pixmap)
+
+    def reset_preview():
+        timer.stop()
+        enabled = bool(effect.currentData())
+        duration.setEnabled(enabled)
+        preview.setEnabled(enabled)
+        show_frame(min(duration.value(), frames - 1), 0)
+
+    def advance():
+        index = min(clock.elapsed() * 30 // 1000, len(preview_frames) - 1)
+        show_frame(preview_frames[index], duration.value())
+        if index == len(preview_frames) - 1:
+            timer.stop()
+
+    def play_preview():
+        fade = duration.value()
+        hold = min(12, frames - 2 * fade)
+        preview_frames[:] = [*range(fade + hold), *range(frames - fade, frames)]
+        clock.start()
+        show_frame(0, fade)
+        timer.start(33)
+
+    effect.currentIndexChanged.connect(reset_preview)
+    duration.valueChanged.connect(reset_preview)
+    timer.timeout.connect(advance)
+    preview.clicked.connect(play_preview)
+    reset_preview()
+    accepted = dialog.exec()
+    timer.stop()
+    decoder.clear()
+    color = effect.currentData()
+    fade = duration.value() if color else 0
+    white = color == "white"
+    if accepted and (fade, white) != (
+        slide.get("dip", 0),
+        slide.get("dip_color") == "white",
+    ):
+        frame = w.t
+        w.before()
+        slide["dip"] = fade
+        if white:
+            slide["dip_color"] = "white"
+        else:
+            slide.pop("dip_color", None)
+        w.refresh()
+        w.seek(frame)
+    dialog.deleteLater()
 
 
 def setup(w):
@@ -256,20 +366,6 @@ def setup(w):
         if ok:
             w.seek(int(choice.split()[0]))
 
-    def dip():
-        n, ok = QInputDialog.getInt(
-            w,
-            "Slide transition",
-            "Fade through black • frames per edge",
-            w.s.get("dip", 0),
-            0,
-            min(90, w.s["frames"] // 2),
-        )
-        if ok:
-            w.before()
-            w.s["dip"] = n
-            w.redraw()
-
     def play():
         w.seek(0)
         w.continuous = True
@@ -280,7 +376,7 @@ def setup(w):
         "Speed": speed,
         "Marker": marker,
         "Jump to marker": jump,
-        "Slide fade": dip,
+        "Slide fade": lambda: slide_transition(w),
         "Play through": play,
     }
     for label in (
