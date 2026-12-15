@@ -61,6 +61,18 @@ class Presentation(QDialog):
         self.decoder = media.Decoder()
         self.blanked = False
         self.stage = None
+        self.show_keys = {
+            Qt.Key_Right: lambda: self.move(1),
+            Qt.Key_Down: lambda: self.move(1),
+            Qt.Key_PageDown: lambda: self.move(1),
+            Qt.Key_Space: lambda: self.move(1),
+            Qt.Key_Left: lambda: self.move(-1),
+            Qt.Key_Up: lambda: self.move(-1),
+            Qt.Key_PageUp: lambda: self.move(-1),
+            Qt.Key_Home: lambda: self.go_to(0),
+            Qt.Key_End: lambda: self.go_to(len(self.slides) - 1),
+            Qt.Key_B: self.toggle_black,
+        }
         self.setWindowTitle("SlideStudio • Present")
         self.audience = SlideSurface(self, "Audience slide")
         self.audience.setCursor(Qt.BlankCursor)
@@ -74,11 +86,11 @@ class Presentation(QDialog):
             self.finished.connect(self.stage.hide)
             self.bind_keys(self.stage)
             self.build_controls()
+            self.bind_keys(self)
         else:
             layout = QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.audience)
-        self.bind_keys(self)
         self.finished.connect(self.decoder.clear)
         self.refresh()
 
@@ -147,16 +159,19 @@ class Presentation(QDialog):
         self.elapsed.setText(f"{minutes:02d}:{seconds:02d}")
 
     def bind_keys(self, window):
-        for keys, callback in [
-            (("Right", "Down", "PgDown", "Space"), lambda: self.move(1)),
-            (("Left", "Up", "PgUp"), lambda: self.move(-1)),
-            (("Home",), lambda: self.go_to(0)),
-            (("End",), lambda: self.go_to(len(self.slides) - 1)),
-            (("B",), self.toggle_black),
-        ]:
-            for key in keys:
-                shortcut = QShortcut(QKeySequence(key), window, activated=callback)
-                shortcut.setAutoRepeat(False)
+        for key, callback in self.show_keys.items():
+            shortcut = QShortcut(QKeySequence(key), window, activated=callback)
+            shortcut.setAutoRepeat(False)
+
+    def keyPressEvent(self, event):
+        # Full-screen mode has no input controls. Handle clicker keys directly
+        # so navigation does not depend on shortcut activation during fullscreen.
+        if self.stage is None and event.key() in self.show_keys:
+            if not event.isAutoRepeat():
+                self.show_keys[event.key()]()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
 
     def move(self, offset):
         self.go_to(self.index + offset)
