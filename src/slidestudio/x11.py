@@ -23,6 +23,13 @@ def configure(args):
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
 
+def ordered_screens(window):
+    from PySide6.QtGui import QGuiApplication
+
+    screen = window.screen()
+    return [screen] + [other for other in QGuiApplication.screens() if other != screen]
+
+
 def sources(window):
     from .capture import devices
 
@@ -30,15 +37,11 @@ def sources(window):
     size = screen.size() * screen.devicePixelRatio()
     options = devices(f"{size.width()}x{size.height()}")
     if native() and options["Screen"]:
-        from PySide6.QtGui import QGuiApplication
-
-        screens = QGuiApplication.screens()
+        screens = ordered_screens(window)
         if len(screens) > 1:
             args = next(iter(options["Screen"].values()))
             choices = {}
-            for i, s in enumerate(
-                [screen] + [other for other in screens if other != screen]
-            ):
+            for i, s in enumerate(screens, 1):
                 geo = s.geometry()
                 if geo.x() < 0 or geo.y() < 0:
                     continue
@@ -49,7 +52,7 @@ def sources(window):
                 )
                 cmd[-1] += f"+{geo.x()},{geo.y()}"
                 choices[
-                    f"X11 • {s.name()} • {pixels.width()} × {pixels.height()} ({i + 1})"
+                    f"X11 • {s.name()} • {pixels.width()} × {pixels.height()} ({i})"
                 ] = cmd
             options["Screen"] = choices
     return options

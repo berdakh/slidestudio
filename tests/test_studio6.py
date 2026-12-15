@@ -1,7 +1,8 @@
 from pathlib import Path
 import subprocess, shutil
 from types import SimpleNamespace
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtWidgets import QLabel, QPushButton
 import pytest
 from slidestudio import capture, media, persistence as db
 from slidestudio.studio import Studio
@@ -73,6 +74,46 @@ def test_cancel_countdown(panel, qtbot):
     panel.reject()
     qtbot.waitUntil(lambda: not panel.isVisible())
     assert not list(panel.w.root.rglob("*.mkv"))
+
+
+def test_detached_teleprompter(panel, qtbot, tmp_path):
+    panel.w.workspace = QSettings(str(tmp_path / "prompter.ini"), QSettings.IniFormat)
+    script = panel.w.s["notes"]
+    panel.prompt.setPlainText("Temporary rehearsal cues.")
+    qtbot.mouseClick(panel.prompt_button, Qt.LeftButton)
+    window = panel.prompt_window
+    assert window.isVisible() and window.isWindow()
+    assert panel.prompt.window() is window and not panel.prompt_dock.isVisible()
+    window.resize(460, 700)
+    assert window.width() == 460 and window.height() == 700
+    panel.prompt_size.setValue(34)
+    panel.speed.setValue(0)
+    assert "font-size:34px" in panel.prompt.styleSheet()
+    assert panel.w.workspace.value("teleprompter/textSize", type=int) == 34
+    assert panel.startButton.isEnabled() and panel.w.s["notes"] == script
+
+    window.close()
+    assert panel.prompt.window() is panel and panel.prompt.isVisible()
+    assert panel.prompt.toPlainText() == "Temporary rehearsal cues."
+    assert panel.speed.value() == 0 and panel.prompt_size.value() == 34
+    panel.prompt_button.click()
+    assert panel.prompt_window is window
+    panel.reject()
+    assert not window.isVisible()
+
+
+def test_identify_displays(panel, qtbot):
+    identify = next(
+        b for b in panel.findChildren(QPushButton) if b.text() == "Identify displays"
+    )
+    qtbot.mouseClick(identify, Qt.LeftButton)
+    labels = panel.display_labels
+    screens = capture.x11.ordered_screens(panel.w)
+    assert len(labels) == len(screens)
+    for number, (overlay, screen) in enumerate(zip(labels, screens), 1):
+        assert overlay.isVisible() and overlay.windowHandle().screen() == screen
+        assert overlay.findChild(QLabel).text() == f"{number}\n{screen.name()}"
+    qtbot.waitUntil(lambda: not labels, timeout=4000)
 
 
 def test_storage(panel, monkeypatch):
