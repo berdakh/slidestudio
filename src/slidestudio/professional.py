@@ -429,7 +429,7 @@ def setup_professional(w):
     from .capture import check_wayland
     from .x11 import check as check_x11
 
-    from . import authoring, production_ui as production
+    from . import authoring, presentation, production_ui as production
     from . import performance
 
     performance.initialize(w)
@@ -464,6 +464,8 @@ def setup_professional(w):
         "Trim silence": lambda: choose(w, "pauses"),
         "Enhance voice": lambda: choose(w, "enhance"),
         "Presenter": lambda: choose(w, "presenter"),
+        "Present": lambda: presentation.present(w),
+        "Present from start": lambda: presentation.present(w, from_start=True),
         "Courses": courses,
         "Export queue": lambda: queue(w).show(),
         "AI Studio": assistant,
@@ -498,8 +500,13 @@ def setup_professional(w):
         a = QAction(label, w)
         a.triggered.connect(lambda checked=False, f=fn: f())
         w.commands[label] = a
-    w.commands["Export queue"].setShortcut("Ctrl+Shift+E")
-    w.addAction(w.commands["Export queue"])
+    for label, shortcut in [
+        ("Export queue", "Ctrl+Shift+E"),
+        ("Present", "Shift+F5"),
+        ("Present from start", "F5"),
+    ]:
+        w.commands[label].setShortcut(shortcut)
+        w.addAction(w.commands[label])
     from .advanced import setup as setup_advanced
 
     setup_advanced(w)
