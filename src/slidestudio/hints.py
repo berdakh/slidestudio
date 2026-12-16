@@ -323,6 +323,7 @@ describe(
     "Return the workspace panels to their original positions.",
 )
 describe("Panels", "Choose which editor panels take up space on screen.")
+describe("First-time tour", "Reopen the step-by-step introduction to the SlideStudio workspace.")
 describe(
     "Slides|Lecture slides", "Select a slide or drag thumbnails to reorder the lecture."
 )
