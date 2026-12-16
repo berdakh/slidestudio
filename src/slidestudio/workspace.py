@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QFileDialog,
+    QMenu,
     QFrame,
     QHBoxLayout,
     QInputDialog,
@@ -925,6 +926,25 @@ def quick(w, head):
         b.setAccessibleName(name)
         b.clicked.connect(w.commands[name].trigger)
         head.addWidget(b)
+
+    present = QToolButton()
+    present.setDefaultAction(w.commands["Present"])
+    present.setIcon(icon("play", "#71ad99"))
+    present.setAccessibleName("Present from current slide")
+    present.setToolTip("Present from current slide (Shift+F5)")
+    menu = QMenu(present)
+    menu.addAction("From current slide", w.commands["Present"].trigger)
+    menu.addAction("From beginning", w.commands["Present from start"].trigger)
+    present.setMenu(menu)
+    present.setPopupMode(QToolButton.MenuButtonPopup)
+    head.addWidget(present)
+
+    teaching = QToolButton()
+    teaching.setDefaultAction(w.commands["Teaching Mode"])
+    teaching.setIcon(icon("deck", "#71ad99"))
+    teaching.setAccessibleName("Teaching Mode")
+    head.addWidget(teaching)
+
     w.layouts = QComboBox()
     w.layouts.addItems(["Presets", *PRESETS])
     w.layouts.setMaximumWidth(135)
@@ -956,3 +976,24 @@ def panel_switches(w):
         )
         dock.visibilityChanged.connect(b.setChecked)
         w.statusBar().addPermanentWidget(b)
+
+    minimal = QToolButton()
+    minimal.setText("Minimal")
+    minimal.setCheckable(True)
+    minimal.setAccessibleName("Minimal slide preparation")
+    minimal.setToolTip("Focus on slide prep. Toggle again to restore your panels.")
+    panels = (w.left, w.timeline_dock, w.right)
+    previous = ()
+    previous_tab = 0
+
+    def toggle_minimal(enabled):
+        nonlocal previous, previous_tab
+        if enabled:
+            previous = tuple(not panel.isHidden() for panel in panels)
+            previous_tab = w.ribbon.currentIndex()
+        w.ribbon.setCurrentIndex(0 if enabled else previous_tab)
+        for panel, visible in zip(panels, (True, False, False) if enabled else previous):
+            panel.setVisible(visible)
+
+    minimal.toggled.connect(toggle_minimal)
+    w.statusBar().addPermanentWidget(minimal)

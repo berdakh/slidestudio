@@ -86,14 +86,16 @@ def add_voices(w, targets, folder, voice, results=None, captions=True, reveal=Tr
 
 def apply_voices(w, targets, folder, voice, results=None, captions=True, reveal=True):
     from .speech import tail_frames
+    from .personal_voice import VOICE
 
     staged = {"assets": {}}
     clips = []
+    label = "My voice" if voice == VOICE else "Narrator • " + voice
     for j, s in enumerate(targets):
         path = folder / f"Voice-{j + 1}.wav"
         meta = media.probe(path)
         key = db.ingest(w.root, path, staged, meta)
-        obj = media.clip(meta, key, "Narrator • " + voice, 0)
+        obj = media.clip(meta, key, label, 0)
         obj.update(
             narration=True,
             speech=w.data.get("speech", {}),
