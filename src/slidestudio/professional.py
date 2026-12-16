@@ -4,7 +4,7 @@ import sys, os
 from PySide6.QtWidgets import *
 from PySide6.QtGui import *
 from PySide6.QtCore import *
-from . import persistence as db, models, lecture, review
+from . import persistence as db, models, lecture, personal_voice, review
 from .assistant_ui import run
 from .timeline import Lanes
 
@@ -53,7 +53,7 @@ def history(w):
         return QMessageBox.information(
             w,
             "Versions",
-            "Save changes to an existing project to create a previous version.",
+            "Save the project to start keeping manual and automatic versions.",
         )
     choice, ok = QInputDialog.getItem(
         w,
@@ -76,7 +76,7 @@ def history(w):
 
 
 class Manager(QDialog):
-    def __init__(self, w):
+    def __init__(self, w, *, personal_only=False):
         super().__init__(w)
         self.setWindowTitle("Local model manager")
         self.setMinimumWidth(610)
@@ -90,7 +90,9 @@ class Manager(QDialog):
         layout.addLayout(grid)
         self.labels = {}
         self.buttons = []
-        for i, (name, (info, size, _, _)) in enumerate(models.GROUPS.items()):
+        groups = {} if personal_only else dict(models.GROUPS)
+        groups[personal_voice.NAME] = ("Personal English narration", "Several GiB", [], "")
+        for i, (name, (info, size, _, _)) in enumerate(groups.items()):
             self.labels[name] = QLabel()
             for j, item in enumerate(
                 [QLabel(name), QLabel(info), QLabel(size), self.labels[name]]
@@ -116,7 +118,11 @@ class Manager(QDialog):
 
     def refresh(self):
         for name, label in self.labels.items():
-            label.setText("Present" if models.available(name) else "Missing")
+            ready = (
+                personal_voice.available() if name == personal_voice.NAME
+                else models.available(name)
+            )
+            label.setText("Present" if ready else "Missing")
 
     def read(self):
         self.log.appendPlainText(
@@ -129,10 +135,11 @@ class Manager(QDialog):
         for button in self.buttons:
             button.setEnabled(False)
         self.log.setPlainText(("Checking " if verify else "Installing ") + name + "…")
-        self.proc.start(
-            sys.executable,
-            ["-u", "-m", "slidestudio.models", name] + (["--verify"] if verify else []),
+        module = (
+            ["slidestudio.personal_voice"]
+            if name == personal_voice.NAME else ["slidestudio.models", name]
         )
+        self.proc.start(sys.executable, ["-u", "-m", *module, *(["--verify"] if verify else [])])
         if not self.proc.waitForStarted():
             self.finish(1)
 
@@ -182,6 +189,7 @@ class Narrator(QWidget):
         layout.addWidget(self.voice)
         for label, fn in [
             ("Generate narration", self.generate),
+            ("Use my voice…", self.generate_personal),
             ("Play slide from start", self.play),
             (
                 "Record my voice",
@@ -191,6 +199,8 @@ class Narrator(QWidget):
             b = QPushButton(label)
             if label.startswith("Generate"):
                 b.setObjectName("primary")
+            if label == "Use my voice…":
+                b.setToolTip("Generate English narration from a WAV recording of your voice")
             b.clicked.connect(lambda checked=False, f=fn: f())
             layout.addWidget(b)
         self.sync()
@@ -256,7 +266,22 @@ class Narrator(QWidget):
         self.w.seek(0)
         self.w.toggle()
 
-    def generate(self):
+    def generate_personal(self):
+        if not self.w.s.get("notes", "").strip():
+            return self.w.error("Write a script first.")
+        if not personal_voice.available():
+            manager = Manager(self.w, personal_only=True)
+            manager.exec()
+            manager.deleteLater()
+            if not personal_voice.available():
+                return
+        reference, _ = QFileDialog.getOpenFileName(
+            self, "Choose a clean WAV recording of your voice", "", "WAV audio (*.wav)",
+        )
+        if reference:
+            self.generate(reference=reference)
+
+    def generate(self, *, reference=None):
         from .delivery import context
         w = self.w
         w.stop()
@@ -274,7 +299,7 @@ class Narrator(QWidget):
             != QMessageBox.Yes
         ):
             return
-        voice = self.voice.currentText().split()[-1]
+        voice = personal_voice.VOICE if reference else self.voice.currentText().split()[-1]
         run(
             w,
             dict(
@@ -283,6 +308,7 @@ class Narrator(QWidget):
                 voice=voice,
                 scripts=[script],
                 contexts=[context(w.data, w.s)],
+                **({"reference": reference} if reference else {}),
             ),
             lambda _, folder: lecture.add_voices(w, [w.s], folder, voice),
         )
@@ -632,7 +658,7 @@ def setup_professional(w):
     title = "Microphone, speakers and camera…"
     w.commands[title] = settings_menu.addAction(title, lambda: device_check.show(w))
     from .recording_folders import FolderSettings
-    title = "Recording folders…"
+    title = "Projects and backups…"
     w.commands[title] = settings_menu.addAction(title, lambda: FolderSettings(w).exec())
     settings_menu.addAction(w.commands["Performance"])
     settings_menu.addAction(w.commands["Models"])

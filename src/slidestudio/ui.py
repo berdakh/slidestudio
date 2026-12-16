@@ -612,10 +612,13 @@ class Editor(Window):
             self.reset(project(), db.draft(), False)
 
     def open_project(self):
+        from .recording_folders import parent_path
+
         if not self.confirm():
             return
         name = QFileDialog.getOpenFileName(
-            self, "Open project", "", "Project (manifest.json)"
+            self, "Open project", str(parent_path(getattr(self, "workspace", None))),
+            "Project (manifest.json)",
         )[0]
         if not name:
             return
@@ -687,12 +690,20 @@ class Editor(Window):
         try:
             root = self.root
             if copy or not self.saved:
-                name = destination or QFileDialog.getExistingDirectory(
-                    self, "Choose empty project folder"
-                )
-                if not name:
-                    return False
-                root = Path(name)
+                if destination:
+                    root = Path(destination)
+                else:
+                    from .recording_folders import project_directory, selected_project_folder
+
+                    parent = project_directory(getattr(self, "workspace", None))
+                    name = QFileDialog.getExistingDirectory(
+                        self, "Choose a folder for this project", str(parent)
+                    )
+                    if not name:
+                        return False
+                    if Path(name).resolve().is_relative_to((self.root / "assets").resolve()):
+                        raise ValueError("Save outside the source assets folder.")
+                    root = selected_project_folder(parent, name, self.data["title"])
                 if root.resolve().is_relative_to((self.root / "assets").resolve()):
                     raise ValueError("Save outside the source assets folder.")
                 if any(root.iterdir()):

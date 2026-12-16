@@ -96,8 +96,10 @@ def refresh(w):
 
 
 def open_tab(w):
+    from .recording_folders import parent_path
+
     name = QFileDialog.getOpenFileName(
-        w, "Open in a new tab", "", "Project (manifest.json)"
+        w, "Open in a new tab", str(parent_path(w.workspace)), "Project (manifest.json)"
     )[0]
     if name:
         new(w, Path(name))

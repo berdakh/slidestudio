@@ -8,6 +8,7 @@ from PySide6.QtCore import QStandardPaths, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -22,6 +23,7 @@ from . import persistence as db
 
 AUTO = "recording/autoCreate"
 PARENT = "recording/projectParent"
+BACKUP_MINUTES = "projects/backupMinutes"
 
 
 def default_parent():
@@ -29,14 +31,33 @@ def default_parent():
     return (Path(documents) if documents else Path.home() / "Documents") / "SlideStudio"
 
 
-def parent_path(settings):
-    return Path(settings.value(PARENT, "") or default_parent()).expanduser()
+def parent_path(settings=None):
+    chosen = settings.value(PARENT, "") if settings is not None else ""
+    return Path(chosen or default_parent()).expanduser()
+
+
+def project_directory(settings=None):
+    parent = parent_path(settings)
+    if not parent.is_absolute():
+        raise ValueError("Choose an absolute projects folder in Settings.")
+    parent.mkdir(parents=True, exist_ok=True)
+    return parent
+
+
+def backup_minutes(settings):
+    minutes = settings.value(BACKUP_MINUTES, 5, type=int)
+    return minutes if minutes in (5, 10) else 5
+
+
+def selected_project_folder(parent, selection, title):
+    folder = Path(selection)
+    return allocate(parent, title) if folder.resolve() == parent.resolve() else folder
 
 
 def allocate(parent, title):
     if not parent.is_absolute():
         raise ValueError(
-            "Choose an absolute folder path in Settings → Recording folders."
+            "Choose an absolute folder path in Settings → Projects and backups."
         )
     parent.mkdir(parents=True, exist_ok=True)
     title = re.sub(r"[/\\\x00-\x1f]+", " ", title).strip(" .")[:40] or "Lecture"
@@ -69,9 +90,10 @@ def ensure_project(w):
 class FolderSettings(QDialog):
     def __init__(self, w):
         super().__init__(w)
-        self.setWindowTitle("Recording folders")
+        self.setWindowTitle("Projects and backups")
         self.resize(600, 250)
         self.settings = w.workspace
+        self.editor = w
         layout = QVBoxLayout(self)
         self.auto = QCheckBox("Automatically create a project folder when recording")
         self.auto.setChecked(self.settings.value(AUTO, True, type=bool))
@@ -81,10 +103,10 @@ class FolderSettings(QDialog):
         )
         note.setWordWrap(True)
         layout.addWidget(note)
-        layout.addWidget(QLabel("New recording projects"))
+        layout.addWidget(QLabel("Default projects folder"))
         row = QHBoxLayout()
         self.path = QLineEdit(str(parent_path(self.settings)))
-        self.path.setAccessibleName("New recording projects")
+        self.path.setAccessibleName("Default projects folder")
         row.addWidget(self.path)
         browse = QPushButton("Browse…", clicked=self.browse)
         reset = QPushButton(
@@ -94,13 +116,20 @@ class FolderSettings(QDialog):
             button.setAutoDefault(False)
             row.addWidget(button)
         layout.addLayout(row)
-        for control in (self.path, browse, reset):
-            self.auto.toggled.connect(control.setEnabled)
-            control.setEnabled(self.auto.isChecked())
+        backup_row = QHBoxLayout()
+        backup_row.addWidget(QLabel("Automatic project versions"))
+        self.interval = QComboBox()
+        self.interval.addItem("Every 5 minutes", 5)
+        self.interval.addItem("Every 10 minutes", 10)
+        self.interval.setCurrentIndex(self.interval.findData(backup_minutes(self.settings)))
+        backup_row.addWidget(self.interval)
+        layout.addLayout(backup_row)
         self.message = QLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        projects = buttons.addButton("Open projects folder", QDialogButtonBox.ActionRole)
+        projects.clicked.connect(self.open_projects)
         if w.saved:
             current = buttons.addButton(
                 "Open current project folder", QDialogButtonBox.ActionRole
@@ -119,15 +148,27 @@ class FolderSettings(QDialog):
         if name:
             self.path.setText(name)
 
+    def open_projects(self):
+        try:
+            folder = project_directory(self.settings)
+        except (OSError, ValueError) as exc:
+            self.message.setText(str(exc))
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
     def accept(self):
-        if self.auto.isChecked():
-            try:
-                path = Path(self.path.text().strip()).expanduser()
-                if not path.is_absolute() or (path.exists() and not path.is_dir()):
-                    raise ValueError("Choose a folder using an absolute path.")
-            except (OSError, RuntimeError, ValueError) as exc:
-                self.message.setText(str(exc))
-                return
-            self.settings.setValue(PARENT, str(path))
+        try:
+            path = Path(self.path.text().strip()).expanduser()
+            if not path.is_absolute() or (path.exists() and not path.is_dir()):
+                raise ValueError("Choose a folder using an absolute path.")
+            path.mkdir(parents=True, exist_ok=True)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self.message.setText(str(exc))
+            return
+        self.settings.setValue(PARENT, str(path))
         self.settings.setValue(AUTO, self.auto.isChecked())
+        interval = self.interval.currentData()
+        self.settings.setValue(BACKUP_MINUTES, interval)
+        for document in self.editor.documents:
+            document.version_timer.setInterval(interval * 60_000)
         super().accept()

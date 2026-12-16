@@ -15,6 +15,7 @@ def main():
         )
     from pathlib import Path
     from PySide6.QtGui import QIcon
+    from .welcome import prefs
 
     identity = "slidestudio-professional"
     app = QApplication([identity])
@@ -23,6 +24,7 @@ def main():
     app.setApplicationDisplayName("SlideStudio Professional")
     app.setDesktopFileName(identity)
     app.setWindowIcon(QIcon(str(Path(__file__).with_name("slidestudio.svg"))))
+    first_launch = not Path(prefs().fileName()).exists()
     win = Studio()
     win.show()
     if "--desktop-check" in sys.argv or "--render-check" in sys.argv:
@@ -46,9 +48,15 @@ def main():
     recover(win, True)
     if not win.dirty:
         from .welcome import show_start
+        from .tutorial import open_tour
         from PySide6.QtCore import QTimer
 
-        QTimer.singleShot(0, lambda: show_start(win))
+        def startup():
+            if first_launch:
+                open_tour(win)
+            show_start(win)
+
+        QTimer.singleShot(0, startup)
     app.exec()
 
 

@@ -10,6 +10,7 @@ from .ai import effects, root
 def run(w, request, callback):
     mode = request["mode"]
     from .models import available
+    from . import personal_voice
 
     name = {
         "presenter": "MODNet",
@@ -27,6 +28,11 @@ def run(w, request, callback):
         if request.get("size") == "small"
         else "Whisper Tiny",
     }.get(mode)
+    personal = mode == "batch" and request.get("reference")
+    if personal:
+        name = None
+        if not personal_voice.available():
+            return w.error("Install Chatterbox from Use my voice first.")
     if mode == "audio_review" and request.get("speech"):
         name = "Whisper Tiny"
     if mode == "diagram_plan":
@@ -53,6 +59,11 @@ def run(w, request, callback):
         dialog.setWindowTitle("SlideStudio • Local task")
         process = QProcess()
         env = QProcessEnvironment.systemEnvironment()
+        python = sys.executable
+        if personal:
+            python = str(personal_voice.interpreter())
+            env.insert("PYTHONPATH", str(Path(__file__).resolve().parent.parent))
+            env.insert("HF_HUB_CACHE", str(personal_voice.runtime() / "models"))
         if getattr(w, "ai_device", "auto") == "cpu":
             env.insert("SLIDESTUDIO_AI", "cpu")
         process.setProcessEnvironment(env)
@@ -68,7 +79,7 @@ def run(w, request, callback):
                 )
             )
         process.finished.connect(lambda *args: dialog.accept())
-        process.start(sys.executable, ["-m", "slidestudio.ai", folder])
+        process.start(python, ["-m", "slidestudio.ai", folder])
         if not process.waitForStarted():
             dialog.deleteLater()
             return w.error(process.errorString())

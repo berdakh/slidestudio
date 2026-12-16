@@ -70,6 +70,11 @@ class Studio(Editor):
         from . import documents
 
         documents.install(self)
+        from .recording_folders import backup_minutes
+
+        self.version_timer = QTimer(self)
+        self.version_timer.timeout.connect(self.backup_version)
+        self.version_timer.start(backup_minutes(self.workspace) * 60_000)
         from . import tutorial
 
         from .ink import Drawing
@@ -80,6 +85,17 @@ class Studio(Editor):
         self.voice_ranges = VoiceRanges(self, row)
         self.voice_ranges.refresh()
         tutorial.install(self)
+
+    def backup_version(self):
+        if not self.saved or not self.dirty:
+            return
+        try:
+            db.automatic_version(self.root, self.data)
+        except (OSError, ValueError) as exc:
+            from .diagnostic_log import failure
+
+            failure("Save automatic project version", exc)
+            self.statusBar().showMessage("Could not save an automatic project version", 5000)
 
     def eventFilter(self, watched, event):
         if (

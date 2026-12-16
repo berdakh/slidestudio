@@ -74,14 +74,17 @@ def synthesizer():
     return Kokoro.from_session(session(root / "kokoro.onnx"), str(root / "voices.bin"))
 
 
-def narrate(text, voice, path, speed=1.0, terms="", index=0, overrides=None, **pauses):
+def narrate(
+    text, voice, path, speed=1.0, terms="", index=0, overrides=None, reference=None,
+    **pauses,
+):
     from .speech import parts, academic, paced
 
     from .delivery import opening
 
     intro = opening(text, pauses, voice, index, overrides)
     chunks = list(parts((intro + " " + paced(text, pauses, voice)).strip(), terms))
-    model = synthesizer()
+    model = None if reference else synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"
     )
@@ -98,11 +101,22 @@ def narrate(text, voice, path, speed=1.0, terms="", index=0, overrides=None, **p
                 for j, part in enumerate(re.split(r"\*\*([^*]+)\*\*", chunk)):
                     if not part.strip() or not any(c.isalnum() for c in part):
                         continue
+                    rate_multiplier = speed * (0.84 if j % 2 else 1)
+                    if reference:
+                        from .personal_voice import audio_chunk
+
+                        f.writeframes(
+                            audio_chunk(
+                                part.strip(), reference, rate_multiplier,
+                                1.18 if j % 2 else 1,
+                            )
+                        )
+                        continue
                     audio, rate = model.create(
                         part.strip(),
                         voice=voice,
                         lang=lang,
-                        speed=speed * (0.84 if j % 2 else 1),
+                        speed=rate_multiplier,
                     )
                     if rate != 24000:
                         raise ValueError("Unexpected Kokoro sample rate")

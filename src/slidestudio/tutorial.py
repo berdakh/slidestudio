@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QTextBrowser,
     QToolTip,
     QVBoxLayout,
+    QWizard,
+    QWizardPage,
 )
 from shiboken6 import isValid
 
@@ -370,6 +372,68 @@ def open_guide(w):
     d.search.setFocus()
 
 
+TOUR = [
+    (
+        "Open or start a lecture",
+        "Use Start to create a project, open a recent lecture, or try the starter project.",
+        "Open deck imports PowerPoint or PDF slides. Save the project folder to keep the slides and their media together.",
+    ),
+    (
+        "Prepare your slides",
+        "The slide list on the left is where you select, reorder, and duplicate slides. Edit text, images, and shapes on the center canvas.",
+        "Properties, Layers, and Media are in the inspector on the right. Use Minimal at the bottom for a slide-prep layout.",
+    ),
+    (
+        "Present or teach",
+        "Use Present in the corner toolbar to start at the current slide. Its arrow menu also offers From beginning.",
+        "On a second display, the audience sees the slide while your presenter display shows notes and the next slide. Teaching Mode opens the workspace for live annotation and recording.",
+    ),
+    (
+        "Write and generate narration",
+        "Write speaker notes in the Narration panel. Choose a built-in Kokoro voice and click Generate narration.",
+        "Use my voice accepts your own WAV sample for English Chatterbox narration. Record my voice records your performance directly.",
+    ),
+    (
+        "Record and edit timing",
+        "Record captures the screen, microphone, or camera you select. Use the teleprompter to read your script while recording.",
+        "Use the timeline to move and trim clips, place the playhead, and read the timing of audio and visual layers.",
+    ),
+    (
+        "Illustrate and check the lecture",
+        "Insert supports equations and scientific drawings. Animate controls slide fades and layer motion. AI Studio helps draft scripts and produce a narrated lecture.",
+        "Use Review to check quality, inspect chapters, or recover a saved version. Settings contains device and local model setup.",
+    ),
+    (
+        "Export and return to the tour",
+        "Use Publish to export an MP4, slides, or captions. Keep the project folder if you want to edit the lecture later.",
+        "Open Help → First-time tour to revisit these steps, or open Tutorial and command guide to look up a specific tool.",
+    ),
+]
+
+
+def open_tour(w):
+    from .welcome import prefs
+
+    wizard = QWizard(w)
+    wizard.setWindowTitle("SlideStudio first-time tour")
+    wizard.setButtonText(QWizard.CancelButton, "Close tour")
+    wizard.resize(570, 360)
+    for title, *paragraphs in TOUR:
+        page = QWizardPage()
+        page.setTitle(title)
+        layout = QVBoxLayout(page)
+        for paragraph in paragraphs:
+            label = QLabel(paragraph)
+            label.setWordWrap(True)
+            label.setTextFormat(Qt.PlainText)
+            layout.addWidget(label)
+        layout.addStretch()
+        wizard.addPage(page)
+    prefs().setValue("firstTourSeen", True)
+    wizard.exec()
+    wizard.deleteLater()
+
+
 def install(w):
     app = QApplication.instance()
     if not hasattr(app, "slide_hints"):
@@ -380,6 +444,8 @@ def install(w):
     w.menuBar().installEventFilter(app.slide_hints)
     for tabs in w.findChildren(QTabBar):
         tabs.installEventFilter(app.slide_hints)
+    tour = w.help_menu.addAction("First-time tour", lambda: open_tour(w))
+    w.commands[tour.text()] = tour
     command = w.help_menu.addAction(
         "Tutorial and command guide", lambda: open_guide(w), "Shift+F1"
     )
