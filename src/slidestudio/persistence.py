@@ -194,6 +194,21 @@ def versions(root):
     return sorted((root / "recovery").glob("version-*.json"), reverse=True)
 
 
+def automatic_version(root, data):
+    from datetime import datetime
+
+    recovery = root / "recovery"
+    previous = max(recovery.glob("version-*-auto.json"), default=None)
+    if previous is not None:
+        try:
+            if read(previous) == data:
+                return
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S.%f")
+    protected(recovery / f"version-{stamp}-auto.json", data)
+
+
 def commit(root, data):
     from datetime import datetime
 

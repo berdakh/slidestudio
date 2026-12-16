@@ -42,6 +42,14 @@ The tour opens on a fresh profile. **Next** and **Back** move through the worksp
 
 ![Start panel with project actions, templates, and recent projects](docs/screenshots/02-start-projects.png)
 
+### Organize projects and keep automatic versions
+
+New saves and imports start in **Documents → SlideStudio**. Select that folder to create a dated subfolder for the lecture. **Settings → Projects and backups** lets you choose a different location or open the projects folder.
+
+After you save a project, SlideStudio keeps versions of changed project files every five minutes. You can switch to ten minutes in Settings. Use **Review → Versions** to restore one as an unsaved edit. Versions use the media in your project folder. SlideStudio also keeps its short-interval recovery copies for interrupted sessions.
+
+![Projects and backups settings with the default projects folder and automatic version interval](docs/screenshots/17-projects-and-backups.png)
+
 Click **Minimal** in the bottom bar to focus on editing slides. SlideStudio switches to Home, shows the slide list, and hides the timeline and inspector. Click **Minimal** again to restore the previous tab and panel arrangement.
 
 ![Minimal slide preparation layout with the slide list and canvas](docs/screenshots/04-minimal-slide-prep.png)

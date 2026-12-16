@@ -485,7 +485,7 @@ describe("Run", "Run the selected command in the editor.")
 describe("Hide", "Hide this window without stopping the current task.")
 describe("Browse", "Choose a path using the file picker.")
 describe("System health and recovery", "Check memory, delayed responses and export jobs, or reopen an autosaved lecture.")
-describe("Recording folders", "Automatically create dated project folders on first recording or choose a location manually.")
+describe("Projects and backups", "Choose the default projects folder and how often automatic versions are saved.")
 describe("Microphone, speakers and camera", "Check the input level, replay a voice sample, test speakers or preview a webcam before recording.")
 
 describe("Shape Fill", "Choose a solid interior color or restore a transparent shape’s fill.")

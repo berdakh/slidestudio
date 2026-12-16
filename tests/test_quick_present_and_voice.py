@@ -6,6 +6,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton, QToolButton, QWizard
 
 from slidestudio import personal_voice, presentation, professional, teaching_mode, tools
+from slidestudio import persistence, recording_folders
 from slidestudio.studio import Studio
 from slidestudio.welcome import prefs
 
@@ -73,6 +74,34 @@ def test_tour_can_be_reopened_from_help(monkeypatch, qtbot, tmp_path):
         editor.commands["First-time tour"].trigger()
     assert seen == ["Open or start a lecture", "Prepare your slides"] * 2
     assert prefs().value("firstTourSeen", type=bool)
+
+
+def test_project_folder_and_automatic_versions(monkeypatch, qtbot, tmp_path):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    editor = Studio()
+    editor.confirm = lambda: True
+    qtbot.addWidget(editor)
+    projects = tmp_path / "lectures"
+    settings = recording_folders.FolderSettings(editor)
+    qtbot.addWidget(settings)
+    settings.path.setText(str(projects))
+    settings.interval.setCurrentIndex(settings.interval.findData(10))
+    settings.accept()
+    assert editor.version_timer.interval() == 600_000 and projects.is_dir()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: args[2])
+    assert editor.save()
+    assert editor.root.parent == projects
+    editor.narrator.script.setPlainText("First automatic version.")
+    editor.backup_version()
+    editor.backup_version()
+    versions = persistence.versions(editor.root)
+    assert len(versions) == 1
+    assert persistence.read(versions[0]) == editor.data
+    assert not persistence.read(editor.root / "manifest.json")["slides"][0].get("notes")
+    editor.narrator.script.setPlainText("Second automatic version.")
+    editor.backup_version()
+    assert len(persistence.versions(editor.root)) == 2
 
 
 def test_personal_voice_from_narration_panel(monkeypatch, qtbot, tmp_path):

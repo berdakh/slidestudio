@@ -82,6 +82,7 @@ def test_settings_and_manual_cancel(editor, qtbot, monkeypatch, tmp_path):
     d.accept()
     assert d.message.text() and not d.result()
     d.auto.setChecked(False)
+    d.path.setText(str(folders.default_parent()))
     d.accept()
     assert not folders.FolderSettings(w).auto.isChecked()
     choose = Mock(return_value="")
@@ -89,7 +90,7 @@ def test_settings_and_manual_cancel(editor, qtbot, monkeypatch, tmp_path):
     w.voice_ranges.mic.button.click()
     choose.assert_called_once()
     assert not w.saved and not w.voice_ranges.mic.session
-    assert not folders.default_parent().exists()
+    assert not list(folders.default_parent().iterdir())
     d = folders.FolderSettings(w)
     qtbot.addWidget(d)
     d.auto.setChecked(True)

@@ -39,6 +39,8 @@ def load_deck(w, folder, dest):
 
 
 def open_deck(w):
+    from .recording_folders import project_directory, selected_project_folder
+
     w.stop()
     path = QFileDialog.getOpenFileName(
         w,
@@ -64,18 +66,22 @@ def open_deck(w):
         if not ok:
             return
         editable = choice.startswith("Editable")
-    name = QFileDialog.getExistingDirectory(
-        w, "Choose an empty folder for your new lecture"
-    )
+    try:
+        parent = project_directory(w.workspace)
+    except (OSError, ValueError) as exc:
+        return w.error(exc)
+    name = QFileDialog.getExistingDirectory(w, "Choose a folder for your new lecture", str(parent))
     if not name:
         return
     dest = Path(name)
-    if any(dest.iterdir()):
+    if dest.resolve() != parent.resolve() and any(dest.iterdir()):
         return w.error("Create an empty folder in the folder picker.")
     run(
         w,
         dict(mode="deck", path=path, editable=editable),
-        lambda _, folder: load_deck(w, folder, dest),
+        lambda _, folder: load_deck(
+            w, folder, selected_project_folder(parent, dest, Path(path).stem)
+        ),
     )
 
 

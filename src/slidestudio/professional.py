@@ -53,7 +53,7 @@ def history(w):
         return QMessageBox.information(
             w,
             "Versions",
-            "Save changes to an existing project to create a previous version.",
+            "Save the project to start keeping manual and automatic versions.",
         )
     choice, ok = QInputDialog.getItem(
         w,
@@ -658,7 +658,7 @@ def setup_professional(w):
     title = "Microphone, speakers and camera…"
     w.commands[title] = settings_menu.addAction(title, lambda: device_check.show(w))
     from .recording_folders import FolderSettings
-    title = "Recording folders…"
+    title = "Projects and backups…"
     w.commands[title] = settings_menu.addAction(title, lambda: FolderSettings(w).exec())
     settings_menu.addAction(w.commands["Performance"])
     settings_menu.addAction(w.commands["Models"])
