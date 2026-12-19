@@ -54,7 +54,7 @@ describe(
     "Open an existing SlideStudio project by selecting its manifest.json.",
 )
 describe("Save", "Save this project and its media. Choose a folder on the first save.")
-describe("Save as", "Save an independent copy of the lecture in another folder.")
+describe("Save as", "Save a project copy, a PowerPoint deck, or a PDF.")
 describe("Undo", "Reverse the last edit in this tab.")
 describe("Redo", "Reapply the edit you just undid.")
 describe(

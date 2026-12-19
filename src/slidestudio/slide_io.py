@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import os
 from . import persistence as db
 from .assistant_ui import run
-from PySide6.QtWidgets import QFileDialog, QInputDialog
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 
 def append_pages(w, folder, first, last):
@@ -133,6 +133,30 @@ def snapshots(data, root, path, frame):
             raise OSError("Empty output")
         os.replace(out, dest)
     return str(dest)
+
+
+def save_as(w):
+    dialog = QMessageBox(w)
+    dialog.setWindowTitle("Save as")
+    dialog.setText("Choose a format")
+    dialog.setInformativeText(
+        "A SlideStudio project keeps editing and recordings. PowerPoint and PDF "
+        "save a still image of each slide. PowerPoint also includes speaker notes."
+    )
+    project = dialog.addButton("SlideStudio project", QMessageBox.ActionRole)
+    formats = {
+        dialog.addButton("PowerPoint (.pptx)", QMessageBox.ActionRole): ".pptx",
+        dialog.addButton("PDF (.pdf)", QMessageBox.ActionRole): ".pdf",
+    }
+    dialog.addButton(QMessageBox.Cancel)
+    dialog.setDefaultButton(project)
+    dialog.exec()
+    chosen = dialog.clickedButton()
+    dialog.deleteLater()
+    if chosen == project:
+        return w.save(True)
+    if chosen in formats:
+        return export_slides(w, formats[chosen], current=False)
 
 
 def export_slides(w, ext, current):
