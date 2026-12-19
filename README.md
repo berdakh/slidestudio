@@ -17,7 +17,7 @@ Open the latest successful [Windows and macOS installers workflow](https://githu
 
 The preview builds are unsigned on Windows and ad hoc signed without notarization on macOS. Your organization’s device policy may require a signed installer. Each artifact includes a SHA-256 checksum.
 
-The previews support project editing, presentation, PDF import, simplified editable PPTX import, and PDF/PPTX snapshot export. Install FFmpeg with `libx264` and AAC support for MP4 export, and LibreOffice for appearance-preserving PowerPoint import. SlideStudio’s Linux edition provides the screen/camera/microphone recording studio, Teaching Mode recording, and optional AI model setup and inference.
+The previews support project editing, presentation, PDF import, simplified editable PPTX import, and PDF/PPTX snapshot export. MP4 export works offline with the bundled FFmpeg and ffprobe. Install LibreOffice separately if you need appearance-preserving PowerPoint import. The [installer workflow](https://github.com/berdakh/slidestudio/actions/workflows/desktop.yml) also publishes the exact source and build configuration for its standalone FFmpeg and x264 tools. SlideStudio’s Linux edition provides the screen/camera/microphone recording studio, Teaching Mode recording, and optional AI model setup and inference.
 
 ### Linux
 
@@ -62,6 +62,8 @@ New saves and imports start in **Documents → SlideStudio**. Select that folder
 After you save a project, SlideStudio keeps versions of changed project files every five minutes. You can switch to ten minutes in Settings. Use **Review → Versions** to restore one as an unsaved edit. Versions use the media in your project folder. SlideStudio also keeps its short-interval recovery copies for interrupted sessions.
 
 ![Projects and backups settings with the default projects folder and automatic version interval](docs/screenshots/17-projects-and-backups.png)
+
+Use **Insert → Slide numbers** to add editable numbers to all slides or a range. Set the starting number and reapply after reorganizing the deck. Use **Remove all numbers** in the same dialog to clear the generated numbers.
 
 Close a project with its tab’s **×** or **Ctrl+W**. Closing the last tab opens **Start**, where you can open a project, PowerPoint, or PDF, or start a lecture.
 

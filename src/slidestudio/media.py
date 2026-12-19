@@ -1,16 +1,17 @@
 import av, json, shutil, subprocess
+from .platform_support import media_tool
 from .platform_support import LINUX
 from PySide6.QtGui import QImage
 from .domain import layer, uid
 
 
 def probe(path):
-    if not LINUX and not shutil.which("ffprobe"):
+    if not LINUX and not shutil.which(media_tool("ffprobe")):
         return probe_with_av(path)
     info = json.loads(
         subprocess.check_output(
             [
-                "ffprobe",
+                media_tool("ffprobe"),
                 "-v",
                 "error",
                 "-show_streams",

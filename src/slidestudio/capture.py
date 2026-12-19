@@ -1,5 +1,6 @@
 from pathlib import Path
 import os, subprocess, time, shutil, tempfile, sys, json
+from .platform_support import media_tool
 from . import wayland, x11
 from .microphone import Processing
 from .recording_folders import ensure_project
@@ -25,7 +26,7 @@ def devices(size, voice_only=False):
     def query(args):
         return subprocess.run(args, capture_output=True, text=True, timeout=4).stdout
 
-    formats = query(["ffmpeg", "-hide_banner", "-devices"])
+    formats = query([media_tool("ffmpeg"), "-hide_banner", "-devices"])
     if not voice_only and "x11grab" in formats and x11.native():
         options["Screen"]["Primary X11 display"] = [
             "-f",
@@ -138,7 +139,7 @@ class Session:
             start = round((now - self.epoch) * 30)
             p = subprocess.Popen(
                 [
-                    "ffmpeg",
+                    media_tool("ffmpeg"),
                     "-nostats",
                     "-loglevel",
                     "warning",

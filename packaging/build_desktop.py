@@ -30,6 +30,11 @@ def build():
     icon = work / "slidestudio.png"
     if not image.save(str(icon)):
         raise RuntimeError("Could not render the SlideStudio installer icon")
+    suffix = ".exe" if sys.platform == "win32" else ""
+    ffmpeg = [work / "ffmpeg/bin" / (name + suffix) for name in ("ffmpeg", "ffprobe")]
+    for executable in ffmpeg:
+        if not executable.is_file():
+            raise FileNotFoundError(f"Build the bundled FFmpeg first: {executable}")
     subprocess.run([
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean", "--windowed", "--onedir", "--name", "SlideStudio",
@@ -44,11 +49,16 @@ def build():
         "--collect-all", "pypdfium2",
         "--collect-all", "pypdfium2_raw",
         "--collect-all", "av",
+        "--add-binary", f"{ffmpeg[0]}:media-tools",
+        "--add-binary", f"{ffmpeg[1]}:media-tools",
         str(ROOT / "packaging/desktop_entry.py"),
     ], check=True)
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     (work / "desktop-version.txt").write_text(version, encoding="utf-8")
-    copy_notices(work / "Third-party notices")
+    notices = work / "Third-party notices"
+    copy_notices(notices)
+    for name in ("COPYING-FFmpeg-GPLv2.txt", "COPYING-x264.txt", "Build configuration.txt"):
+        shutil.copyfile(work / "ffmpeg-source" / name, notices / name)
 
 
 def copy_notices(target):

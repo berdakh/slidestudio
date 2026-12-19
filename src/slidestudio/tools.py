@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import subprocess, shutil, math
+from .platform_support import media_tool
 from .domain import layer, project, slide
 from . import persistence as db
 
@@ -267,7 +268,7 @@ def process(mode, folder, **args):
             source = str(folder / "Clean.wav")
             subprocess.run(
                 [
-                    "ffmpeg",
+                    media_tool("ffmpeg"),
                     "-v",
                     "error",
                     "-i",
@@ -285,7 +286,7 @@ def process(mode, folder, **args):
         with (folder / "pcm").open("wb") as f:
             subprocess.run(
                 [
-                    "ffmpeg",
+                    media_tool("ffmpeg"),
                     "-v",
                     "error",
                     "-i",

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .platform_support import media_tool
 from .diagnostic_log import failure
 from .microphone import Processing, REDUCTION
 from .platform_support import LINUX
@@ -335,7 +336,7 @@ class DeviceCheck(QDialog):
                 "pipe:1",
             ]
             self.status.setText("Opening camera…")
-        self.launch(kind, "ffmpeg", args)
+        self.launch(kind, media_tool("ffmpeg"), args)
 
     def play(self, data, kind):
         speaker = self.boxes["Speaker"]

@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,8 +10,9 @@ from pptx import Presentation
 from pypdfium2 import PdfDocument
 
 from . import persistence as db
-from .platform_support import worker_arguments
+from .platform_support import media_tool, worker_arguments
 from .presentation import Presentation as SlideShow
+from .export import export
 
 
 def check(app, window, report):
@@ -59,7 +61,29 @@ def check(app, window, report):
                         document.close()
                 elif Presentation(output).slides[0].notes_slide.notes_text_frame.text != notes:
                     raise RuntimeError("PowerPoint export lost speaker notes")
-        report.write_text("Saved and reopened a project, presented a slide, exported PDF and PPTX.\n", encoding="utf-8")
+            if getattr(sys, "frozen", False):
+                report.write_text("Exporting MP4 with the bundled FFmpeg.\n", encoding="utf-8")
+                ffmpeg = Path(media_tool("ffmpeg"))
+                ffprobe = Path(media_tool("ffprobe"))
+                bundle = Path(sys._MEIPASS)
+                if not all(path.is_absolute() and path.is_relative_to(bundle)
+                           for path in (ffmpeg, ffprobe)):
+                    raise RuntimeError("The installer did not include FFmpeg and ffprobe.")
+                window.s["frames"] = 30
+                output = root / "lecture.mp4"
+                export(window.data, project, output, height=360, mode="cpu")
+                probe = subprocess.check_output([
+                    str(ffprobe), "-v", "error", "-show_streams", "-of", "json",
+                    str(output),
+                ], timeout=20)
+                codecs = {stream["codec_name"] for stream in json.loads(probe)["streams"]}
+                if not {"h264", "aac"} <= codecs:
+                    raise RuntimeError(f"Expected H.264 video and AAC audio, got {codecs}")
+        formats = "PDF, PPTX and MP4" if getattr(sys, "frozen", False) else "PDF and PPTX"
+        report.write_text(
+            f"Saved and reopened a project, presented a slide, exported {formats}.\n",
+            encoding="utf-8",
+        )
     except Exception as exc:
         report.write_text(str(exc) + "\n", encoding="utf-8")
         raise

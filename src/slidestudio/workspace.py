@@ -42,7 +42,7 @@ PAGES = {
         ("History", "Undo|Redo"),
     ],
     "Insert": [
-        ("Slides", "New slide|Import slides|Open deck"),
+        ("Slides", "New slide|Import slides|Open deck|Slide numbers…"),
         ("Science", "Scientific Drawing|AI Diagram|Equation Library"),
         ("Objects", "Text|Rectangle|Ellipse|Image"),
         ("Media", "Import|Video slide|Media"),
@@ -278,7 +278,7 @@ def replace(w):
 
 
 def commands(w):
-    from . import scientific_plot, equation_library, diagram_assistant, audio_review
+    from . import scientific_plot, equation_library, diagram_assistant, audio_review, slide_numbers
     from .smart_ink import replay
     from .teaching_mode import teach
 
@@ -361,6 +361,7 @@ def commands(w):
         "Copy": lambda: clipboard.copy(w),
         "Layout": layout,
         "Import slides": lambda: slide_io.import_slides(w),
+        "Slide numbers…": lambda: slide_numbers.show(w),
         "Video slide": lambda: w.add_media(True),
         "Slides PDF": lambda: slide_io.export_slides(w, ".pdf", False),
         "Slides PPTX": lambda: slide_io.export_slides(w, ".pptx", False),

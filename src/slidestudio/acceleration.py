@@ -1,6 +1,7 @@
 """Probe encoders with a real short H.264 encode at the requested resolution."""
 
 from pathlib import Path
+from .platform_support import media_tool
 import subprocess
 from functools import lru_cache
 
@@ -59,7 +60,7 @@ def encoding(key, device="", stride=1):
 def check(key, device, height):
     before, after = encoding(key, device)
     cmd = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-nostdin",
         "-v",
         "error",

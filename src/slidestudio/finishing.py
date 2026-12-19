@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import subprocess, re
+from .platform_support import media_tool
 from . import editing, media
 
 
@@ -27,7 +28,7 @@ def cut(slide, intervals):
 
 def enhance(folder, path, offset, frames):
     args = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-nostdin",
         "-v",
         "error",
@@ -52,7 +53,7 @@ def enhance(folder, path, offset, frames):
 def pauses(path, offset, frames):
     proc = subprocess.run(
         [
-            "ffmpeg",
+            media_tool("ffmpeg"),
             "-nostdin",
             "-hide_banner",
             "-ss",
@@ -93,7 +94,7 @@ def presenter(folder, path, offset, frames):
     model = ai.session(ai.root / "modnet.onnx")
     out = folder / "presenter.mkv"
     source = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-nostdin",
         "-v",
         "error",
@@ -115,7 +116,7 @@ def presenter(folder, path, offset, frames):
         "-",
     ]
     write = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-nostdin",
         "-v",
         "error",

@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import math, wave, subprocess, struct
+from .platform_support import media_tool
 from . import domain, persistence as db, media
 
 
@@ -77,7 +78,7 @@ def create(root):
         video = Path(tmp) / "Waveform.mp4"
         subprocess.run(
             [
-                "ffmpeg",
+                media_tool("ffmpeg"),
                 "-nostdin",
                 "-v",
                 "error",

@@ -1,6 +1,7 @@
 """One local FFmpeg signal chain for recorded takes and test samples."""
 
 import subprocess
+from .platform_support import media_tool
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -9,7 +10,7 @@ from functools import lru_cache
 def filter_help(name):
     try:
         return subprocess.check_output(
-            ["ffmpeg", "-hide_banner", "-h", "filter=" + name],
+            [media_tool("ffmpeg"), "-hide_banner", "-h", "filter=" + name],
             stderr=subprocess.STDOUT, text=True, timeout=3,
         )
     except (OSError, subprocess.SubprocessError) as exc:

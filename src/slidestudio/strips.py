@@ -3,6 +3,7 @@
 from collections import OrderedDict
 from PySide6.QtCore import QObject, Signal, Slot, QRunnable, QThreadPool, Qt, QRect
 from PySide6.QtGui import QColor
+from .platform_support import media_tool
 from .media import Decoder
 import subprocess
 from PySide6.QtCore import QTimer
@@ -17,7 +18,7 @@ def wave(path, start, coarse=False, *, detail=False):
     size = 400 if coarse else 5 if detail else 100
     raw = subprocess.check_output(
         [
-            "ffmpeg",
+            media_tool("ffmpeg"),
             "-nostdin",
             "-v",
             "error",

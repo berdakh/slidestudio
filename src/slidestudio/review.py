@@ -1,3 +1,4 @@
+from .platform_support import media_tool
 from .speech import outdated
 from pathlib import Path
 import os, sys, shutil, subprocess, platform, hashlib
@@ -41,16 +42,16 @@ def diagnostics(folder_path):
             status = "missing"
         report.append(name + " • " + status)
     for name in ("ffmpeg", "ffprobe", "soffice", "pactl"):
-        report.append(name + " • " + (shutil.which(name) or "missing"))
+        report.append(name + " • " + (shutil.which(media_tool(name)) or "missing"))
     try:
         enc = subprocess.check_output(
-            ["ffmpeg", "-hide_banner", "-encoders"], text=True, timeout=6
+            [media_tool("ffmpeg"), "-hide_banner", "-encoders"], text=True, timeout=6
         )
         for codec in ("libx264", "aac"):
             report.append(codec + " • " + ("available" if codec in enc else "missing"))
         subprocess.run(
             [
-                "ffmpeg",
+                media_tool("ffmpeg"),
                 "-v",
                 "error",
                 "-f",
@@ -100,7 +101,7 @@ def audio_report(data, root, s):
     from .export import mix
 
     args = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-nostdin",
         "-v",
         "error",
