@@ -1,4 +1,5 @@
 import shutil, subprocess
+from .platform_support import media_tool
 from . import script_editor
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
@@ -349,7 +350,7 @@ def setup(w):
         try:
             available = devices("1280x720")
             enc = subprocess.check_output(
-                ["ffmpeg", "-hide_banner", "-encoders"], text=True
+                [media_tool("ffmpeg"), "-hide_banner", "-encoders"], text=True
             )
             msg = [
                 f"{k} • " + (", ".join(v) or "No inputs detected")

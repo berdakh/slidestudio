@@ -5,6 +5,7 @@ import sys
 import wave
 from pathlib import Path
 
+from .platform_support import media_tool
 from . import ai
 
 
@@ -100,7 +101,7 @@ def check(name, folder):
             raise RuntimeError("Manim animation incomplete")
         subprocess.run(
             [
-                "ffmpeg",
+                media_tool("ffmpeg"),
                 "-nostdin",
                 "-v",
                 "error",

@@ -10,6 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QLabel, QProgressDialog
 
+from .platform_support import media_tool
 from . import media
 from . import persistence as db
 from .editing import allowed
@@ -131,7 +132,7 @@ def encode(root, assets, clips, target):
     data = {"slides": [{"layers": layers, "frames": total}], "assets": assets}
     # Reserve input zero as in the video exporter and share its exact mix graph.
     args = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-nostdin",
         "-v",
         "error",

@@ -168,3 +168,34 @@ def test_save_as_exports_deck(editor, monkeypatch, tmp_path, label, ext):
         finally:
             pdf.close()
     assert editor.root == original_root and editor.dirty
+
+
+def test_batch_slide_numbers_update_and_remove(editor):
+    from slidestudio import domain, slide_numbers
+
+    editor.slides.extend([domain.slide(), domain.slide()])
+    editor.slides[1]["bg"] = "#182332"
+    editor.slides[2]["frames"] = 600
+    original = editor.slides[0]["layers"][0]
+    editor.refresh()
+
+    slide_numbers.apply(editor, 2, 3, 7)
+    assert editor.slides[0]["layers"] == [original]
+    second, = slide_numbers.number_layers(editor.slides[1])
+    third, = slide_numbers.number_layers(editor.slides[2])
+    assert (second["text"], third["text"]) == ("7", "8")
+    assert second["color"] == "#ffffff" and third["length"] == 600
+    slide_numbers.apply(editor, 1, 3, 1)
+    assert [
+        [item["text"] for item in slide_numbers.number_layers(slide)]
+        for slide in editor.slides
+    ] == [["1"], ["2"], ["3"]]
+    assert slide_numbers.number_layers(editor.slides[2])[0]["id"] == third["id"]
+    count = len(editor.undo_stack)
+    slide_numbers.apply(editor, 1, 3, 1)
+    assert len(editor.undo_stack) == count
+    slide_numbers.remove(editor)
+    assert all(not slide_numbers.number_layers(slide) for slide in editor.slides)
+    assert editor.slides[0]["layers"] == [original]
+    editor.history(False)
+    assert slide_numbers.number_layers(editor.slides[2])[0]["text"] == "3"

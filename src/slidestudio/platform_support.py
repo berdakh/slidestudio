@@ -23,6 +23,16 @@ def prepare_desktop():
         ))
 
 
+def media_tool(name):
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle and name in ("ffmpeg", "ffprobe"):
+        suffix = ".exe" if sys.platform == "win32" else ""
+        executable = Path(bundle) / "media-tools" / (name + suffix)
+        if executable.is_file():
+            return str(executable)
+    return name
+
+
 def state_parent():
     if sys.platform == "win32":
         return Path(os.getenv("LOCALAPPDATA", Path.home() / "AppData/Local"))

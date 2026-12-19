@@ -1,6 +1,7 @@
 """Single-slide timeline operations. Source times and durations are integer frames."""
 
 from copy import deepcopy
+from .platform_support import media_tool
 from .domain import uid
 from .media import split
 
@@ -157,7 +158,7 @@ def speed_copy(folder, path, kind, offset, length, speed, audio):
         raise ValueError("Unsupported speed")
     name = "Speed.mp4" if kind == "Video" else "Speed.wav"
     cmd = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-v",
         "error",
         "-ss",

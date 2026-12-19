@@ -2,6 +2,7 @@ import subprocess, tempfile, os
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QPainter, QImage
+from .platform_support import media_tool
 from .media import Decoder, probe, audible
 from .render import paint
 from .publishing import metadata
@@ -89,7 +90,7 @@ def _encode(data, root, out, height, progress, cancel, status, key, node):
     stride = step(data)
     before, after = accel.encoding(key, node, stride)
     args = [
-        "ffmpeg",
+        media_tool("ffmpeg"),
         "-v",
         "error",
         "-nostdin",
@@ -302,7 +303,7 @@ def premix(data, root, path, cancel, status=lambda msg: None):
                 raise RuntimeError("Cancelled")
             start = pcm.tell()
             args = [
-                "ffmpeg",
+                media_tool("ffmpeg"),
                 "-nostdin",
                 "-v",
                 "error",

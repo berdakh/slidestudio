@@ -24,7 +24,7 @@ jobs:
           - runner: macos-15-intel
             name: macOS-x64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -34,6 +34,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-nasm make diffutils git curl xz
+
+      - name: Build FFmpeg on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash packaging/build_ffmpeg.sh
+
+      - name: Build FFmpeg on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          command -v nasm || brew install nasm
+          bash packaging/build_ffmpeg.sh
+
       - name: Build the application
         run: |
           python -m pip install . PyInstaller==6.22.3
@@ -93,6 +113,14 @@ jobs:
           "$installed/Contents/MacOS/SlideStudio" --package-check "$report"
           cat "$report"
           (cd artifacts && shasum -a 256 *.dmg > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SlideStudio-FFmpeg-source-${{ matrix.name }}
+          path: build/ffmpeg-source/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
 
       - uses: actions/upload-artifact@v4
         with:

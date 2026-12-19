@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHBoxLayout,
 )
+from .platform_support import media_tool
 from . import persistence as db, media
 from .assistant_ui import run
 
@@ -63,7 +64,7 @@ def process(folder, channels):
         dest = folder / f"track-{i}.wav"
         subprocess.run(
             [
-                "ffmpeg",
+                media_tool("ffmpeg"),
                 "-nostdin",
                 "-v",
                 "error",

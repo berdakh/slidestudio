@@ -1,6 +1,7 @@
 """X11 launch and capture checks. Never infer X11 from XWayland alone."""
 
 import os
+from .platform_support import media_tool
 import subprocess
 
 
@@ -61,7 +62,7 @@ def sources(window):
 def probe(args):
     subprocess.run(
         [
-            "ffmpeg",
+            media_tool("ffmpeg"),
             "-nostdin",
             "-v",
             "error",

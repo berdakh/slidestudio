@@ -501,3 +501,5 @@ describe("Scientific Drawing","Draw axes, functions, waves or vectors. Select a 
 describe("AI Diagram","Draft a process with local Qwen3 VL or enter steps manually. Edit the shapes on the slide.")
 describe("Equation Library","Save the selected equation and insert reusable copies across projects.")
 describe("Smart Audio","Scan audio for pauses, fillers and repeats. Listen before checking cuts.")
+
+describe("Slide numbers…", "Add, update or remove slide numbers for a range of slides.")

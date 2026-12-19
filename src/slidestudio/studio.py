@@ -1,3 +1,4 @@
+from .platform_support import media_tool
 from .ui import *
 from . import media, editing
 from .domain import uid
@@ -368,7 +369,7 @@ class Studio(Editor):
     def publish(self):
         from .platform_support import FFMPEG_REQUIRED, LINUX
 
-        if not LINUX and not shutil.which("ffmpeg"):
+        if not LINUX and not shutil.which(media_tool("ffmpeg")):
             return self.error(FFMPEG_REQUIRED)
         self.stop()
         choice, ok = QInputDialog.getItem(

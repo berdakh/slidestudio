@@ -1,5 +1,6 @@
 """Install and run the optional English Chatterbox narrator."""
 
+from .platform_support import media_tool
 from .platform_support import LINUX, LINUX_ONLY
 import os
 import subprocess
@@ -83,7 +84,7 @@ def audio_chunk(text, reference, speed, gain):
     audio = model.generate(text).detach().cpu().float().contiguous().numpy()
     result = subprocess.run(
         [
-            "ffmpeg", "-nostdin", "-v", "error", "-f", "f32le", "-ar", str(model.sr),
+            media_tool("ffmpeg"), "-nostdin", "-v", "error", "-f", "f32le", "-ar", str(model.sr),
             "-ac", "1", "-i", "pipe:0", "-af", f"atempo={speed},volume={gain}",
             "-ar", "24000", "-f", "s16le", "pipe:1",
         ],
