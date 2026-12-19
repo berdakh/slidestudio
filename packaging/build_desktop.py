@@ -40,6 +40,7 @@ def build():
         "--icon", str(icon),
         "--osx-bundle-identifier", "io.github.berdakh.slidestudio",
         "--collect-data", "slidestudio",
+        "--collect-all", "pptx",  # Include the templates and the oxml directory.
         "--collect-all", "pypdfium2",
         "--collect-all", "pypdfium2_raw",
         "--collect-all", "av",
