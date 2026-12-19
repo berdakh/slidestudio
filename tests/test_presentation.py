@@ -205,7 +205,10 @@ def test_fullscreen_pointer_menu_and_tablet_ink(deck, qtbot):
     assert len(session.marks[deck.slides[0]["id"]]) == 2
 
     # A drag can cross the ink between input events without touching the other stroke.
+    session.activateWindow()
+    QTest.qWaitForWindowActive(session, 500)
     QTest.keyClick(session, Qt.Key_R)
+    assert session.pointer_tool == "Eraser"
     QTest.mousePress(surface, Qt.LeftButton, pos=(center + QPointF(-65, -30)).toPoint())
     QTest.mouseRelease(surface, Qt.LeftButton, pos=(center + QPointF(65, -30)).toPoint())
     assert session.marks[deck.slides[0]["id"]] == [highlighter]

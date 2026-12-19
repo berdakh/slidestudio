@@ -108,7 +108,7 @@ class SlideSurface(QWidget):
 
     def slide_point(self, position):
         area = self.slide_rect()
-        position -= area.topLeft()
+        position = position - area.topLeft()
         return [
             0,
             round(1920 * max(0, min(1, position.x() / area.width()))),
