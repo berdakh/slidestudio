@@ -54,7 +54,8 @@ describe(
     "Open an existing SlideStudio project by selecting its manifest.json.",
 )
 describe("Save", "Save this project and its media. Choose a folder on the first save.")
-describe("Save as", "Save a project copy, a PowerPoint deck, or a PDF.")
+describe("Close tab", "Close the current project. The last tab returns to Start.")
+describe("Save as", "Save an editable project copy or export slide snapshots to PowerPoint or PDF.")
 describe("Undo", "Reverse the last edit in this tab.")
 describe("Redo", "Reapply the edit you just undid.")
 describe(
@@ -404,7 +405,7 @@ describe(
 )
 describe("New lecture", "Start a lecture with a blank project.")
 describe(
-    "Import PPTX or PDF",
+    "Import PPTX or PDF|Open PowerPoint or PDF",
     "Start a new lecture from presentation pages and available notes.",
 )
 describe("Open project", "Open a project folder by selecting its manifest.json file.")

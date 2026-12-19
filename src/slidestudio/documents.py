@@ -3,10 +3,15 @@
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, QTimer
+from shiboken6 import isValid
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
+    QMenu,
     QPushButton,
+    QScrollArea,
+    QStackedWidget,
     QTabBar,
     QVBoxLayout,
     QWidget,
@@ -15,6 +20,7 @@ from PySide6.QtWidgets import (
 
 def install(w):
     w.documents = [w]
+    w.empty_page = None
     center = QWidget()
     stack = QVBoxLayout(center)
     stack.setContentsMargins(0, 0, 0, 0)
@@ -25,8 +31,9 @@ def install(w):
     tabs = w.documents_bar = QTabBar()
     tabs.setObjectName("documents")
     tabs.setDrawBase(False)
+    tabs.setTabsClosable(True)
     tabs.setExpanding(False)
-    tabs.setElideMode(Qt.ElideRight)
+    tabs.setElideMode(Qt.ElideMiddle)
     tabs.setMinimumWidth(80)
     row.addWidget(tabs, 1)
     fit = w.fit_slide = QPushButton("Fit slide")
@@ -45,7 +52,18 @@ def install(w):
         b.clicked.connect(lambda checked=False, action=fn: request(w, action))
         row.addWidget(b)
     stack.addWidget(w.takeCentralWidget(), 1)
-    w.setCentralWidget(center)
+    pages = w.document_pages = QStackedWidget()
+    pages.addWidget(center)
+    w.setCentralWidget(pages)
+    close_tab = next(menu for menu in w.menus if menu.title() == "File").addAction(
+        "Close tab"
+    )
+    close_tab.setShortcut("Ctrl+W")
+    close_tab.setToolTip("Close this project and show Start when it is the last tab.")
+    close_tab.triggered.connect(
+        lambda: request(w, lambda: close(w, tabs.currentIndex()))
+    )
+    w.commands["Close tab"] = close_tab
     tabs.currentChanged.connect(lambda i: request(w, lambda: switch(w, i)))
     tabs.tabCloseRequested.connect(lambda i: request(w, lambda: close(w, i)))
     w.windowTitleChanged.connect(lambda *_: refresh(w))
@@ -82,17 +100,18 @@ def request(w, action):
 def refresh(w):
     for target in w.documents:
         bar = target.documents_bar
+        docs = [] if target.empty_page is not None else w.documents
         with QSignalBlocker(bar):
-            while bar.count() > len(w.documents):
+            while bar.count() > len(docs):
                 bar.removeTab(bar.count() - 1)
-            for i, doc in enumerate(w.documents):
-                label = (doc.root.name if doc.saved else doc.data["title"])[:32]
+            for i, doc in enumerate(docs):
+                label = doc.root.name if doc.saved else doc.data["title"]
                 if i == bar.count():
                     bar.addTab(label)
                 bar.setTabText(i, label)
                 bar.setTabToolTip(i, str(doc.root))
-            bar.setCurrentIndex(w.documents.index(target))
-            bar.setTabsClosable(len(w.documents) > 1)
+            if docs:
+                bar.setCurrentIndex(docs.index(target))
 
 
 def open_tab(w):
@@ -146,9 +165,66 @@ def close(w, i):
     if i < 0 or i >= len(w.documents):
         return
     target = w.documents[i]
-    if target is not w:
-        switch(w, i)
+    if len(w.documents) == 1:
+        if w.can_close_document() and w.confirm():
+            show_empty_workspace(w)
+        return
     target.close()
+
+
+def show_empty_workspace(w):
+    from .domain import project
+    from .persistence import draft
+    from .welcome import Start
+
+    # Clear the project, undo history and media before showing the dashboard.
+    w.reset(project(), draft(), False)
+    page = w.empty_page = QScrollArea()
+    page.setFrameShape(QFrame.NoFrame)
+    page.setWidgetResizable(True)
+    page.setWidget(Start(w, embedded=True))
+    w.document_pages.addWidget(page)
+    w.document_pages.setCurrentWidget(page)
+    w.project_chrome = [
+        widget for widget in (w.top, w.left, w.right, w.timeline_dock, w.statusBar())
+        if not widget.isHidden()
+    ]
+    for widget in w.project_chrome:
+        widget.hide()
+
+    available = {"New", "Open", "Open deck", "Recover", "Tutorial and command guide"}
+    actions = set(w.commands.values())
+    for menu in w.menuBar().findChildren(QMenu):
+        actions.update(menu.actions())
+    w.project_actions = [
+        action
+        for action in actions
+        if isValid(action)
+        and action.isEnabled()
+        and not action.menu()
+        and action.text().replace("&", "") not in available
+    ]
+    for action in w.project_actions:
+        action.setEnabled(False)
+    w.setWindowTitle("SlideStudio Professional")
+    refresh(w)
+
+
+def show_document(w):
+    page = w.empty_page
+    if page is None:
+        return
+    w.empty_page = None
+    for action in w.project_actions:
+        if isValid(action):
+            action.setEnabled(True)
+    w.project_actions.clear()
+    for widget in w.project_chrome:
+        widget.show()
+    w.project_chrome.clear()
+    w.document_pages.removeWidget(page)
+    page.deleteLater()
+    refresh(w)
 
 
 def closed(w):

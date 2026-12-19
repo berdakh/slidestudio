@@ -325,6 +325,10 @@ class Studio(Editor):
         self.redraw()
 
     def reset(self, d, root, saved):
+        if getattr(self, "empty_page", None) is not None:
+            from .documents import show_document
+
+            show_document(self)
         if hasattr(self, "decoder"):
             from .render import image
 
@@ -336,21 +340,25 @@ class Studio(Editor):
             self.narrator.select_project_voice(d)
         super().reset(d, root, saved)
 
-    def closeEvent(self, e):
+    def can_close_document(self):
         if hasattr(self, "voice_ranges") and self.voice_ranges.mic.session:
             self.voice_ranges.mic.stop(False)
-            e.ignore()
-            return
+            return False
         editor = getattr(self.canvas, "editor", None)
         if editor is not None:
             editor.finish()
         if getattr(self, "job", None) or (
             hasattr(self, "exports") and self.exports.waiting
         ):
-            e.ignore()
             self.statusBar().showMessage("Finish or cancel export before closing")
-            return
+            return False
         self.stop()
+        return True
+
+    def closeEvent(self, e):
+        if not self.can_close_document():
+            e.ignore()
+            return
         super().closeEvent(e)
         if e.isAccepted():
             from . import documents

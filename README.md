@@ -50,6 +50,8 @@ After you save a project, SlideStudio keeps versions of changed project files ev
 
 ![Projects and backups settings with the default projects folder and automatic version interval](docs/screenshots/17-projects-and-backups.png)
 
+Close a project with its tab’s **×** or **Ctrl+W**. Closing the last tab opens **Start**, where you can open a project, PowerPoint, or PDF, or start a lecture.
+
 Click **Minimal** in the bottom bar to focus on editing slides. SlideStudio switches to Home, shows the slide list, and hides the timeline and inspector. Click **Minimal** again to restore the previous tab and panel arrangement.
 
 ![Minimal slide preparation layout with the slide list and canvas](docs/screenshots/04-minimal-slide-prep.png)

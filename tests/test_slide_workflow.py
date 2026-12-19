@@ -124,7 +124,7 @@ def test_menu(editor):
     assert w.tools.isVisible()
 
 
-@pytest.mark.parametrize("label, ext", [("PowerPoint (.pptx)", ".pptx"), ("PDF (.pdf)", ".pdf")])
+@pytest.mark.parametrize("label, ext", [("PowerPoint snapshots (.pptx)", ".pptx"), ("PDF (.pdf)", ".pdf")])
 def test_save_as_exports_deck(editor, monkeypatch, tmp_path, label, ext):
     from pptx import Presentation
     from pypdfium2 import PdfDocument
