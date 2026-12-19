@@ -20,6 +20,7 @@ def check(app, window, report):
             root = Path(workspace)
             window.error = fail
             window.s["notes"] = "Speaker notes from the installed app"
+            report.write_text("Saving and reopening the project.\n", encoding="utf-8")
             project = root / "project"
             project.mkdir()
             if not window.save(destination=project):
@@ -36,6 +37,7 @@ def check(app, window, report):
                 raise RuntimeError("The slideshow rendered an empty surface")
             show.reject()
             for extension in ("pdf", "pptx"):
+                report.write_text(f"Exporting {extension} using the installed worker.\n", encoding="utf-8")
                 output = root / ("export." + extension)
                 request = dict(
                     mode="snapshots", data=window.data, root=str(window.root),

@@ -24,6 +24,10 @@ from PySide6.QtWidgets import (
 
 from .diagnostic_log import failure
 from .microphone import Processing, REDUCTION
+from .platform_support import LINUX
+
+if LINUX:
+    import fcntl
 
 RATE = 24000
 SECONDS = 5
@@ -31,11 +35,8 @@ FRAME = 320 * 180 * 3
 
 
 def camera_name(path):
-    from .platform_support import LINUX
-
     if not LINUX:
         return None
-    import fcntl
 
     # VIDIOC_QUERYCAP on Linux amd64. A webcam's metadata node may advertise
     # video in the parent capabilities but not in its own device_caps.

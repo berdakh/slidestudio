@@ -63,7 +63,7 @@ def copy_notices(target):
             ):
                 continue
             source = package.locate_file(item)
-            if source.is_file():
+            if source.is_file() and source.suffix not in (".py", ".pyc", ".pyo"):
                 output = target / package.name / Path(*item.parts).name
                 output.parent.mkdir(exist_ok=True)
                 shutil.copyfile(source, output)

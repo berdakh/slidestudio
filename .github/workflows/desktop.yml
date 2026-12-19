@@ -59,6 +59,7 @@ jobs:
           $report = Join-Path $env:RUNNER_TEMP 'SlideStudio Report.txt'
           $app = Start-Process -FilePath "$destination\SlideStudio.exe" -ArgumentList "--package-check `"$report`"" -PassThru
           if (-not $app.WaitForExit(180000)) {
+            if (Test-Path $report) { Get-Content $report }
             $app.Kill()
             throw "Installed application timed out"
           }
