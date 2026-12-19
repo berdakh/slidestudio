@@ -62,7 +62,7 @@ Click the **Present** icon beside Undo and Redo to start from the current slide.
 
 Use extended desktops for a private presenter view. Move the SlideStudio editor to your own display before starting, then choose the classroom display. Your screen shows speaker notes, current and next slides, and elapsed time. The audience sees the slide. Speaker notes are entered in **Narration** and PowerPoint notes are imported when available.
 
-Use the arrow keys or a clicker to advance, **B** to blank the audience display, and **Esc** to end the show. The arrow pointer is visible. Open **Pointer tools** or right-click a slide or current-slide preview for **Arrow**, **Pen**, **Highlighter**, and **Laser**. Their shortcuts are **A**, **P**, **H**, and **L**. Use a mouse or stylus to draw, with pressure-sensitive strokes in **Pen** and a consistent width in **Highlighter**. Press **E** to clear that slide’s marks. Presentation marks are temporary.
+Use the arrow keys or a clicker to advance, **B** to blank the audience display, and **Esc** to end the show. The arrow pointer is visible. Open **Pointer tools** or right-click a slide or current-slide preview for **Arrow (A)**, **Pen (P)**, **Highlighter (H)**, **Eraser (R)**, and **Laser (L)**. Choose **Pen width** or **Pen color** for new strokes. Use a mouse or stylus to draw, with pressure-sensitive strokes in **Pen** and a consistent width in **Highlighter**. Drag the eraser over strokes to remove them, or press **E** to clear the slide’s presentation marks. Presentation marks are temporary.
 
 ![Presenter view with private speaker notes and current and next slides](docs/screenshots/05-presenter-view.png)
 

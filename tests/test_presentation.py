@@ -1,6 +1,6 @@
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QTimer, Qt
-from PySide6.QtGui import QPointingDevice, QTabletEvent
+from PySide6.QtGui import QInputDevice, QPointingDevice, QTabletEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog, QPlainTextEdit
 
@@ -173,14 +173,17 @@ def test_fullscreen_pointer_menu_and_tablet_ink(deck, qtbot):
     center = surface.slide_rect().center()
     stylus = QPointingDevice.primaryPointingDevice()
 
-    def send(kind, pos, pressure, button, buttons):
+    def send(kind, pos, pressure, button, buttons, device=stylus):
         event = QTabletEvent(
-            kind, stylus, pos, surface.mapToGlobal(pos), pressure,
+            kind, device, pos, surface.mapToGlobal(pos), pressure,
             0, 0, 0, 0, 0, Qt.NoModifier, button, buttons,
         )
         QCoreApplication.sendEvent(surface, event)
         assert event.isAccepted()
 
+    actions["Pen width"].menu().actions()[-1].trigger()
+    actions["Pen color"].menu().actions()[1].trigger()
+    assert session.pointer_tool == "Pen"
     for name, offset in [("Pen", -30), ("Highlighter", 30)]:
         actions[name].trigger()
         start = center + QPointF(-20, offset)
@@ -190,6 +193,7 @@ def test_fullscreen_pointer_menu_and_tablet_ink(deck, qtbot):
         send(QEvent.TabletRelease, end, 0, Qt.LeftButton, Qt.NoButton)
     pen, highlighter = session.marks[deck.slides[0]["id"]]
     assert pen["pressure"] == pytest.approx([0.2, 0.8])
+    assert pen["stroke"] == 20 and pen["color"] == "#2652d9"
     assert len(pen["points"]) == len(highlighter["points"]) == 2
     assert highlighter["tool"] == "Highlighter" and "pressure" not in highlighter
 
@@ -199,6 +203,27 @@ def test_fullscreen_pointer_menu_and_tablet_ink(deck, qtbot):
     image = surface.grab().toImage()
     assert image.pixelColor(round(center.x()), round(center.y())).name() == "#ed2339"
     assert len(session.marks[deck.slides[0]["id"]]) == 2
+
+    # A drag can cross the ink between input events without touching the other stroke.
+    QTest.keyClick(session, Qt.Key_R)
+    QTest.mousePress(surface, Qt.LeftButton, pos=(center + QPointF(-65, -30)).toPoint())
+    QTest.mouseRelease(surface, Qt.LeftButton, pos=(center + QPointF(65, -30)).toPoint())
+    assert session.marks[deck.slides[0]["id"]] == [highlighter]
+
+    # An inverted tablet pen erases temporarily without changing the selected tool.
+    eraser = QPointingDevice(
+        "Test stylus eraser", 1000, QInputDevice.DeviceType.Stylus,
+        QPointingDevice.PointerType.Eraser,
+        QInputDevice.Capability.Position | QInputDevice.Capability.Pressure,
+        1, 1,
+    )
+    actions["Pen"].trigger()
+    point = center + QPointF(0, 30)
+    send(QEvent.TabletPress, point, 0.4, Qt.LeftButton, Qt.LeftButton, eraser)
+    send(QEvent.TabletRelease, point, 0, Qt.LeftButton, Qt.NoButton, eraser)
+    assert not session.marks and session.pointer_tool == "Pen"
+    actions["Laser"].trigger()
+    send(QEvent.TabletMove, center, 0, Qt.NoButton, Qt.NoButton)
     session.advance(1)
     assert session.laser_point is None
     session.set_blanked(True)

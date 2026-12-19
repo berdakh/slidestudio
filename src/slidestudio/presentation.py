@@ -1,7 +1,9 @@
 """Live, manually advanced slide presentation with private speaker notes."""
 
+from math import ceil, hypot
+
 from PySide6.QtCore import QElapsedTimer, QEvent, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QShortcut
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPointingDevice, QShortcut
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -17,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import media, x11
-from .ink import annotation
+from .ink import annotation, hit
 from .render import paint
 
 
@@ -25,7 +27,16 @@ POINTER_TOOLS = {
     Qt.Key_A: "Arrow",
     Qt.Key_P: "Pen",
     Qt.Key_H: "Highlighter",
+    Qt.Key_R: "Eraser",
     Qt.Key_L: "Laser",
+}
+PEN_WIDTHS = {"Fine": 5, "Medium": 9, "Bold": 20}
+PEN_COLORS = {
+    "Red": "#e63b52",
+    "Blue": "#2652d9",
+    "Green": "#178144",
+    "Black": "#171717",
+    "White": "#ffffff",
 }
 
 
@@ -36,14 +47,19 @@ class SlideSurface(QWidget):
         self.slide = None
         self.interactive = interactive
         self.stroke = None
+        self.erase_from = None
         self.tools_button = None
         self.setMouseTracking(interactive)
         self.setAttribute(Qt.WA_TabletTracking, interactive)
         self.setAccessibleName(name)
         self.setMinimumSize(160, 90)
 
-    def show_slide(self, slide):
+    def reset_gesture(self):
         self.stroke = None
+        self.erase_from = None
+
+    def show_slide(self, slide):
+        self.reset_gesture()
         self.slide = slide
         self.update()
 
@@ -99,23 +115,62 @@ class SlideSurface(QWidget):
             round(1080 * max(0, min(1, position.y() / area.height()))),
         ]
 
-    def begin_stroke(self, position, pressure=None):
-        tool = self.session.pointer_tool
-        if not (
-            self.interactive
-            and self.slide is not None
-            and tool in ("Pen", "Highlighter")
-            and self.slide_rect().contains(position)
+    def begin_pointer(self, position, pressure=None, *, tablet_eraser=False):
+        if (
+            not self.interactive
+            or self.slide is None
+            or not self.slide_rect().contains(position)
         ):
             return False
+
+        tool = "Eraser" if tablet_eraser else self.session.pointer_tool
+        if tool == "Laser":
+            return self.move_laser(position)
         _, x, y = self.slide_point(position)
-        self.stroke = annotation(tool, 0, x, y)
-        self.stroke["presenter"] = True
-        if pressure is not None and tool == "Pen":
-            self.stroke["pressure"] = [pressure]
-        self.session.marks.setdefault(self.slide["id"], []).append(self.stroke)
-        self.session.update_marks()
+        if tool == "Eraser":
+            self.session.reset_laser()
+            self.erase_from = (x, y)
+            self.erase_to(position)
+        elif tool in ("Pen", "Highlighter"):
+            self.stroke = annotation(tool, 0, x, y)
+            self.stroke["presenter"] = True
+            if tool == "Pen":
+                self.stroke["stroke"] = self.session.pen_width
+                self.stroke["color"] = self.session.pen_color
+                if pressure is not None:
+                    self.stroke["pressure"] = [pressure]
+            self.session.marks.setdefault(self.slide["id"], []).append(self.stroke)
+            self.session.update_marks()
+        else:
+            return False
         return True
+
+    def erase_to(self, position):
+        _, x, y = self.slide_point(position)
+        start_x, start_y = self.erase_from
+        self.erase_from = (x, y)
+        slide_id = self.slide["id"]
+        marks = self.session.marks.get(slide_id)
+        if not marks:
+            return
+
+        # Hit-test along the drag so sparse input events still erase crossed ink.
+        dx, dy = x - start_x, y - start_y
+        steps = max(1, ceil(hypot(dx, dy) / 14))
+        points = [
+            (start_x + dx * i / steps, start_y + dy * i / steps)
+            for i in range(steps + 1)
+        ]
+        remaining = [
+            mark for mark in marks
+            if not any(hit(mark, px, py, 0) for px, py in points)
+        ]
+        if len(remaining) != len(marks):
+            if remaining:
+                self.session.marks[slide_id] = remaining
+            else:
+                self.session.marks.pop(slide_id)
+            self.session.update_marks()
 
     def extend_stroke(self, position, pressure=None):
         point = self.slide_point(position)
@@ -140,27 +195,36 @@ class SlideSurface(QWidget):
         self.session.set_laser(self, None)
         super().leaveEvent(event)
 
+    def drag_pointer(self, position, pressure=None):
+        if self.erase_from is not None:
+            self.erase_to(position)
+        elif self.stroke is not None:
+            self.extend_stroke(position, pressure)
+        else:
+            return False
+        return True
+
+    def end_pointer(self, position):
+        handled = self.drag_pointer(position)
+        self.reset_gesture()
+        return handled
+
     def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton and (
-            self.move_laser(event.position()) or self.begin_stroke(event.position())
-        ):
+        if event.button() == Qt.LeftButton and self.begin_pointer(event.position()):
             event.accept()
         else:
             super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
-        if self.stroke is not None and event.buttons() & Qt.LeftButton:
-            self.extend_stroke(event.position())
-            event.accept()
-        elif self.move_laser(event.position()):
+        if (
+            event.buttons() & Qt.LeftButton and self.drag_pointer(event.position())
+        ) or self.move_laser(event.position()):
             event.accept()
         else:
             super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if self.stroke is not None and event.button() == Qt.LeftButton:
-            self.extend_stroke(event.position())
-            self.stroke = None
+        if event.button() == Qt.LeftButton and self.end_pointer(event.position()):
             event.accept()
         else:
             super().mouseReleaseEvent(event)
@@ -169,22 +233,15 @@ class SlideSurface(QWidget):
         # Accept handled events so Qt doesn't synthesize a second mouse stroke.
         kind = event.type()
         position = event.position()
-        pressure = event.pressure()
         if kind == QEvent.TabletPress and event.button() == Qt.LeftButton:
-            handled = self.move_laser(position) or self.begin_stroke(position, pressure)
+            handled = self.begin_pointer(
+                position, event.pressure(),
+                tablet_eraser=event.pointerType() == QPointingDevice.PointerType.Eraser,
+            )
         elif kind == QEvent.TabletMove:
-            handled = self.stroke is not None
-            if handled:
-                self.extend_stroke(position, pressure)
-            else:
-                handled = self.move_laser(position)
+            handled = self.drag_pointer(position, event.pressure()) or self.move_laser(position)
         elif kind == QEvent.TabletRelease and event.button() == Qt.LeftButton:
-            handled = self.stroke is not None
-            if handled:
-                self.extend_stroke(position)
-                self.stroke = None
-            else:
-                handled = self.move_laser(position)
+            handled = self.end_pointer(position) or self.move_laser(position)
         else:
             handled = False
         event.setAccepted(handled)
@@ -209,6 +266,8 @@ class Presentation(QDialog):
         self.blanked = False
         self.stage = None
         self.pointer_tool = "Arrow"
+        self.pen_width = PEN_WIDTHS["Medium"]
+        self.pen_color = PEN_COLORS["Red"]
         self.laser_source = None
         self.laser_point = None
         self.marks = {}
@@ -266,9 +325,28 @@ class Presentation(QDialog):
                 lambda _, selected=tool: self.set_pointer_tool(selected)
             )
         menu.addSeparator()
+        self.pen_options(menu, "Pen width", PEN_WIDTHS, "pen_width")
+        self.pen_options(menu, "Pen color", PEN_COLORS, "pen_color")
+        menu.addSeparator()
         menu.addAction("Clear slide ink\tE", self.clear_marks)
         menu.addAction("End show\tEsc", self.reject)
         return menu
+
+    def pen_options(self, parent, title, choices, attribute):
+        menu = parent.addMenu(title)
+        for label, value in choices.items():
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            menu.aboutToShow.connect(
+                lambda a=action, v=value: a.setChecked(getattr(self, attribute) == v)
+            )
+            action.triggered.connect(
+                lambda _, v=value: self.set_pen_option(attribute, v)
+            )
+
+    def set_pen_option(self, attribute, value):
+        setattr(self, attribute, value)
+        self.set_pointer_tool("Pen")
 
     def pointer_button(self, parent):
         button = QToolButton(parent)
@@ -294,7 +372,7 @@ class Presentation(QDialog):
         column = QVBoxLayout(previews)
         column.setContentsMargins(0, 0, 0, 0)
         self.current = SlideSurface(self, "Current slide preview", interactive=True)
-        self.current.setToolTip("Right-click for arrow, pen, highlighter, and laser")
+        self.current.setToolTip("Right-click for pointer and ink tools")
         self.next_slide = SlideSurface(self, "Next slide preview")
         column.addWidget(QLabel("Current slide"))
         column.addWidget(self.current, 2)
@@ -383,9 +461,9 @@ class Presentation(QDialog):
 
     def set_pointer_tool(self, tool):
         self.pointer_tool = tool
-        self.audience.stroke = None
+        self.audience.reset_gesture()
         if self.stage:
-            self.current.stroke = None
+            self.current.reset_gesture()
         self.reset_laser()
         self.update_pointer_cursors()
 
@@ -414,9 +492,9 @@ class Presentation(QDialog):
 
     def clear_marks(self):
         self.marks.pop(self.slides[self.index]["id"], None)
-        self.audience.stroke = None
+        self.audience.reset_gesture()
         if self.stage:
-            self.current.stroke = None
+            self.current.reset_gesture()
         self.update_marks()
 
     def refresh(self):
