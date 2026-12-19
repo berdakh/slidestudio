@@ -38,7 +38,7 @@ The tour opens on a fresh profile. **Next** and **Back** move through the worksp
 1. Choose **Start** to create a project, open a recent lecture, or try the starter project.
 2. Use **Home → Open deck** to bring in a PowerPoint or PDF as a new project. **Insert → Import slides** adds pages to the current project. Rendered import preserves more of the original appearance. Editable PowerPoint import lets you change supported text and shapes.
 3. Select and reorder pages in the **Slides** panel. Double-click text on the **canvas** to edit it. **Properties** changes the selected object, **Layers** shows its stacking order, and **Media** lists reusable project files.
-4. Press **Ctrl+S** to save. The project folder contains the editable manifest and its associated media.
+4. Press **Ctrl+S** to save. The project folder contains the editable manifest and its associated media. **File → Save as** (**Ctrl+Shift+S**) offers a project copy, PowerPoint (.pptx), or PDF (.pdf). PowerPoint and PDF contain slide snapshots. PowerPoint also includes speaker notes.
 
 ![Start panel with project actions, templates, and recent projects](docs/screenshots/02-start-projects.png)
 
@@ -62,7 +62,7 @@ Click the **Present** icon beside Undo and Redo to start from the current slide.
 
 Use extended desktops for a private presenter view. Move the SlideStudio editor to your own display before starting, then choose the classroom display. Your screen shows speaker notes, current and next slides, and elapsed time. The audience sees the slide. Speaker notes are entered in **Narration** and PowerPoint notes are imported when available.
 
-Use the arrow keys or a clicker to advance, **B** to blank the audience display, and **Esc** to end the show. The arrow pointer is visible. Right-click a slide or current-slide preview for **Arrow**, **Pen**, and **Highlighter**, or use **A**, **P**, and **H**. Press **E** to clear that slide’s marks. Presentation marks are temporary.
+Use the arrow keys or a clicker to advance, **B** to blank the audience display, and **Esc** to end the show. The arrow pointer is visible. Open **Pointer tools** or right-click a slide or current-slide preview for **Arrow**, **Pen**, **Highlighter**, and **Laser**. Their shortcuts are **A**, **P**, **H**, and **L**. Use a mouse or stylus to draw, with pressure-sensitive strokes in **Pen** and a consistent width in **Highlighter**. Press **E** to clear that slide’s marks. Presentation marks are temporary.
 
 ![Presenter view with private speaker notes and current and next slides](docs/screenshots/05-presenter-view.png)
 
@@ -70,7 +70,7 @@ Use the arrow keys or a clicker to advance, **B** to blank the audience display,
 
 ### Teach and annotate
 
-Open **Teaching Mode** from the corner toolbar. Choose a microphone if you want to record your voice, then use the pen, highlighter, laser, spotlight, or magnifier as you explain a slide. Finish the take before advancing to the next page.
+Open **Teaching Mode** from the corner toolbar. Choose a microphone if you want to record your voice, then use the pen, highlighter, laser, spotlight, or magnifier as you explain a slide. Next and Previous save an active take to its slide before switching pages in the same full-screen window.
 
 ![Teaching Mode with its microphone, navigation, and drawing controls](docs/screenshots/07-teaching-mode.png)
 

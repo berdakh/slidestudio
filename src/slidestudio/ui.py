@@ -273,7 +273,7 @@ class Editor(Window):
                 ("New", self.new, "Ctrl+N"),
                 ("Open", self.open_project, "Ctrl+O"),
                 ("Save", self.save, "Ctrl+S"),
-                ("Save as", lambda: self.save(True), "Ctrl+Shift+S"),
+                ("Save as", self.save_as, "Ctrl+Shift+S"),
             ],
             "Edit": [
                 ("Undo", lambda: self.history(False), "Ctrl+Z"),
@@ -685,6 +685,11 @@ class Editor(Window):
             self.dirty = restore
         except Exception as e:
             self.error(e)
+
+    def save_as(self):
+        from .slide_io import save_as
+
+        return save_as(self)
 
     def save(self, copy=False, *, destination=None):
         try:

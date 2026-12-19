@@ -1,5 +1,6 @@
 import pytest
-from PySide6.QtCore import QPoint, QTimer, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QTimer, Qt
+from PySide6.QtGui import QPointingDevice, QTabletEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog, QPlainTextEdit
 
@@ -157,3 +158,49 @@ def test_fullscreen_ink_is_temporary(deck, monkeypatch):
     assert shown[2] not in ("#244c70", "#ffe65c")
     assert shown[3:] == [["Pen", "Highlighter"], (True, Qt.ArrowCursor)]
     assert not any(slide["layers"] for slide in deck.slides) and not deck.dirty
+
+
+def test_fullscreen_pointer_menu_and_tablet_ink(deck, qtbot):
+    session = Presentation(deck, deck.slides, 0, deck.screen())
+    qtbot.addWidget(session)
+    session.prepare_audience()
+    session.show()
+    qtbot.waitExposed(session)
+    surface = session.audience
+    button = surface.tools_button
+    assert button.isVisible() and surface.cursor().shape() == Qt.ArrowCursor
+    actions = {action.text().split("\t")[0]: action for action in button.menu().actions()}
+    center = surface.slide_rect().center()
+    stylus = QPointingDevice.primaryPointingDevice()
+
+    def send(kind, pos, pressure, button, buttons):
+        event = QTabletEvent(
+            kind, stylus, pos, surface.mapToGlobal(pos), pressure,
+            0, 0, 0, 0, 0, Qt.NoModifier, button, buttons,
+        )
+        QCoreApplication.sendEvent(surface, event)
+        assert event.isAccepted()
+
+    for name, offset in [("Pen", -30), ("Highlighter", 30)]:
+        actions[name].trigger()
+        start = center + QPointF(-20, offset)
+        end = center + QPointF(20, offset)
+        send(QEvent.TabletPress, start, 0.2, Qt.LeftButton, Qt.LeftButton)
+        send(QEvent.TabletMove, end, 0.8, Qt.NoButton, Qt.LeftButton)
+        send(QEvent.TabletRelease, end, 0, Qt.LeftButton, Qt.NoButton)
+    pen, highlighter = session.marks[deck.slides[0]["id"]]
+    assert pen["pressure"] == pytest.approx([0.2, 0.8])
+    assert len(pen["points"]) == len(highlighter["points"]) == 2
+    assert highlighter["tool"] == "Highlighter" and "pressure" not in highlighter
+
+    actions["Laser"].trigger()
+    send(QEvent.TabletMove, center, 0, Qt.NoButton, Qt.NoButton)
+    assert session.laser_point == QPointF(960, 540)
+    image = surface.grab().toImage()
+    assert image.pixelColor(round(center.x()), round(center.y())).name() == "#ed2339"
+    assert len(session.marks[deck.slides[0]["id"]]) == 2
+    session.advance(1)
+    assert session.laser_point is None
+    session.set_blanked(True)
+    assert not button.isVisible()
+    assert not any(slide["layers"] for slide in deck.slides)

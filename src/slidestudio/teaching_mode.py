@@ -16,6 +16,9 @@ from PySide6.QtWidgets import (
 from . import capture
 
 
+TAKE_ERRORS = (OSError, ValueError, RuntimeError, SubprocessError)
+
+
 class Teaching(capture.Recorder):
     teaching = True
 
@@ -29,13 +32,15 @@ class Teaching(capture.Recorder):
         outer.setContentsMargins(8, 6, 8, 8)
         self.status.setStyleSheet("font-size: 15px; font-weight: bold; padding: 4px")
         self.status.setWordWrap(True)
-        self.status.setText(
+        self.ready_text = (
             "Ready • Record saves your voice and pen on this slide."
             if options["Audio"]
             else "No microphone detected • Pen and spotlight are available."
         )
+        self.status.setText(self.ready_text)
         head = QHBoxLayout()
-        head.addWidget(QLabel(f"Slide {w.i + 1} / {len(w.slides)}"))
+        self.position = QLabel()
+        head.addWidget(self.position)
         head.addWidget(self.status, 1)
         self.level.setFixedWidth(125)
         head.addWidget(self.level)
@@ -64,11 +69,9 @@ class Teaching(capture.Recorder):
             return b
 
         self.prev = button("◀", lambda: self.move_slide(-1))
-        self.prev.setToolTip("Previous slide • Finish the current take first")
-        self.prev.setEnabled(w.i > 0)
+        self.prev.setToolTip("Previous slide • Saves an active take before switching")
         self.next = button("▶", lambda: self.move_slide(1))
-        self.next.setToolTip("Next slide • Finish the current take first")
-        self.next.setEnabled(w.i + 1 < len(w.slides))
+        self.next.setToolTip("Next slide • Saves an active take before switching")
         for name, action in self.pad.drawing.actions.items():
             b = button(name, action.trigger)
             b.setCheckable(True)
@@ -87,6 +90,7 @@ class Teaching(capture.Recorder):
             QShortcut(
                 QKeySequence(key), self, activated=lambda d=delta: self.move_slide(d)
             )
+        self.refresh_slide()
         self.setWindowState(self.windowState() | Qt.WindowFullScreen)
 
     def move_slide(self, step):
@@ -96,11 +100,65 @@ class Teaching(capture.Recorder):
             "paused",
         ) or not 0 <= self.w.i + step < len(self.w.slides):
             return
-        self.step = step
         if self.state == "idle":
-            self.accept()
+            self.switch_slide(step)
         else:
+            self.step = step
             self.finish()
+
+    def refresh_slide(self):
+        w = self.w
+        self.position.setText(f"Slide {w.i + 1} / {len(w.slides)}")
+        self.prev.setEnabled(w.i > 0)
+        self.next.setEnabled(w.i + 1 < len(w.slides))
+        self.prompt.setPlainText(w.s.get("notes", ""))
+        self.pad.update()
+
+    def switch_slide(self, step):
+        self.pad.drawing.finish()
+        w = self.w
+        target = w.i + step
+        w.nav.setCurrentRow(target)
+        if w.i != target:
+            w.select(target)
+        self.refresh_slide()
+
+    def accept(self):
+        try:
+            if self.segments:
+                capture.insert_segments(
+                    self.w,
+                    self.segments,
+                    self.base,
+                    self.corner.currentText(),
+                    self.inks,
+                    teaching=True,
+                )
+        except TAKE_ERRORS as exc:
+            self.error = str(exc)
+            self.done(self.DialogCode.Rejected)
+            return
+
+        if not self.step:
+            super().accept()
+            return
+
+        step, self.step = self.step, 0
+        self.state = "idle"
+        self.elapsed = 0
+        self.segments.clear()
+        self.ink.clear()
+        self.inks.clear()
+        for box in self.boxes.values():
+            box.setEnabled(True)
+        self.checkButton.setEnabled(True)
+        self.startButton.setEnabled(bool(self.options["Audio"]))
+        self.pauseButton.setText("Pause")
+        self.pauseButton.setEnabled(False)
+        self.stopButton.setEnabled(False)
+        self.level.setValue(0)
+        self.status.setText(self.ready_text)
+        self.switch_slide(step)
 
     def end(self, action, error=""):
         self.pad.drawing.finish()
@@ -128,51 +186,18 @@ def teach(w):
     w.drawing.choose("Select")
     try:
         options = capture.devices("", voice_only=True)
-        source = None
-        tool = "Pen"
-        while True:
-            w.seek(0)
-            panel = Teaching(w, options)
-            drawing = panel.pad.drawing
-            drawing.choose(tool)
-            if source is not None:
-                panel.boxes["Audio"].setCurrentIndex(source)
-            try:
-                if not panel.exec():
-                    if panel.error:
-                        w.error(
-                            panel.error
-                            + "\nTakes remain in "
-                            + str(w.root / "recordings")
-                        )
-                    return
-                if panel.segments:
-                    capture.insert_segments(
-                        w,
-                        panel.segments,
-                        0,
-                        panel.corner.currentText(),
-                        panel.inks,
-                        teaching=True,
-                    )
-                if not panel.step:
-                    return
-                source = panel.boxes["Audio"].currentIndex()
-                tool = drawing.tool
-                target = w.i + panel.step
-                w.nav.setCurrentRow(target)
-                if w.i != target:
-                    w.select(target)
-            finally:
-                w.drawing.smart.setChecked(drawing.smart.isChecked())
-                w.drawing.colors.update(drawing.colors)
-                w.drawing.widths.update(drawing.widths)
-                w.drawing.pressure.setChecked(drawing.pressure.isChecked())
-                panel.deleteLater()
-    except (
-        OSError,
-        ValueError,
-        RuntimeError,
-        SubprocessError,
-    ) as exc:
+        w.seek(0)
+        panel = Teaching(w, options)
+        drawing = panel.pad.drawing
+        drawing.choose("Pen")
+        try:
+            if not panel.exec() and panel.error:
+                w.error(panel.error + "\nTakes remain in " + str(w.root / "recordings"))
+        finally:
+            w.drawing.smart.setChecked(drawing.smart.isChecked())
+            w.drawing.colors.update(drawing.colors)
+            w.drawing.widths.update(drawing.widths)
+            w.drawing.pressure.setChecked(drawing.pressure.isChecked())
+            panel.deleteLater()
+    except TAKE_ERRORS as exc:
         w.error(str(exc))

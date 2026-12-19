@@ -129,12 +129,15 @@ def test_teaching_record_and_spotlight(w, qtbot, tmp_path):
         qtbot.mouseRelease(pad, Qt.LeftButton, pos=middle)
         qtbot.wait(550)
         panel.next.click()
-        qtbot.waitUntil(lambda: panel.result() == 1, timeout=5000)
-        assert panel.step == 1
-        capture.insert_segments(w, panel.segments, 0, "Top right", panel.inks)
-        spot = next(o for o in w.layers if o["kind"] == "Ink")
+        qtbot.waitUntil(lambda: w.i == 1 and panel.state == "idle", timeout=5000)
+        assert panel.isVisible() and panel.startButton.isEnabled()
+        assert not panel.segments and not panel.inks and not w.layers
+        first_slide = w.slides[0]
+        spot = next(o for o in first_slide["layers"] if o["kind"] == "Ink")
         assert spot["tool"] == "Spotlight"
-        assert any(o["kind"] == "Audio" for o in w.layers)
+        assert any(o["kind"] == "Audio" for o in first_slide["layers"])
+        panel.prev.click()
+        assert w.i == 0 and sum(o["kind"] == "Audio" for o in w.layers) == 1
         w.slides.pop()
         out = tmp_path / "focus.mp4"
         export(w.data, w.root, out, 720)
@@ -150,8 +153,9 @@ def test_teaching_record_and_spotlight(w, qtbot, tmp_path):
             panel.session.stop()
 
 
-def test_navigation_keeps_pen_and_microphone(w, monkeypatch):
-    w.slides.append(domain.slide())
+def test_navigation_keeps_same_fullscreen_window(w, qtbot, monkeypatch):
+    w.s.update(bg="#244c70", dip=12)
+    w.slides.append(dict(domain.slide(), bg="#358360", dip=12))
     w.refresh()
     opts = {
         "Audio": {"A": ["input"], "B": ["input"]},
@@ -159,22 +163,34 @@ def test_navigation_keeps_pen_and_microphone(w, monkeypatch):
         "Camera": {},
         "Screen": {},
     }
-    monkeypatch.setattr(capture, "devices", lambda *a, **kw: opts)
-    visited = []
+    panel = teaching_mode.Teaching(w, opts)
+    qtbot.addWidget(panel)
+    panel.show()
+    qtbot.waitExposed(panel)
+    window_id = panel.winId()
+    hidden = []
+    original_hide = panel.hideEvent
 
-    def visit(panel):
-        visited.append(w.i)
-        if len(visited) == 1:
-            panel.pad.drawing.smart.setChecked(True)
-            panel.pad.drawing.choose("Highlighter")
-            panel.boxes["Audio"].setCurrentIndex(2)
-            panel.move_slide(1)
-            return panel.result()
-        assert panel.pad.tool == "Highlighter" and panel.pad.drawing.smart.isChecked()
-        assert panel.boxes["Audio"].currentIndex() == 2 and panel.state == "idle"
-        panel.reject()
-        return panel.result()
+    def watch_hide(event):
+        hidden.append(True)
+        original_hide(event)
 
-    monkeypatch.setattr(teaching_mode.Teaching, "exec", visit)
-    teaching_mode.teach(w)
-    assert visited == [0, 1]
+    monkeypatch.setattr(panel, "hideEvent", watch_hide)
+
+    def center_color():
+        image = panel.pad.grab().toImage()
+        return image.pixelColor(image.width() // 2, image.height() // 2).name()
+
+    panel.pad.drawing.smart.setChecked(True)
+    panel.pad.drawing.choose("Highlighter")
+    panel.boxes["Audio"].setCurrentIndex(2)
+    assert center_color() == "#244c70"
+    panel.next.click()
+    assert w.i == 1 and center_color() == "#358360"
+    assert panel.isFullScreen() and panel.winId() == window_id and not hidden
+    assert panel.position.text() == "Slide 2 / 2"
+    assert panel.pad.tool == "Highlighter" and panel.pad.drawing.smart.isChecked()
+    assert panel.boxes["Audio"].currentIndex() == 2 and panel.state == "idle"
+    panel.prev.click()
+    assert w.i == 0 and center_color() == "#244c70" and not hidden
+    assert [slide["dip"] for slide in w.slides] == [12, 12]

@@ -356,6 +356,9 @@ class Pad(QWidget):
         scene = dict(
             w.s, layers=[o for o in w.layers if teaching or o["kind"] != "Video"]
         )
+        if teaching:
+            # A manually selected slide is immediately readable at any frame.
+            scene["dip"] = 0
         now = min(
             w.s["frames"] - 1, self.panel.base + round(self.panel.elapsed * 30) + t
         )

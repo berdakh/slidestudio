@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtWidgets import QApplication, QPlainTextEdit
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPlainTextEdit
 from PySide6.QtCore import QTimer, Qt, QPoint
 from PySide6.QtGui import QImage
 from slidestudio import (
@@ -122,3 +122,49 @@ def test_menu(editor):
     assert not w.tools.isVisible() and w.ribbon.isVisible()
     w.compact_button.click()
     assert w.tools.isVisible()
+
+
+@pytest.mark.parametrize("label, ext", [("PowerPoint (.pptx)", ".pptx"), ("PDF (.pdf)", ".pdf")])
+def test_save_as_exports_deck(editor, monkeypatch, tmp_path, label, ext):
+    from pptx import Presentation
+    from pypdfium2 import PdfDocument
+    from slidestudio.domain import slide
+
+    editor.slides.append(dict(slide(), notes="Opening question for the class"))
+    editor.refresh()
+    editor.dirty = True
+    original_root = editor.root
+    basename = tmp_path / "lecture"
+    dialogs = []
+
+    def save_filename(parent, title, default, filters):
+        dialogs.append((parent, filters))
+        return str(basename), filters
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", save_filename)
+
+    def choose_format():
+        picker = QApplication.activeModalWidget()
+        if isinstance(picker, QMessageBox):
+            for button in picker.buttons():
+                if button.text() == label:
+                    button.click()
+                    return
+        if picker:
+            picker.reject()
+
+    QTimer.singleShot(30, choose_format)
+    editor.commands["Save as"].trigger()
+    assert dialogs == [(editor, f"Slides (*{ext})")]
+    path = basename.with_suffix(ext)
+    if ext == ".pptx":
+        deck = Presentation(path)
+        assert len(deck.slides) == 2
+        assert deck.slides[1].notes_slide.notes_text_frame.text == editor.slides[1]["notes"]
+    else:
+        pdf = PdfDocument(path)
+        try:
+            assert len(pdf) == 2
+        finally:
+            pdf.close()
+    assert editor.root == original_root and editor.dirty
