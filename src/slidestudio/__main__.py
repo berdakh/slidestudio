@@ -1,5 +1,20 @@
 def main():
     import sys, os
+    from .platform_support import prepare_desktop
+
+    prepare_desktop()
+    if len(sys.argv) == 3 and sys.argv[1] == "--local-worker":
+        from pathlib import Path
+        from .ai import worker
+
+        folder = Path(sys.argv[2])
+        try:
+            worker(folder)
+        except Exception as exc:
+            (folder / "error.txt").write_text(str(exc), encoding="utf-8")
+            raise SystemExit(1) from exc
+        return
+
     from .diagnostic_log import enable, watch
 
     enable()
@@ -27,6 +42,12 @@ def main():
     first_launch = not Path(prefs().fileName()).exists()
     win = Studio()
     win.show()
+    if len(sys.argv) == 3 and sys.argv[1] == "--package-check":
+        from .package_check import check
+
+        check(app, win, Path(sys.argv[2]))
+        win.close()
+        return
     if "--desktop-check" in sys.argv or "--render-check" in sys.argv:
         from .performance import desktop_check
 

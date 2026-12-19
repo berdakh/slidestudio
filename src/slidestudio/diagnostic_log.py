@@ -150,7 +150,8 @@ def _exception(operation, kind, tb):
 
 def enable():
     global _handler, _fault_file
-    if _handler is not None:
+    # Keep the no-follow guarantee on the platforms that support this logger.
+    if _handler is not None or not hasattr(os, "O_NOFOLLOW"):
         return
     try:
         root = folder()

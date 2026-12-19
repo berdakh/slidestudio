@@ -7,10 +7,12 @@ from . import persistence as db
 
 
 def convert(path, folder, fmt="pdf"):
-    app = shutil.which("soffice") or shutil.which("libreoffice")
+    from .platform_support import office_executable
+
+    app = office_executable()
     if not app:
         raise RuntimeError(
-            "Install libreoffice-impress or export the deck to PDF first."
+            "Install LibreOffice, import as editable objects, or open a PDF."
         )
     cmd = [
         app,

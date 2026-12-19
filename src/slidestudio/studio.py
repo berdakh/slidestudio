@@ -366,6 +366,10 @@ class Studio(Editor):
             documents.closed(self)
 
     def publish(self):
+        from .platform_support import FFMPEG_REQUIRED, LINUX
+
+        if not LINUX and not shutil.which("ffmpeg"):
+            return self.error(FFMPEG_REQUIRED)
         self.stop()
         choice, ok = QInputDialog.getItem(
             self,

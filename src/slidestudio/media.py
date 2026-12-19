@@ -1,9 +1,12 @@
-import av, json, subprocess
+import av, json, shutil, subprocess
+from .platform_support import LINUX
 from PySide6.QtGui import QImage
 from .domain import layer, uid
 
 
 def probe(path):
+    if not LINUX and not shutil.which("ffprobe"):
+        return probe_with_av(path)
     info = json.loads(
         subprocess.check_output(
             [
@@ -33,6 +36,24 @@ def probe(path):
         height=v["height"] if v else 0,
         frames=max(1, round(float(info["format"]["duration"]) * 30)),
     )
+
+
+def probe_with_av(path):
+    with av.open(str(path)) as source:
+        video = next(
+            (stream for stream in source.streams.video
+             if not stream.disposition & av.stream.Disposition.attached_pic),
+            None,
+        )
+        duration = source.duration
+        if duration is None:
+            raise ValueError("This media file has no readable duration.")
+        return dict(
+            audio=bool(source.streams.audio),
+            width=video.width if video else 0,
+            height=video.height if video else 0,
+            frames=max(1, round(duration * 30 / av.time_base)),
+        )
 
 
 def clip(meta, key, name, start):

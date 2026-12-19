@@ -1,14 +1,17 @@
-import json, sys, tempfile
+import json, tempfile
 from . import script_editor
 from pathlib import Path
 from PySide6.QtCore import QProcess, Qt, QProcessEnvironment, QTimer, QElapsedTimer
 from PySide6.QtWidgets import QInputDialog, QProgressDialog, QMessageBox
 from .domain import layer
 from .ai import effects, root
+from .platform_support import LINUX, LINUX_ONLY, PORTABLE_TASKS, worker_arguments
 
 
 def run(w, request, callback):
     mode = request["mode"]
+    if not LINUX and mode not in PORTABLE_TASKS:
+        return w.error(LINUX_ONLY)
     from .models import available
     from . import personal_voice
 
@@ -59,7 +62,7 @@ def run(w, request, callback):
         dialog.setWindowTitle("SlideStudio • Local task")
         process = QProcess()
         env = QProcessEnvironment.systemEnvironment()
-        python = sys.executable
+        python = None
         if personal:
             python = str(personal_voice.interpreter())
             env.insert("PYTHONPATH", str(Path(__file__).resolve().parent.parent))
@@ -79,7 +82,8 @@ def run(w, request, callback):
                 )
             )
         process.finished.connect(lambda *args: dialog.accept())
-        process.start(python, ["-m", "slidestudio.ai", folder])
+        program, arguments = worker_arguments(folder, python)
+        process.start(program, arguments)
         if not process.waitForStarted():
             dialog.deleteLater()
             return w.error(process.errorString())
@@ -92,12 +96,12 @@ def run(w, request, callback):
             return
         try:
             if process.exitCode() != 0:
-                raise RuntimeError(
-                    bytes(process.readAllStandardError()).decode(errors="replace")[
-                        -700:
-                    ]
-                    or "Inference failed"
+                error_path = path / "error.txt"
+                detail = (
+                    error_path.read_text(encoding="utf-8") if error_path.exists()
+                    else bytes(process.readAllStandardError()).decode(errors="replace")
                 )
+                raise RuntimeError(detail[-700:] or "Local task failed.")
             callback(json.loads((path / "result.json").read_text()), path)
         except Exception as e:
             w.error(e)

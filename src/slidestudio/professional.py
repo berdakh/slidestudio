@@ -7,6 +7,7 @@ from PySide6.QtCore import *
 from . import persistence as db, models, lecture, personal_voice, review
 from .assistant_ui import run
 from .timeline import Lanes
+from .platform_support import LINUX, LINUX_ONLY
 
 
 def recover(w, startup=False):
@@ -130,6 +131,9 @@ class Manager(QDialog):
         )
 
     def start(self, name, verify=False):
+        if not LINUX:
+            self.log.setPlainText(LINUX_ONLY)
+            return
         if self.proc.state() != QProcess.NotRunning:
             return
         for button in self.buttons:
@@ -651,12 +655,18 @@ def setup_professional(w):
         w.timeline_keys.append(shortcut)
     w.ribbon.setFocusPolicy(Qt.StrongFocus)
     w.focus_shortcut = QShortcut(QKeySequence("F6"), w, activated=cycle)
-    from .setup_ui import show_setup
+    def gpu_setup():
+        if not LINUX:
+            return w.error(LINUX_ONLY)
+        from .setup_ui import show_setup
+
+        show_setup(w)
+
     settings_menu = w.menuBar().addMenu("Settings")
-    w.commands["GPU and AI Setup"] = settings_menu.addAction("GPU && AI Setup…", lambda: show_setup(w))
+    w.commands["GPU and AI Setup"] = settings_menu.addAction("GPU && AI Setup…", gpu_setup)
     from . import device_check
     title = "Microphone, speakers and camera…"
-    w.commands[title] = settings_menu.addAction(title, lambda: device_check.show(w))
+    w.commands[title] = settings_menu.addAction(title, lambda: device_check.show(w) if LINUX else w.error(LINUX_ONLY))
     from .recording_folders import FolderSettings
     title = "Projects and backups…"
     w.commands[title] = settings_menu.addAction(title, lambda: FolderSettings(w).exec())

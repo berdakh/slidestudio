@@ -1,6 +1,6 @@
 # SlideStudio Professional
 
-SlideStudio is a desktop lecture editor for Linux. Build a slide deck, present it with private notes, record a lesson, or produce narrated videos and course materials. The editor and installed AI models run locally.
+SlideStudio is a desktop lecture editor. Linux has the complete feature set, and Windows and macOS have preview installers. Build a slide deck, present it with private notes, record a lesson, or produce narrated videos and course materials. The editor and installed AI models run locally.
 
 [Install and update](#install-and-update) · [Prepare slides](#prepare-slides) · [Present and teach](#present-and-teach) · [Narrate and record](#narrate-and-record) · [Edit and illustrate](#edit-and-illustrate) · [Review and publish](#review-and-publish)
 
@@ -8,7 +8,20 @@ SlideStudio is a desktop lecture editor for Linux. Build a slide deck, present i
 
 ## Install and update
 
-SlideStudio targets x86-64 Linux. The bundled Debian installer is the recommended route on Ubuntu and Pop!_OS.
+### Windows and macOS previews
+
+Open the latest successful [Windows and macOS installers workflow](https://github.com/berdakh/slidestudio/actions/workflows/desktop.yml) and download the artifact for your computer.
+
+- **Windows 10/11 x64.** Unzip the download, run the `Setup.exe`, and open SlideStudio from the Start menu. Setup installs for your Windows account.
+- **macOS.** Choose Apple Silicon (`arm64`) or Intel (`x64`). Unzip the download, open the `.dmg`, and drag SlideStudio to Applications.
+
+The preview builds are unsigned on Windows and ad hoc signed without notarization on macOS. Your organization’s device policy may require a signed installer. Each artifact includes a SHA-256 checksum.
+
+The previews support project editing, presentation, PDF import, simplified editable PPTX import, and PDF/PPTX snapshot export. Install FFmpeg with `libx264` and AAC support for MP4 export, and LibreOffice for appearance-preserving PowerPoint import. SlideStudio’s Linux edition provides the screen/camera/microphone recording studio, Teaching Mode recording, and optional AI model setup and inference.
+
+### Linux
+
+The bundled Debian installer is the recommended route on x86-64 Ubuntu and Pop!_OS.
 
 ```bash
 git clone https://github.com/berdakh/slidestudio.git
