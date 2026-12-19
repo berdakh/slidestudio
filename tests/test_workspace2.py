@@ -3,7 +3,7 @@
 import pytest
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton, QTabBar
 
 from slidestudio import (
     clipboard_ui,
@@ -15,6 +15,7 @@ from slidestudio import workspace as ws
 from slidestudio.design import Tool
 from slidestudio.slide_controls import InlineText
 from slidestudio.studio import Studio
+from slidestudio.welcome import Start
 
 
 @pytest.fixture
@@ -125,6 +126,70 @@ def test_documents(w, tmp_path):
     assert len(other.slides) == 1 and len(w.layers) == 2
     documents.close(other, 1)
     assert w.isVisible() and w.documents_bar.count() == 1
+
+
+def test_closing_background_tab_keeps_current_project(w, qtbot):
+    background = documents.new(w)
+    active = documents.new(background)
+    qtbot.addWidget(active)
+    assert active.isVisible()
+    background.dirty = True
+    background.confirm = lambda: False
+    documents.close(active, 1)
+    assert active.isVisible() and len(active.documents) == 3
+
+    background.confirm = lambda: True
+    documents.close(active, 1)
+    assert active.isVisible() and not w.isVisible()
+    assert active.documents == [w, active]
+    assert active.documents_bar.currentIndex() == 1
+
+
+def test_close_last_tab_returns_to_start(w, qtbot, monkeypatch, tmp_path):
+    root = tmp_path / "Saved project"
+    root.mkdir()
+    assert w.save(destination=root)
+    w.confirm = Studio.confirm.__get__(w)
+    w.data["title"] = "Unsaved change"
+    w.dirty = True
+    buttons = w.documents_bar
+    close_button = buttons.tabButton(0, QTabBar.RightSide) or buttons.tabButton(
+        0, QTabBar.LeftSide
+    )
+    assert close_button is not None
+    tab_visibility = [not widget.isHidden() for widget in (w.left, w.right, w.timeline_dock)]
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.Cancel)
+    close_button.click()
+    qtbot.waitUntil(lambda: not w.changing_tab)
+    assert w.documents_bar.count() == 1 and w.dirty and w.root == root
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.Discard)
+    close_button.click()
+    qtbot.waitUntil(lambda: not w.changing_tab)
+    assert w.empty_page is not None
+    start = w.empty_page.widget()
+    assert isinstance(start, Start) and start.isVisible()
+    assert w.isVisible() and w.documents_bar.count() == 0
+    assert not w.dirty and w.root != root
+    assert not w.commands["Save"].isEnabled()
+    assert not w.commands["Present from start"].isEnabled()
+    options = {button.text().strip(): button for button in start.findChildren(QPushButton)}
+    assert {"New lecture", "Open project", "Open PowerPoint or PDF"} <= options.keys()
+    qtbot.keyClick(start, Qt.Key_Escape)
+    assert start.isVisible()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: ("", ""))
+    options["Open project"].click()
+    assert start.isVisible() and w.documents_bar.count() == 0
+
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", lambda *args: (str(root / "manifest.json"), "")
+    )
+    options["Open project"].click()
+    assert w.empty_page is None and w.documents_bar.count() == 1
+    assert w.root == root and w.data["title"] != "Unsaved change"
+    assert w.commands["Save"].isEnabled() and w.commands["Present from start"].isEnabled()
+    assert [not widget.isHidden() for widget in (w.left, w.right, w.timeline_dock)] == tab_visibility
 
 
 def test_pinned(w):

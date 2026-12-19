@@ -145,7 +145,7 @@ def save_as(w):
     )
     project = dialog.addButton("SlideStudio project", QMessageBox.ActionRole)
     formats = {
-        dialog.addButton("PowerPoint (.pptx)", QMessageBox.ActionRole): ".pptx",
+        dialog.addButton("PowerPoint snapshots (.pptx)", QMessageBox.ActionRole): ".pptx",
         dialog.addButton("PDF (.pdf)", QMessageBox.ActionRole): ".pdf",
     }
     dialog.addButton(QMessageBox.Cancel)

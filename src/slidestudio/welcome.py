@@ -133,8 +133,11 @@ def template(w, science, discipline=None):
 
 
 class Start(QDialog):
-    def __init__(self, w):
+    def __init__(self, w, *, embedded=False):
         super().__init__(w)
+        self.embedded = embedded
+        if embedded:
+            self.setWindowFlags(Qt.Widget)
         self.editor = w
         self.setWindowTitle("SlideStudio Professional • Start")
         self.resize(880, 560)
@@ -156,7 +159,7 @@ class Start(QDialog):
         top.addStretch()
         outer.addLayout(top)
 
-        def action(layout, title, fn, key=None, close=True):
+        def action(layout, title, fn, key=None, *, close=True, opens_project=False):
             b = QPushButton(title)
             b.setAutoDefault(False)
             if key:
@@ -165,26 +168,37 @@ class Start(QDialog):
                 b.setMinimumHeight(46)
 
             def go():
-                if close:
-                    self.accept()
-                fn()
+                if opens_project:
+                    self.open_in_editor(fn)
+                else:
+                    if close and not self.embedded:
+                        self.accept()
+                    fn()
 
             b.clicked.connect(go)
             layout.addWidget(b)
             return b
 
         from .starter import open_sample
-        action(top,"Open starter project  •  15 s",lambda:open_sample(w)).setObjectName("primary")
-        action(top, "Back to editor", self.reject)
+        action(
+            top, "Open starter project  •  15 s", lambda: open_sample(w),
+            opens_project=True,
+        ).setObjectName("primary")
+        if not embedded:
+            action(top, "Back to editor", self.reject)
         outer.addWidget(
             heading("Start a lecture", 30, "#ffffff" if w.dark else "#13284e")
         )
         row = QHBoxLayout()
         outer.addLayout(row)
-        action(row, "  New lecture", w.new, "add")
-        action(row, "  Import PPTX or PDF", w.commands["Open deck"].trigger, "deck")
-        action(row, "  Open project", w.open_project, "folder")
-        action(row, "  Record", w.commands["● Record"].trigger, "video")
+        action(row, "  New lecture", w.new, "add", opens_project=True)
+        action(
+            row, "  Open PowerPoint or PDF", w.commands["Open deck"].trigger,
+            "deck", opens_project=True,
+        )
+        action(row, "  Open project", w.open_project, "folder", opens_project=True)
+        if not embedded:
+            action(row, "  Record", w.commands["● Record"].trigger, "video")
         body = QHBoxLayout()
         body.setSpacing(22)
         outer.addLayout(body, 1)
@@ -217,24 +231,35 @@ class Start(QDialog):
         self.open.setObjectName("primary")
         self.items.currentRowChanged.connect(self.update_buttons)
         right.addWidget(heading("Start from a template", 16))
-        action(right, "  Course lecture", lambda: template(w, False), "deck")
-        action(right, "  Research talk", lambda: template(w, True), "deck")
+        action(right, "  Course lecture", lambda: template(w, False), "deck", opens_project=True)
+        action(right, "  Research talk", lambda: template(w, True), "deck", opens_project=True)
         for name in ("Neuroscience", "Engineering"):
-            action(right, "  " + name, lambda n=name: template(w, False, n), "deck")
+            action(
+                right, "  " + name, lambda n=name: template(w, False, n),
+                "deck", opens_project=True,
+            )
         available = list(samples())
         if available:
             right.addWidget(heading("Try an example", 16))
             for title, folder in available:
-                action(right, "  " + title, lambda f=folder: example(w, f), "play")
+                action(
+                    right, "  " + title, lambda f=folder: example(w, f),
+                    "play", opens_project=True,
+                )
             hint = QLabel("Examples open as editable copies.")
             hint.setWordWrap(True)
             right.addWidget(hint)
         right.addStretch()
         right.addWidget(heading("Resources", 16))
         action(right, "Quick start    F1", lambda: self.guide())
-        action(right, "Recover drafts", w.commands["Recover"].trigger)
-        action(right, "Local AI models", w.commands["Models"].trigger)
+        action(right, "Recover drafts", w.commands["Recover"].trigger, opens_project=True)
+        if not embedded:
+            action(right, "Local AI models", w.commands["Models"].trigger)
         self.refresh()
+
+    def reject(self):
+        if not self.embedded:
+            super().reject()
 
     def guide(self):
         from .professional import quick_start
@@ -324,11 +349,16 @@ class Start(QDialog):
                 self.settings.setValue(k, items)
         self.refresh()
 
+    def open_in_editor(self, action):
+        previous = self.editor.data
+        action()
+        if not self.embedded and self.editor.data is not previous:
+            self.accept()
+
     def open_selected(self):
         p = self.current()
         if p:
-            self.accept()
-            self.editor.open_path(Path(p) / "manifest.json")
+            self.open_in_editor(lambda: self.editor.open_path(Path(p) / "manifest.json"))
 
 
 def show_start(w):
