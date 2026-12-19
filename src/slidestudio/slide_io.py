@@ -127,6 +127,7 @@ def snapshots(data, root, path, frame):
             decoder.clear()
             if ext == ".pdf":
                 writer.end()
+                del writer, pdf
         if ext == ".pptx":
             deck.save(out)
         if not out.stat().st_size:

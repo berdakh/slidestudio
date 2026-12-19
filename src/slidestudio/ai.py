@@ -235,13 +235,18 @@ def window(model, path, offset, frames, terms, *, individual=False):
     return result
 
 
-if __name__ == "__main__":
-    from .offline import offline
+def worker(folder):
+    from .platform_support import LINUX, LINUX_ONLY, PORTABLE_TASKS
 
-    offline()
-    folder = Path(sys.argv[1])
+    folder = Path(folder)
     req = json.loads((folder / "request.json").read_text())
     mode = req.pop("mode")
+    if LINUX:
+        from .offline import offline
+
+        offline()
+    elif mode not in PORTABLE_TASKS:
+        raise RuntimeError(LINUX_ONLY)
     if mode == "voice":
         result = narrate(**req, path=folder / "Narration.wav")
     elif mode == "motion":
@@ -252,4 +257,8 @@ if __name__ == "__main__":
         from .tools import process
 
         result = process(mode, folder, **req)
-    (folder / "result.json").write_text(json.dumps(result))
+    (folder / "result.json").write_text(json.dumps(result), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    worker(sys.argv[1])

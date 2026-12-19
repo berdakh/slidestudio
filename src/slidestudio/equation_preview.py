@@ -1,7 +1,7 @@
 """Debounce formula edits and keep at most one offline renderer running."""
 
 import json
-import sys
+from .platform_support import worker_arguments
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -54,7 +54,8 @@ class Preview(QLabel):
             request = {"mode": "latex" if self.latex() else "math", "formula": text}
             (path / "request.json").write_text(json.dumps(request))
             self.running = self.revision
-            self.process.start(sys.executable, ["-m", "slidestudio.ai", str(path)])
+            program, arguments = worker_arguments(path)
+            self.process.start(program, arguments)
         except (ValueError, OSError) as exc:
             self.setText(str(exc))
             self.cleanup()

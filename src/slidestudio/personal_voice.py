@@ -1,6 +1,6 @@
 """Install and run the optional English Chatterbox narrator."""
 
-import fcntl
+from .platform_support import LINUX, LINUX_ONLY
 import os
 import subprocess
 import sys
@@ -23,10 +23,14 @@ def interpreter():
 
 
 def available():
-    return (runtime() / "ready").is_file() and interpreter().is_file()
+    return LINUX and (runtime() / "ready").is_file() and interpreter().is_file()
 
 
 def install():
+    if not LINUX:
+        raise RuntimeError(LINUX_ONLY)
+    import fcntl
+
     root = runtime()
     root.mkdir(parents=True, exist_ok=True)
     with (root / "setup.lock").open("a") as lock:

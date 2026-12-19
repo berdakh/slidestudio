@@ -40,6 +40,7 @@ def load_deck(w, folder, dest):
 
 def open_deck(w):
     from .recording_folders import project_directory, selected_project_folder
+    from .platform_support import LINUX, office_executable
 
     w.stop()
     path = QFileDialog.getOpenFileName(
@@ -60,12 +61,14 @@ def open_deck(w):
                 "Rendered pages • preserve appearance (LibreOffice)",
                 "Editable objects • simplified",
             ],
-            0,
+            0 if LINUX or office_executable() else 1,
             False,
         )
         if not ok:
             return
         editable = choice.startswith("Editable")
+        if not LINUX and not editable and not office_executable():
+            return w.error("Install LibreOffice to render the deck, or choose Editable objects.")
     try:
         parent = project_directory(w.workspace)
     except (OSError, ValueError) as exc:

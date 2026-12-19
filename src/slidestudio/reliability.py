@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
-import resource
+import platform
 import sys
 
 from PySide6.QtCore import QTimer, Qt, qVersion
@@ -32,12 +32,22 @@ def report(w):
     app = QApplication.instance()
     jobs = sum(len(d.exports.jobs()) for d in w.documents if hasattr(d, "exports"))
     heartbeat = getattr(app, "heartbeat", None)
+    from .platform_support import LINUX
+
+    counters = []
+    if LINUX:
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        counters = [
+            f"Editor memory {memory('/proc/self/status', 'VmRSS')} • peak {peak} MiB",
+            f"System memory available {memory('/proc/meminfo', 'MemAvailable')}",
+        ]
     return "\n".join(
         [
-            f"SlideStudio 2.2.0 • Linux • {app.platformName()}",
+            f"SlideStudio 2.2.0 • {platform.system()} • {app.platformName()}",
             f"Python {sys.version.split()[0]} • Qt {qVersion()}",
-            f"Editor memory {memory('/proc/self/status', 'VmRSS')} • peak {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024} MiB",
-            f"System memory available {memory('/proc/meminfo', 'MemAvailable')}",
+            *counters,
             f"Tabs {len(w.documents)} • active and queued exports {jobs}",
             f"UI delays of 10 seconds or more this session • {getattr(heartbeat, 'count', 'unavailable')}",
         ]

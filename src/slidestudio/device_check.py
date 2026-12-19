@@ -1,6 +1,5 @@
 """Local Linux device checks. No capture is started by opening the panel."""
 
-import fcntl
 import math
 import os
 import struct
@@ -32,6 +31,12 @@ FRAME = 320 * 180 * 3
 
 
 def camera_name(path):
+    from .platform_support import LINUX
+
+    if not LINUX:
+        return None
+    import fcntl
+
     # VIDIOC_QUERYCAP on Linux amd64. A webcam's metadata node may advertise
     # video in the parent capabilities but not in its own device_caps.
     try:

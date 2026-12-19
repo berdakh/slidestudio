@@ -63,11 +63,12 @@ def atomic_text(path, text):
             f.flush()
             os.fsync(f.fileno())
         os.replace(temp, path)
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        if os.name != "nt":
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
@@ -124,9 +125,9 @@ def check_assets(root, d):
 
 
 def home():
-    return (
-        Path(os.getenv("XDG_STATE_HOME", Path.home() / ".local/state")) / "slidestudio"
-    )
+    from .platform_support import state_parent
+
+    return Path(os.getenv("XDG_STATE_HOME", state_parent())) / "slidestudio"
 
 
 def draft():

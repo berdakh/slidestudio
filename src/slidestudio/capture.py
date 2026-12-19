@@ -16,7 +16,11 @@ from PySide6.QtCore import QTimer
 
 
 def devices(size, voice_only=False):
+    from .platform_support import LINUX
+
     options = {"Screen": {}, "Camera": {}, "Audio": {}, "System": {}}
+    if not LINUX:
+        return options
 
     def query(args):
         return subprocess.run(args, capture_output=True, text=True, timeout=4).stdout
@@ -793,6 +797,10 @@ def record_voice(w):
 
 
 def record(w, voice_only=False):
+    from .platform_support import LINUX, LINUX_ONLY
+
+    if not LINUX:
+        return w.error(LINUX_ONLY)
     w.stop()
     try:
         opts = devices("", voice_only=True) if voice_only else x11.sources(w)
