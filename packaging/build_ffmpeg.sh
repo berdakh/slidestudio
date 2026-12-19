@@ -32,9 +32,9 @@ git -C "$work/x264-git" archive --format=tar.gz --prefix=x264/     --output="$so
 tar -xf "$sources/$x264_archive" -C "$work"
 tar -xf "$sources/$ffmpeg_archive" -C "$work"
 
-ldflags=()
+options=(--pkg-config-flags=--static)
 if [[ "${MSYSTEM:-}" == UCRT64 ]]; then
-    ldflags=(--extra-ldflags=-static)
+    options+=(--extra-ldflags=-static)
 fi
 (
     cd "$work/x264"
@@ -45,7 +45,7 @@ fi
 (
     cd "$work/ffmpeg-$ffmpeg_release"
     export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
-    ./configure --prefix="$prefix" --disable-doc --disable-debug --disable-autodetect         --disable-network --disable-ffplay --enable-gpl --enable-libx264         --pkg-config-flags=--static "${ldflags[@]}"
+    ./configure --prefix="$prefix" --disable-doc --disable-debug --disable-autodetect         --disable-network --disable-ffplay --enable-gpl --enable-libx264         "${options[@]}"
     make -j "$jobs"
     make install
 )
