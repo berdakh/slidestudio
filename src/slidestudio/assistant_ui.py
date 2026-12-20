@@ -149,6 +149,8 @@ def setup(w):
     menu = w.menuBar().addMenu("Local AI")
 
     def voice():
+        from .lecture import voices
+
         w.stop()
         text, ok = script_editor.edit(
             w,
@@ -162,17 +164,7 @@ def setup(w):
             w,
             "Voice",
             "Language and voice",
-            [
-                "US English • af_heart",
-                "US English • af_bella",
-                "US English • am_adam",
-                "US English • am_echo",
-                "UK English • bf_emma",
-                "Spanish • ef_dora",
-                "French • ff_siwis",
-                "Italian • if_sara",
-                "Portuguese (BR) • pf_dora",
-            ],
+            voices,
             0,
             False,
         )

@@ -76,7 +76,7 @@ def test_preview(ui, monkeypatch):
     monkeypatch.setattr(
         ai_studio.production_ui, "preview", lambda *args: seen.append(args)
     )
-    ui.narrator.setCurrentIndex(5)
+    ui.narrator.setCurrentIndex(ui.narrator.findText("Spanish • ef_dora"))
     ui.speed.setValue(1.2)
     ui.preview()
     assert seen[0][1] == "ef_dora" and seen[0][2]["speed"] == 1.2
@@ -86,10 +86,10 @@ def test_secondary(ui, monkeypatch):
     monkeypatch.setattr(ai_studio.models, "available", lambda n: True)
     seen = []
     monkeypatch.setattr(ai_studio, "run", lambda w, r, f: seen.append(r))
-    ui.extra.setCurrentIndex(6)
+    ui.extra.setCurrentIndex(ui.extra.findText("Spanish • ef_dora"))
     ui.build()
     assert (
-        seen[0]["voices"] == ["bm_george", "ef_dora"] and seen[0]["captions"] == "script"
+        seen[0]["voices"] == ["af_heart", "ef_dora"] and seen[0]["captions"] == "script"
     )
 
 

@@ -6,6 +6,7 @@ from PySide6.QtGui import *
 from PySide6.QtCore import *
 from . import persistence as db, models, lecture, personal_voice, review
 from .assistant_ui import run
+from .domain import DEFAULT_NARRATOR_VOICE
 from .timeline import Lanes
 from .platform_support import LINUX, LINUX_ONLY
 
@@ -210,7 +211,7 @@ class Narrator(QWidget):
         self.sync()
 
     def select_project_voice(self, data):
-        voice = data.get("narrator_voice", "af_heart")
+        voice = data.get("narrator_voice", DEFAULT_NARRATOR_VOICE)
         index = next(
             (i for i, label in enumerate(lecture.voices) if label.split()[-1] == voice),
             0,
@@ -519,7 +520,7 @@ def setup_professional(w):
         "Script": lambda: w.inspector.setCurrentIndex(0),
         "Properties": lambda: w.inspector.setCurrentIndex(1),
         "Split": w.split,
-        "Play / pause": w.toggle,
+        "Play / pause": w.toggle_timeline,
         "Project": w.open_project,
         "New project": w.new,
     }

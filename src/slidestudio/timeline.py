@@ -1,5 +1,5 @@
-from PySide6.QtCore import Qt, QEvent, QSize, QRectF, QPointF
-from PySide6.QtGui import QColor, QPainter, QPolygonF, QPen
+from PySide6.QtCore import Qt, QEvent, QKeyCombination, QSize, QRectF, QPointF
+from PySide6.QtGui import QColor, QCursor, QKeySequence, QPainter, QPolygonF, QPen, QShortcut
 from PySide6.QtWidgets import (
     QWidget,
     QStyledItemDelegate,
@@ -114,7 +114,7 @@ class Ruler(QWidget):
             super().wheelEvent(event)
 
     def event(self, event):
-        if event.type() == QEvent.NativeGesture and self.w.lanes.gesture(event):
+        if event.type() == QEvent.NativeGesture and self.w.lanes.gesture(event, self):
             return True
         return super().event(event)
 
@@ -164,8 +164,15 @@ class Lanes(QStyledItemDelegate):
         w.tracks.setMouseTracking(True)
         w.tracks.setItemDelegate(self)
         w.tracks.setToolTip(
-            "Pinch, Ctrl+scroll, or scroll over audio to zoom at the pointer. Scroll over track names to move vertically. L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
+            "Spread two fingers or pinch them together over the timeline to zoom. You can also zoom with Ctrl+scroll or scroll over audio. Scroll over track names to move vertically. L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
         )
+        # Touchégg on Pop!_OS sends Ctrl plus keypad Add/Subtract for pinch.
+        for key, factor in ((Qt.Key_Plus, 1.2), (Qt.Key_Minus, 1 / 1.2)):
+            keys = QKeyCombination(Qt.ControlModifier | Qt.KeypadModifier, key)
+            shortcut = QShortcut(QKeySequence(keys), w)
+            shortcut.activated.connect(
+                lambda scale=factor: self.zoom_at_cursor(scale)
+            )
         self.magnify(1)
 
     def repaint(self):
@@ -208,14 +215,29 @@ class Lanes(QStyledItemDelegate):
             self.magnify(2 ** max(-24, min(24, steps)), pos.x())
         return True
 
-    def gesture(self, event):
-        position = event.position().x()
-        if event.gestureType() != Qt.ZoomNativeGesture or position < self.mapping()[0]:
+    def gesture(self, event, widget):
+        if event.gestureType() != Qt.ZoomNativeGesture:
+            return False
+        # Qt can forward a native window event with its original local position.
+        position = widget.mapFromGlobal(event.globalPosition()).x()
+        left, _, _ = self.mapping()
+        if not left <= position < self.w.tracks.viewport().width():
             return False
         if not self.zoom_blocked():
             self.magnify(max(0.25, min(4, 1 + event.value())), position)
         event.accept()
         return True
+
+    def zoom_at_cursor(self, scale):
+        if self.zoom_blocked():
+            return
+        left, _, _ = self.mapping()
+        global_position = QCursor.pos()
+        for widget in (self.w.tracks.viewport(), self.ruler):
+            position = widget.mapFromGlobal(global_position)
+            if widget.isVisible() and widget.rect().contains(position) and position.x() >= left:
+                self.magnify(scale, position.x())
+                break
 
     def fit_range(self, start, end):
         padding = max(2, (end - start) // 8)

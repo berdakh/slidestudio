@@ -42,6 +42,32 @@ def test_menu_bar(qtbot, tmp_path, monkeypatch):
     w.compact_button.setChecked(False)
 
 
+def test_confirm_closing_last_app_window(tmp_path, qtbot, monkeypatch):
+    from PySide6.QtGui import QCloseEvent
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    qtbot.addWidget(w)
+    w.show()
+    responses = iter([QMessageBox.Cancel, QMessageBox.Yes])
+    prompts = []
+
+    def question(parent, title, text, buttons, default):
+        prompts.append((parent, title, default))
+        return next(responses)
+
+    monkeypatch.setattr(QMessageBox, "question", question)
+    cancel = QCloseEvent()
+    QApplication.sendEvent(w.windowHandle(), cancel)
+    assert not cancel.isAccepted() and w.isVisible()
+
+    accept = QCloseEvent()
+    QApplication.sendEvent(w.windowHandle(), accept)
+    assert accept.isAccepted() and not w.isVisible()
+    assert prompts == [(w, "Close SlideStudio", QMessageBox.Cancel)] * 2
+
+
 def test_narrated_new_tab(tmp_path):
     # A blocked Qt event loop cannot run a pytest-qt timeout callback.
     subprocess.run(
