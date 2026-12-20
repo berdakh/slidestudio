@@ -54,7 +54,7 @@ def split_plan(result):
     plan = result.strip()
     content, _, final = plan.rpartition("\n")
     timing = re.fullmatch(
-        r"Recommended duration:\s*([0-9]{1,3})\s*seconds\.?",
+        r"Recommended duration:\s*([0-9]{1,3})(?:\s*seconds)?\.?",
         final.strip().replace("*", ""),
         re.IGNORECASE,
     )

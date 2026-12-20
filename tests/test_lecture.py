@@ -303,3 +303,9 @@ def test_teaching_plan_duration_fallback(result):
     from slidestudio.teaching_narration import split_plan
 
     assert split_plan(result) == ("Explain the idea.", 30)
+
+
+def test_teaching_plan_duration_accepts_a_number_without_units():
+    from slidestudio.teaching_narration import split_plan
+
+    assert split_plan("Explain the idea.\nRecommended duration: 25") == ("Explain the idea.", 25)
