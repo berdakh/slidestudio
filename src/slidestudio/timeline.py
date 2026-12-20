@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QScrollBar,
     QPushButton,
     QCheckBox,
+    QHBoxLayout,
     QLabel,
 )
 
@@ -106,6 +107,17 @@ class Ruler(QWidget):
     def mousePressEvent(self, e):
         self.w.seek(self.w.lanes.frame(e.position().x()))
 
+    def wheelEvent(self, event):
+        if self.w.lanes.wheel(event, ruler=True):
+            event.accept()
+        else:
+            super().wheelEvent(event)
+
+    def event(self, event):
+        if event.type() == QEvent.NativeGesture and self.w.lanes.gesture(event):
+            return True
+        return super().event(event)
+
 
 class Lanes(QStyledItemDelegate):
     def __init__(self, w):
@@ -123,16 +135,25 @@ class Lanes(QStyledItemDelegate):
         self.snap.setChecked(True)
         row = w.timeline.itemAt(0).layout()
         row.addWidget(self.snap)
+        self.tools = QHBoxLayout()
+        self.tools.addWidget(QLabel("Timeline zoom"))
         self.label = QLabel("1×")
-        for label, factor in [("−", 0.5), ("+", 2)]:
-            b = QPushButton(label)
-            b.setFixedWidth(34)
-            b.setToolTip("Zoom timeline")
-            b.clicked.connect(lambda _, v=factor: self.magnify(v))
-            row.addWidget(b)
+        self.label.setMinimumWidth(48)
+        for label, name, factor in [("−", "Zoom out", 0.5), ("+", "Zoom in", 2)]:
+            button = QPushButton(label)
+            button.setFixedWidth(34)
+            button.setAccessibleName(name)
+            button.setToolTip(f"{name} at the playhead")
+            button.clicked.connect(lambda _, value=factor: self.magnify(value))
+            self.tools.addWidget(button)
             if factor == 0.5:
-                row.addWidget(self.label)
-        w.timeline.insertWidget(1, self.ruler)
+                self.tools.addWidget(self.label)
+        fit = QPushButton("Fit timeline")
+        fit.setToolTip("Show the entire timeline")
+        fit.clicked.connect(lambda: self.set_zoom(1))
+        self.tools.addWidget(fit)
+        w.timeline.insertLayout(1, self.tools)
+        w.timeline.insertWidget(2, self.ruler)
         w.timeline.addWidget(self.scroll)
         self.scroll.valueChanged.connect(self.repaint)
         w.tracks.setMaximumHeight(4000)
@@ -142,7 +163,7 @@ class Lanes(QStyledItemDelegate):
         w.tracks.setMouseTracking(True)
         w.tracks.setItemDelegate(self)
         w.tracks.setToolTip(
-            "Scroll over audio to zoom at the pointer. Scroll over track names to move vertically. L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
+            "Pinch, Ctrl+scroll, or scroll over audio to zoom at the pointer. Scroll over track names to move vertically. L locks editing. M mutes audio. S solos audio. Drag a diamond to retime it. Double-click a visual clip to insert a key. Right-click a diamond to remove it."
         )
         self.magnify(1)
 
@@ -151,29 +172,30 @@ class Lanes(QStyledItemDelegate):
         self.w.tracks.viewport().update()
 
     def span(self):
-        return max(1, self.w.s["frames"] // self.zoom)
+        return max(1, int(self.w.s["frames"] / self.zoom))
 
-    def wheel(self, event):
-        view = self.w.tracks
+    def zoom_blocked(self):
+        ranges = getattr(self.w, "voice_ranges", None)
+        return self.drag or (ranges and ranges.anchor is not None)
+
+    def wheel(self, event, *, ruler=False):
         pos = event.position()
-        idx = view.indexAt(pos.toPoint()).row()
         x, _, _ = self.mapping()
-        if (
-            pos.x() < x
-            or not 0 <= idx < len(self.w.layers)
-            or self.w.layers[idx]["kind"] != "Audio"
-            or event.modifiers() & Qt.ShiftModifier
-        ):
+        controlled = bool(event.modifiers() & Qt.ControlModifier)
+        if ruler:
+            ordinary_audio_scroll = False
+        else:
+            row = self.w.tracks.indexAt(pos.toPoint()).row()
+            ordinary_audio_scroll = (
+                0 <= row < len(self.w.layers) and self.w.layers[row]["kind"] == "Audio"
+                and not event.modifiers() & Qt.ShiftModifier
+            )
+        if pos.x() < x or not (controlled or ordinary_audio_scroll):
             self.wheel_delta = 0
             return False
-        ranges = getattr(self.w, "voice_ranges", None)
-        if self.drag or (ranges and ranges.anchor is not None):
+        if self.zoom_blocked():
             return True
-        # Conventional wheels report 120 units per detent. Accumulate fine
-        # scroll input so a touchpad gesture does not hit maximum zoom at once.
-        delta = event.angleDelta().y()
-        if not delta:
-            delta = 2 * event.pixelDelta().y()
+        delta = event.angleDelta().y() or 2 * event.pixelDelta().y()
         if not delta:
             return False
         if self.wheel_delta * delta < 0 or event.phase() == Qt.ScrollBegin:
@@ -185,16 +207,33 @@ class Lanes(QStyledItemDelegate):
             self.magnify(2 ** max(-24, min(24, steps)), pos.x())
         return True
 
+    def gesture(self, event):
+        position = event.position().x()
+        if event.gestureType() != Qt.ZoomNativeGesture or position < self.mapping()[0]:
+            return False
+        if not self.zoom_blocked():
+            self.magnify(max(0.25, min(4, 1 + event.value())), position)
+        event.accept()
+        return True
+
+    def fit_range(self, start, end):
+        padding = max(2, (end - start) // 8)
+        self.set_zoom(self.w.s["frames"] / (end - start + padding * 2))
+        self.scroll.setValue((start + end - self.span()) // 2)
+
     def magnify(self, factor, pointer=None):
+        self.set_zoom(self.zoom * factor, pointer)
+
+    def set_zoom(self, zoom, pointer=None):
         if pointer is not None:
             x, k, _ = self.mapping()
             anchor = self.frame(pointer)
             fraction = (pointer - x) / (k * self.span())
-        # Scale the limit with duration. An hour-long slide needs much more
-        # than 64x to isolate a few frames of speech.
+        # Scale the limit with duration so an hour-long clip can be edited closely.
         limit = 1 << max(0, self.w.s["frames"].bit_length() - 3)
-        self.zoom = max(1, min(limit, int(self.zoom * factor)))
-        self.label.setText(f"{self.zoom}×")
+        self.zoom = max(1, min(limit, zoom))
+        label = f"{self.zoom:.2f}".rstrip("0").rstrip(".")
+        self.label.setText(f"{label}×")
         self.scroll.setRange(0, self.w.s["frames"] - self.span())
         self.scroll.setPageStep(self.span())
         self.scroll.setVisible(self.zoom > 1)

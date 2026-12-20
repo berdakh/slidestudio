@@ -255,3 +255,80 @@ def test_audio_drop_rejects_remote_and_move_only(tmp_path, qtbot):
         )
         assert marker.eventFilter(w.tracks.viewport(), event)
         assert not event.isAccepted() and not marker.line.isVisible()
+
+
+def test_select_time_range_and_cut_long_audio(tmp_path, qtbot, monkeypatch):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QDialogButtonBox, QLineEdit
+    from slidestudio.domain import layer
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.show()
+    w.s["frames"] = 2 * 3600 * 30
+    w.layers[:] = [dict(layer("Audio", "Long audio"), length=w.s["frames"], offset=90)]
+    w.redraw()
+    w.tracks.setCurrentRow(0)
+
+    def choose():
+        dialog = QApplication.activeModalWidget()
+        start, end = dialog.findChildren(QLineEdit)
+        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok)
+        start.setText("01:10:30.500")
+        end.setText("01:10:20")
+        assert not ok.isEnabled()
+        end.setText("01:10:32.000")
+        ok.click()
+
+    QTimer.singleShot(25, choose)
+    ranges = w.voice_ranges
+    ranges.time_button.click()
+    start, end = 126915, 126960
+    assert ranges.selected == (0, start, end)
+    first = w.lanes.scroll.value()
+    assert first <= start < end <= first + w.lanes.span()
+    assert w.lanes.span() < 100
+    assert not w.dirty
+    ranges.cut_button.click()
+    assert [(o["start"], o["length"], o["offset"]) for o in w.layers] == [
+        (0, start, 90),
+        (start, 216000 - end, end + 90),
+    ]
+    assert w.voice_ranges.clipboard[2] == end - start
+    w.history(False)
+    assert len(w.layers) == 1 and w.layers[0]["length"] == 216000
+
+
+def test_ctrl_scroll_and_touchpad_pinch_zoom_timeline(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtCore import QEvent, QPointF
+    from PySide6.QtGui import QNativeGestureEvent, QPointingDevice, QWheelEvent
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    w.s["frames"] = 216000
+    w.lanes.magnify(1)
+    x, _, _ = w.lanes.mapping()
+    ruler = w.lanes.ruler
+    point = QPointF(x + (ruler.width() - x) / 2, 28)
+    frame = w.lanes.frame(point.x())
+    wheel = QWheelEvent(
+        point, ruler.mapToGlobal(point), QPoint(0, 60), QPoint(), Qt.NoButton,
+        Qt.ControlModifier, Qt.ScrollUpdate, False,
+    )
+    QApplication.sendEvent(ruler, wheel)
+    assert wheel.isAccepted() and w.lanes.zoom == 2
+    assert abs(w.lanes.frame(point.x()) - frame) <= 1
+
+    event = QNativeGestureEvent(
+        Qt.ZoomNativeGesture, QPointingDevice.primaryPointingDevice(), 2,
+        point, point, ruler.mapToGlobal(point), 0.2, QPointF(),
+    )
+    assert event.type() == QEvent.NativeGesture
+    QApplication.sendEvent(ruler, event)
+    assert event.isAccepted() and w.lanes.zoom == pytest.approx(2.4)
+    assert abs(w.lanes.frame(point.x()) - frame) <= 1
