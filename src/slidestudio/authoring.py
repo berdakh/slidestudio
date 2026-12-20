@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
     QStackedWidget,
 )
+from . import teaching_narration
 from .assistant_ui import run
 from .render import paint
 from .speech import glossary
@@ -187,9 +188,13 @@ def teaching_draft(w, target, page, options):
         dialog, layout = form(w, "Review teaching plan")
         dialog.resize(650, 480)
         layout.addRow(QLabel("Edit the teaching plan before drafting the narration."))
-        field = QPlainTextEdit(plans[0])
+        plan, recommended = teaching_narration.split_plan(plans[0])
+        field = QPlainTextEdit(plan)
         field.setAccessibleName("Editable teaching plan")
         layout.addRow(field)
+        duration = duration_field()
+        duration.setValue(recommended)
+        layout.addRow("Target duration", duration)
         actions = buttons(dialog, "Draft narration")
         layout.addRow(actions)
         apply_button = actions.button(QDialogButtonBox.Ok)
@@ -201,6 +206,7 @@ def teaching_draft(w, target, page, options):
         sync()
         accepted = dialog.exec()
         plan = field.toPlainText().strip()
+        seconds = duration.value()
         dialog.deleteLater()
         if not accepted or not plan:
             return
@@ -211,9 +217,22 @@ def teaching_draft(w, target, page, options):
                 review.apply(w)
             review.deleteLater()
 
-        run(w, dict(options, task="Teaching narration", plan=plan), review_script)
+        run(
+            w,
+            dict(options, task="Teaching narration", plan=plan, seconds=seconds),
+            review_script,
+        )
 
     run(w, dict(options, task="Teaching plan"), review_plan)
+
+
+def duration_field():
+    seconds = QSpinBox()
+    seconds.setRange(teaching_narration.MIN_SECONDS, teaching_narration.MAX_SECONDS)
+    seconds.setValue(teaching_narration.DEFAULT_SECONDS)
+    seconds.setSuffix(" seconds")
+    seconds.setAccessibleName("Target duration")
+    return seconds
 
 
 def write(w):
@@ -223,9 +242,7 @@ def write(w):
         ["Undergraduate students", "Beginners", "Graduate students", "Domain experts"]
     )
     lang = choice(["English", "Spanish", "French", "Italian", "Brazilian Portuguese"])
-    seconds = QSpinBox()
-    seconds.setRange(10, 90)
-    seconds.setValue(30)
+    seconds = duration_field()
     seconds.setSuffix(" seconds per slide")
     guide = QLineEdit()
     guide.setMaxLength(400)
@@ -237,11 +254,20 @@ def write(w):
         if enabled:
             scope.setCurrentIndex(0)
         scope.setEnabled(not enabled)
+        seconds.setVisible(not enabled)
+        automatic.setVisible(enabled)
 
+    automatic = QLabel("Estimated from the slide")
+    automatic.hide()
+    target = QWidget()
+    target_layout = QHBoxLayout(target)
+    target_layout.setContentsMargins(0, 0, 0, 0)
+    target_layout.addWidget(seconds)
+    target_layout.addWidget(automatic)
     teaching.toggled.connect(teaching_scope)
     for label, widget in zip(
         ["Slides", "Audience", "Language", "Target", "Guidance"],
-        [scope, audience, lang, seconds, guide],
+        [scope, audience, lang, target, guide],
     ):
         f.addRow(label, widget)
     f.addRow("Teaching Narration", teaching)

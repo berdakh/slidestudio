@@ -97,7 +97,7 @@ Open **Teaching Mode** from the corner toolbar. Choose a microphone if you want 
 
 Select a slide, open **Narration**, and write what you want the narrator to say. Select a built-in Kokoro voice and click **Generate narration**. Play the result before replacing any other slides. **Narrate → Voice** exposes speaking rate, pronunciation, teaching style, and pauses. **Narrate all** applies the chosen voice to slides with scripts.
 
-On Linux, use **Narrate → Draft scripts → Teaching Narration** to plan how to teach the current slide. Review the learning goal, key terms, intuition, and any suggested example. Edit the plan, draft the spoken script, then check and apply the script before generating audio. The optional local Qwen3 VL model reads the slide image and text, existing notes, and neighboring titles.
+On Linux, use **Narrate → Draft scripts → Teaching Narration** to plan how to teach the current slide. Review the learning goal, key terms, intuition, and any suggested example. Edit the plan and adjust the suggested duration, then review and apply the spoken script before generating audio. English and undergraduate students are the defaults. The optional local Qwen3 VL model reads the slide image and text, existing notes, and neighboring titles.
 
 **Use my voice…** generates English narration from a clean WAV sample of your own voice. Choose **Install** on first use to install Chatterbox 0.1.7 and download the Resemble AI model. Later narration runs offline. The sample remains separate from exported lecture audio. **Record my voice** captures a spoken take directly from the microphone.
 
