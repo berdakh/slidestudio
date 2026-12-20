@@ -229,3 +229,56 @@ def test_real_voice_controls(tmp_path):
             lengths.append(wav.getnframes())
             assert bytes(24000) in wav.readframes(wav.getnframes())
     assert lengths[0] > lengths[1]
+
+
+def test_teaching_narration_reviews_plan_before_replacing_notes(studio, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog, QPlainTextEdit
+    from slidestudio import authoring
+    from slidestudio.domain import slide
+
+    w = studio
+    w.slides[:] = [
+        dict(slide(), title="Signals"),
+        dict(slide(), title="Filters", notes="Existing note"),
+        dict(slide(), title="Applications"),
+    ]
+    w.refresh()
+    w.select(1)
+    page = authoring.snapshot(w, w.s, tmp_path / "slide.png")
+    requested = []
+
+    def worker(editor, request, done):
+        assert editor.s["notes"] == "Existing note"
+        requested.append(request)
+        done(["Draft plan" if request["task"] == "Teaching plan" else "Spoken draft"], None)
+
+    def review(dialog):
+        if isinstance(dialog, authoring.Review):
+            assert any(
+                field.toPlainText() == "Reviewed plan" and field.isReadOnly()
+                for field in dialog.findChildren(QPlainTextEdit)
+            )
+            item, _, script = dialog.rows[0]
+            assert item.checkState(0) == Qt.Unchecked
+            item.setCheckState(0, Qt.Checked)
+            script.setPlainText("Instructor-edited narration")
+        else:
+            dialog.findChild(QPlainTextEdit).setPlainText("Reviewed plan")
+        return QDialog.Accepted
+
+    monkeypatch.setattr(authoring, "run", worker)
+    monkeypatch.setattr(QDialog, "exec", review)
+    authoring.teaching_draft(
+        w, (1, w.s), page,
+        dict(mode="draft", pages=[page], language="English", audience="Beginners", seconds=30),
+    )
+
+    assert [request["task"] for request in requested] == ["Teaching plan", "Teaching narration"]
+    assert requested[1]["plan"] == "Reviewed plan"
+    assert page["notes"] == "Existing note"
+    assert (page["previous_title"], page["next_title"]) == ("Signals", "Applications")
+    assert w.s["notes"] == "Instructor-edited narration"
+    assert w.s["previous_notes"] == "Existing note"
+    w.history(False)
+    assert w.s["notes"] == "Existing note"

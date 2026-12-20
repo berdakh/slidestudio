@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
     QComboBox,
+    QCheckBox,
     QSpinBox,
     QDoubleSpinBox,
     QPlainTextEdit,
@@ -70,7 +71,7 @@ def snapshot(w, s, path):
 
 
 class Review(QDialog):
-    def __init__(self, w, targets, pages, drafts):
+    def __init__(self, w, targets, pages, drafts, *, plan=None):
         super().__init__(w)
         self.setWindowTitle("Review lecture scripts")
         self.resize(980, 620)
@@ -107,9 +108,25 @@ class Review(QDialog):
             old.setReadOnly(True)
             old.setMaximumHeight(68)
             col.addWidget(old)
-            col.addWidget(QLabel("Editable draft"))
             edit = QPlainTextEdit(text)
-            col.addWidget(edit, 1)
+            edit.setAccessibleName("Editable draft")
+            if plan is None:
+                col.addWidget(QLabel("Editable draft"))
+                col.addWidget(edit, 1)
+            else:
+                row = QHBoxLayout()
+                for label, field in (
+                    ("Teaching plan", QPlainTextEdit(plan)),
+                    ("Editable narration", edit),
+                ):
+                    if field is not edit:
+                        field.setReadOnly(True)
+                    field.setAccessibleName(label)
+                    column = QVBoxLayout()
+                    column.addWidget(QLabel(label))
+                    column.addWidget(field)
+                    row.addLayout(column, 1)
+                col.addLayout(row, 1)
             stack.addWidget(panel)
             self.rows.append((item, s, edit))
 
@@ -157,6 +174,48 @@ def restore(w):
     w.refresh()
 
 
+def teaching_draft(w, target, page, options):
+    """Review and edit the plan before using it to draft narration."""
+    index, slide = target
+    page.update(
+        notes=slide.get("notes", ""),
+        previous_title=w.slides[index - 1]["title"] if index else "",
+        next_title=w.slides[index + 1]["title"] if index + 1 < len(w.slides) else "",
+    )
+
+    def review_plan(plans, _):
+        dialog, layout = form(w, "Review teaching plan")
+        dialog.resize(650, 480)
+        layout.addRow(QLabel("Edit the teaching plan before drafting the narration."))
+        field = QPlainTextEdit(plans[0])
+        field.setAccessibleName("Editable teaching plan")
+        layout.addRow(field)
+        actions = buttons(dialog, "Draft narration")
+        layout.addRow(actions)
+        apply_button = actions.button(QDialogButtonBox.Ok)
+
+        def sync():
+            apply_button.setEnabled(bool(field.toPlainText().strip()))
+
+        field.textChanged.connect(sync)
+        sync()
+        accepted = dialog.exec()
+        plan = field.toPlainText().strip()
+        dialog.deleteLater()
+        if not accepted or not plan:
+            return
+
+        def review_script(drafts, _):
+            review = Review(w, [target], [page], drafts, plan=plan)
+            if review.exec():
+                review.apply(w)
+            review.deleteLater()
+
+        run(w, dict(options, task="Teaching narration", plan=plan), review_script)
+
+    run(w, dict(options, task="Teaching plan"), review_plan)
+
+
 def write(w):
     d, f = form(w, "Draft lecture scripts  •  Qwen3 VL")
     scope = choice(["Current slide", "Slides without notes", "All slides"])
@@ -171,11 +230,21 @@ def write(w):
     guide = QLineEdit()
     guide.setMaxLength(400)
     guide.setPlaceholderText("e.g. Explain each variable before the formula")
+    teaching = QCheckBox("Plan the explanation before writing the narration")
+    teaching.setToolTip("Build intuition, identify key terms, and review an optional example for the current slide.")
+
+    def teaching_scope(enabled):
+        if enabled:
+            scope.setCurrentIndex(0)
+        scope.setEnabled(not enabled)
+
+    teaching.toggled.connect(teaching_scope)
     for label, widget in zip(
         ["Slides", "Audience", "Language", "Target", "Guidance"],
         [scope, audience, lang, seconds, guide],
     ):
         f.addRow(label, widget)
+    f.addRow("Teaching Narration", teaching)
     f.addRow(QLabel("Uses static slide images and text. Review before applying."))
     f.addRow(buttons(d, "Generate locally"))
     if not d.exec():
@@ -190,24 +259,25 @@ def write(w):
     with TemporaryDirectory() as tmp:
         pages = [snapshot(w, s, Path(tmp) / f"{i}.png") for i, s in targets]
 
+        options = dict(
+            mode="draft",
+            pages=pages,
+            audience=audience.currentText(),
+            language=lang.currentText(),
+            seconds=seconds.value(),
+            guidance=guide.text(),
+        )
+        if teaching.isChecked():
+            teaching_draft(w, targets[0], pages[0], options)
+            return
+
         def review(drafts, _):
             dialog = Review(w, targets, pages, drafts)
             if dialog.exec():
                 dialog.apply(w)
             dialog.deleteLater()
 
-        run(
-            w,
-            dict(
-                mode="draft",
-                pages=pages,
-                audience=audience.currentText(),
-                language=lang.currentText(),
-                seconds=seconds.value(),
-                guidance=guide.text(),
-            ),
-            review,
-        )
+        run(w, options, review)
 
 
 def pause_controls(settings):
