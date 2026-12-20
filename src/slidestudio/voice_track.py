@@ -11,7 +11,7 @@ from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout,
-    QLabel, QLineEdit, QMenu, QPushButton, QVBoxLayout,
+    QLabel, QLineEdit, QMenu, QPushButton, QToolButton, QVBoxLayout,
 )
 
 from . import capture, device_check, track_audio
@@ -229,10 +229,12 @@ class VoiceRanges:
         self.clipboard = None
         self.mic = InlineMic(w, row)
         self.audio_drop = track_audio.AudioDrop(w)
-        self.range = QPushButton("Range")
+        self.range = QToolButton()
+        self.range.setText("Range")
         self.range.setCheckable(True)
+        self.range.setPopupMode(QToolButton.MenuButtonPopup)
         self.range.setToolTip(
-            "Drag across audio in either direction, then drag the handles to refine the range. Shift-drag also works."
+            "Click to drag a range, or open the arrow menu to enter exact times and cut audio."
         )
         row.insertWidget(4, self.range)
         self.button = QPushButton("Audio")
@@ -250,17 +252,6 @@ class VoiceRanges:
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setWordWrap(True)
         QVBoxLayout(w.tracks.viewport()).addWidget(self.empty)
-        tools = w.lanes.tools
-        self.time_button = QPushButton("Time range…")
-        self.time_button.setToolTip("Enter start and end times for the selected audio clip")
-        self.time_button.clicked.connect(self.enter_time_range)
-        tools.addWidget(self.time_button)
-        self.cut_button = QPushButton("Cut selected range")
-        self.cut_button.setToolTip("Remove the selected audio and join the remaining pieces")
-        self.cut_button.setEnabled(False)
-        self.cut_button.clicked.connect(lambda: self.edit("cut"))
-        tools.addWidget(self.cut_button)
-        tools.addStretch()
         self.menu = QMenu(self.button)
         self.button.setMenu(self.menu)
         self.menu.addAction("Import audio at playhead…", lambda: track_audio.import_tracks(w))
@@ -278,6 +269,10 @@ class VoiceRanges:
         )
         self.menu.addAction("Clear selection", self.clear)
         self.menu.aboutToShow.connect(self.prepare)
+        range_menu = QMenu(self.range)
+        range_menu.addActions([self.enter_time, self.cut, self.delete])
+        range_menu.aboutToShow.connect(self.prepare)
+        self.range.setMenu(range_menu)
         for keys, operation in (("Ctrl+X", "cut"), ("Ctrl+V", "paste")):
             shortcut = QShortcut(QKeySequence(keys), w.tracks)
             shortcut.setContext(Qt.WidgetShortcut)
@@ -304,7 +299,6 @@ class VoiceRanges:
         self.update_selection()
 
     def update_selection(self):
-        self.cut_button.setEnabled(self.selected is not None)
         if self.selected:
             _, start, end = self.selected
             self.button.setText(f"{(end - start) / 30:.2f} s")
@@ -346,7 +340,16 @@ class VoiceRanges:
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         ok = buttons.button(QDialogButtonBox.Ok)
         ok.setText("Select and zoom")
+        cut = buttons.addButton("Cut range", QDialogButtonBox.ActionRole)
         form.addRow(buttons)
+        cut_requested = False
+
+        def cut_now():
+            nonlocal cut_requested
+            cut_requested = True
+            dialog.accept()
+
+        cut.clicked.connect(cut_now)
 
         def bounds():
             a, b = time_frame(start_input.text()), time_frame(end_input.text())
@@ -362,9 +365,11 @@ class VoiceRanges:
             except ValueError as error:
                 message.setText(str(error))
                 ok.setEnabled(False)
+                cut.setEnabled(False)
             else:
                 message.setText(f"Selected duration   {(b - a) / 30:.2f} s")
                 ok.setEnabled(True)
+                cut.setEnabled(True)
 
         start_input.textChanged.connect(validate)
         end_input.textChanged.connect(validate)
@@ -378,6 +383,8 @@ class VoiceRanges:
             w.seek(a)
             w.lanes.fit_range(a, b)
             self.update_selection()
+            if cut_requested:
+                self.edit("cut")
         dialog.deleteLater()
 
     def refresh(self):

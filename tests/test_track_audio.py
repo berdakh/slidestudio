@@ -257,7 +257,8 @@ def test_audio_drop_rejects_remote_and_move_only(tmp_path, qtbot):
         assert not event.isAccepted() and not marker.line.isVisible()
 
 
-def test_select_time_range_and_cut_long_audio(tmp_path, qtbot, monkeypatch):
+@pytest.mark.parametrize("cut_directly", [False, True])
+def test_select_time_range_and_cut_long_audio(tmp_path, qtbot, monkeypatch, cut_directly):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QDialogButtonBox, QLineEdit
     from slidestudio.domain import layer
@@ -272,26 +273,33 @@ def test_select_time_range_and_cut_long_audio(tmp_path, qtbot, monkeypatch):
     w.redraw()
     w.tracks.setCurrentRow(0)
 
+    invalid_buttons_enabled = []
+
     def choose():
         dialog = QApplication.activeModalWidget()
         start, end = dialog.findChildren(QLineEdit)
-        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok)
+        buttons = dialog.findChild(QDialogButtonBox)
+        ok = buttons.button(QDialogButtonBox.Ok)
+        cut = next(b for b in buttons.buttons() if b.text() == "Cut range")
         start.setText("01:10:30.500")
         end.setText("01:10:20")
-        assert not ok.isEnabled()
+        invalid_buttons_enabled.extend([ok.isEnabled(), cut.isEnabled()])
         end.setText("01:10:32.000")
-        ok.click()
+        (cut if cut_directly else ok).click()
 
     QTimer.singleShot(25, choose)
     ranges = w.voice_ranges
-    ranges.time_button.click()
+    ranges.enter_time.trigger()
     start, end = 126915, 126960
-    assert ranges.selected == (0, start, end)
-    first = w.lanes.scroll.value()
-    assert first <= start < end <= first + w.lanes.span()
-    assert w.lanes.span() < 100
-    assert not w.dirty
-    ranges.cut_button.click()
+    assert invalid_buttons_enabled == [False, False]
+    if not cut_directly:
+        assert ranges.selected == (0, start, end)
+        first = w.lanes.scroll.value()
+        assert first <= start < end <= first + w.lanes.span()
+        assert w.lanes.span() < 100
+        assert not w.dirty
+        ranges.prepare()
+        ranges.cut.trigger()
     assert [(o["start"], o["length"], o["offset"]) for o in w.layers] == [
         (0, start, 90),
         (start, 216000 - end, end + 90),

@@ -113,7 +113,7 @@ Open **Record** and enable the screen, microphone, camera, or system audio sourc
 
 ### Edit the timeline
 
-Select a clip to trim its ends, move it, split it at the playhead, or adjust levels. Use **Edit** for transcript-based cuts, silence review, or audio effects. Detach audio when you need to edit a video’s audio independently. Use **Show all layers** to switch from the default audio-focused timeline. For long audio, use **−**, **+**, or **Fit timeline**, or hold **Ctrl** while scrolling with the touchpad. Select an audio clip and open **Time range…** to enter exact start and end times in seconds or as `HH:MM:SS.mmm`. **Select and zoom** shows the range, and **Cut selected range** removes that audio and joins what remains. Use **Ctrl+Z** to undo.
+Select a clip to trim its ends, move it, split it at the playhead, or adjust levels. Use **Edit** for transcript-based cuts, silence review, or audio effects. Detach audio when you need to edit a video’s audio independently. Use **Show all layers** to switch from the default audio-focused timeline. For long audio, use **−**, **+**, or click the zoom level to fit the timeline, or hold **Ctrl** while scrolling with the touchpad. Select an audio clip and open **Range → Enter time range…** to enter exact start and end times in seconds or as `HH:MM:SS.mmm`. **Select and zoom** shows the range, and **Cut range** removes that audio and joins what remains. Use **Ctrl+Z** to undo.
 
 ![Timeline with a waveform and the edit commands for video and audio](docs/screenshots/10-timeline-editing.png)
 
