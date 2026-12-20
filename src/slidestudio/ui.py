@@ -691,24 +691,27 @@ class Editor(Window):
 
         return save_as(self)
 
-    def save(self, copy=False, *, destination=None):
+    def save(self, copy=False, *, destination=None, choose_parent=False):
+        allocated = None
         try:
             root = self.root
             if copy or not self.saved:
                 if destination:
                     root = Path(destination)
                 else:
-                    from .recording_folders import project_directory, selected_project_folder
+                    from .recording_folders import allocate, project_directory
 
                     parent = project_directory(getattr(self, "workspace", None))
-                    name = QFileDialog.getExistingDirectory(
-                        self, "Choose a folder for this project", str(parent)
-                    )
-                    if not name:
-                        return False
-                    if Path(name).resolve().is_relative_to((self.root / "assets").resolve()):
+                    if copy or choose_parent:
+                        name = QFileDialog.getExistingDirectory(
+                            self, "Choose where to create the project folder", str(parent)
+                        )
+                        if not name:
+                            return False
+                        parent = Path(name)
+                    if parent.resolve().is_relative_to((self.root / "assets").resolve()):
                         raise ValueError("Save outside the source assets folder.")
-                    root = selected_project_folder(parent, name, self.data["title"])
+                    root = allocated = allocate(parent, self.data["title"])
                 if root.resolve().is_relative_to((self.root / "assets").resolve()):
                     raise ValueError("Save outside the source assets folder.")
                 if any(root.iterdir()):
@@ -728,6 +731,8 @@ class Editor(Window):
             self.statusBar().showMessage("Saved to " + str(root))
             return True
         except Exception as e:
+            if allocated is not None and not (allocated / "manifest.json").exists():
+                shutil.rmtree(allocated, ignore_errors=True)
             self.error(e)
         return False
 

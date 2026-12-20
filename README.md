@@ -57,7 +57,7 @@ The tour opens on a fresh profile. **Next** and **Back** move through the worksp
 
 ### Organize projects and keep automatic versions
 
-New saves and imports start in **Documents → SlideStudio**. Select that folder to create a dated subfolder for the lecture. **Settings → Projects and backups** lets you choose a different location or open the projects folder.
+The first **Save** creates a folder under **Documents → SlideStudio** using the project title and timestamp. **Save as → SlideStudio project** lets you choose a parent folder and creates a dated copy inside it. **Settings → Projects and backups** lets you choose a different location or open the projects folder.
 
 After you save a project, SlideStudio keeps versions of changed project files every five minutes. You can switch to ten minutes in Settings. Use **Review → Versions** to restore one as an unsaved edit. Versions use the media in your project folder. SlideStudio also keeps its short-interval recovery copies for interrupted sessions.
 
@@ -113,7 +113,7 @@ Open **Record** and enable the screen, microphone, camera, or system audio sourc
 
 ### Edit the timeline
 
-Select a clip to trim its ends, move it, split it at the playhead, or adjust levels. Use **Edit** for transcript-based cuts, silence review, or audio effects. Detach audio when you need to edit a video’s audio independently. Use **Show all layers** to switch from the default audio-focused timeline.
+Select a clip to trim its ends, move it, split it at the playhead, or adjust levels. Use **Edit** for transcript-based cuts, silence review, or audio effects. Detach audio when you need to edit a video’s audio independently. Use **Show all layers** to switch from the default audio-focused timeline. For long audio, use **−**, **+**, or click the zoom level to fit the timeline, or hold **Ctrl** while scrolling with the touchpad. Select an audio clip and open **Range → Enter time range…** to enter exact start and end times in seconds or as `HH:MM:SS.mmm`. **Select and zoom** shows the range, and **Cut range** removes that audio and joins what remains. Use **Ctrl+Z** to undo.
 
 ![Timeline with a waveform and the edit commands for video and audio](docs/screenshots/10-timeline-editing.png)
 

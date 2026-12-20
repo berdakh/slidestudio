@@ -100,6 +100,13 @@ class Studio(Editor):
 
     def eventFilter(self, watched, event):
         if (
+            event.type() == QEvent.NativeGesture
+            and hasattr(self, "lanes")
+            and watched is self.tracks.viewport()
+            and self.lanes.gesture(event)
+        ):
+            return True
+        if (
             event.type() == QEvent.Wheel
             and hasattr(self, "lanes")
             and watched is self.tracks.viewport()

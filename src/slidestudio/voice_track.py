@@ -1,13 +1,18 @@
 """Non-destructive voice ranges and in-place recording."""
 
+import re
 import shutil
 import subprocess
 import time
 from copy import deepcopy
+from decimal import Decimal
 
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut, QWindow
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QApplication, QDialog, QDialogButtonBox, QFormLayout,
+    QLabel, QLineEdit, QMenu, QPushButton, QToolButton, QVBoxLayout,
+)
 
 from . import capture, device_check, track_audio
 from .design import icon
@@ -15,6 +20,30 @@ from .diagnostic_log import failure
 from .domain import uid
 from .microphone import Processing
 from .recording_folders import ensure_project
+
+
+def timeline_time(frame):
+    milliseconds = round(frame * 1000 / 30)
+    seconds, millis = divmod(milliseconds, 1000)
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{millis:03d}"
+
+
+def time_frame(text):
+    parts = text.strip().split(":")
+    if (
+        not 1 <= len(parts) <= 3
+        or any(not re.fullmatch(r"[0-9]{1,8}", part) for part in parts[:-1])
+        or not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,3})?", parts[-1])
+    ):
+        raise ValueError("Enter a time like 01:23:45.500 or a number of seconds.")
+    seconds = Decimal(parts[-1])
+    if len(parts) > 1 and (seconds >= 60 or (len(parts) == 3 and int(parts[1]) >= 60)):
+        raise ValueError("Seconds must be below 60 in a timecode. Minutes must be below 60 when hours are included.")
+    for index, part in enumerate(reversed(parts[:-1]), 1):
+        seconds += int(part) * 60**index
+    return round(seconds * 30)
 
 
 def voice(o):
@@ -79,6 +108,7 @@ class InlineMic(QObject):
             QEvent.MouseButtonPress,
             QEvent.MouseButtonDblClick,
             QEvent.Wheel,
+            QEvent.NativeGesture,
             QEvent.TabletPress,
             QEvent.TouchBegin,
             QEvent.Drop,
@@ -199,10 +229,12 @@ class VoiceRanges:
         self.clipboard = None
         self.mic = InlineMic(w, row)
         self.audio_drop = track_audio.AudioDrop(w)
-        self.range = QPushButton("Range")
+        self.range = QToolButton()
+        self.range.setText("Range")
         self.range.setCheckable(True)
+        self.range.setPopupMode(QToolButton.MenuButtonPopup)
         self.range.setToolTip(
-            "Drag across audio in either direction, then drag the handles to refine the range. Shift-drag also works."
+            "Click to drag a range, or open the arrow menu to enter exact times and cut audio."
         )
         row.insertWidget(4, self.range)
         self.button = QPushButton("Audio")
@@ -229,6 +261,7 @@ class VoiceRanges:
         self.combined.setCheckable(True)
         self.combined.toggled.connect(self.refresh)
         self.menu.addSeparator()
+        self.enter_time = self.menu.addAction("Enter time range…", self.enter_time_range)
         self.cut = self.menu.addAction("Cut range", lambda: self.edit("cut"))
         self.delete = self.menu.addAction("Delete range", lambda: self.edit("delete"))
         self.paste = self.menu.addAction(
@@ -236,6 +269,10 @@ class VoiceRanges:
         )
         self.menu.addAction("Clear selection", self.clear)
         self.menu.aboutToShow.connect(self.prepare)
+        range_menu = QMenu(self.range)
+        range_menu.addActions([self.enter_time, self.cut, self.delete])
+        range_menu.aboutToShow.connect(self.prepare)
+        self.range.setMenu(range_menu)
         for keys, operation in (("Ctrl+X", "cut"), ("Ctrl+V", "paste")):
             shortcut = QShortcut(QKeySequence(keys), w.tracks)
             shortcut.setContext(Qt.WidgetShortcut)
@@ -252,14 +289,103 @@ class VoiceRanges:
     def prepare(self):
         obj = self.w.obj
         self.export_action.setEnabled(bool(obj and obj["kind"] == "Audio"))
+        self.enter_time.setEnabled(bool(obj and obj["kind"] == "Audio"))
         self.cut.setEnabled(bool(self.selected))
         self.delete.setEnabled(bool(self.selected))
         self.paste.setEnabled(bool(self.clipboard and self.clipboard[0] == self.w.root))
 
     def clear(self):
         self.anchor = self.selected = None
-        self.button.setText("Audio")
+        self.update_selection()
+
+    def update_selection(self):
+        if self.selected:
+            _, start, end = self.selected
+            self.button.setText(f"{(end - start) / 30:.2f} s")
+        else:
+            self.button.setText("Audio")
         self.w.tracks.viewport().update()
+
+    def enter_time_range(self):
+        w = self.w
+        clip = w.obj
+        if not clip or clip["kind"] != "Audio":
+            return w.statusBar().showMessage("Select an audio clip first.", 5000)
+        idx = w.index
+        w.stop()
+        group = [w.layers[i] for i in self.rows] if idx in self.rows else [clip]
+        first = min(o["start"] for o in group)
+        last = min(w.s["frames"], max(o["start"] + o["length"] for o in group))
+        if first >= last:
+            return w.statusBar().showMessage("This clip is outside the slide timeline.", 5000)
+        start = max(first, min(last - 1, w.t))
+        end = min(last, start + 150)
+        if self.selected and self.selected[0] == idx:
+            _, start, end = self.selected
+
+        dialog = QDialog(w)
+        dialog.setWindowTitle("Audio time range")
+        form = QFormLayout(dialog)
+        form.addRow(QLabel(f"Clip bounds   {timeline_time(first)} – {timeline_time(last)}"))
+        start_input = QLineEdit(timeline_time(start))
+        end_input = QLineEdit(timeline_time(end))
+        for field in (start_input, end_input):
+            field.setMaxLength(32)
+            field.setPlaceholderText("HH:MM:SS.mmm or seconds")
+        form.addRow("Start", start_input)
+        form.addRow("End", end_input)
+        message = QLabel()
+        message.setWordWrap(True)
+        form.addRow(message)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        ok = buttons.button(QDialogButtonBox.Ok)
+        ok.setText("Select and zoom")
+        cut = buttons.addButton("Cut range", QDialogButtonBox.ActionRole)
+        form.addRow(buttons)
+        cut_requested = False
+
+        def cut_now():
+            nonlocal cut_requested
+            cut_requested = True
+            dialog.accept()
+
+        cut.clicked.connect(cut_now)
+
+        def bounds():
+            a, b = time_frame(start_input.text()), time_frame(end_input.text())
+            if not first <= a < b <= last:
+                raise ValueError("Choose a start before the end, within the clip bounds.")
+            if not any(o["start"] < b and o["start"] + o["length"] > a for o in group):
+                raise ValueError("Select a range containing audio.")
+            return a, b
+
+        def validate():
+            try:
+                a, b = bounds()
+            except ValueError as error:
+                message.setText(str(error))
+                ok.setEnabled(False)
+                cut.setEnabled(False)
+            else:
+                message.setText(f"Selected duration   {(b - a) / 30:.2f} s")
+                ok.setEnabled(True)
+                cut.setEnabled(True)
+
+        start_input.textChanged.connect(validate)
+        end_input.textChanged.connect(validate)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        validate()
+        start_input.selectAll()
+        if dialog.exec():
+            a, b = bounds()
+            self.selected = (idx, a, b)
+            w.seek(a)
+            w.lanes.fit_range(a, b)
+            self.update_selection()
+            if cut_requested:
+                self.edit("cut")
+        dialog.deleteLater()
 
     def refresh(self):
         w = self.w
@@ -340,7 +466,7 @@ class VoiceRanges:
                 lambda checked=False, index=i: track_audio.export_tracks(w, [index])
             )
         menu.addSeparator()
-        menu.addActions([self.cut, self.delete, self.paste])
+        menu.addActions([self.enter_time, self.cut, self.delete, self.paste])
         menu.addSeparator()
         for i in targets:
             o = w.layers[i]
@@ -390,7 +516,7 @@ class VoiceRanges:
             idx, origin = self.anchor
             a, b = sorted((origin, t))
             self.selected = (idx, a, b) if a != b else None
-            self.button.setText(f"{(b - a) / 30:.2f} s" if self.selected else "Audio")
+            self.update_selection()
             w.statusBar().showMessage(
                 f"Voice range • {a / 30:.2f} – {b / 30:.2f} s • Right-click to edit",
                 5000,
@@ -398,7 +524,6 @@ class VoiceRanges:
             if e.type() == QEvent.MouseButtonRelease:
                 self.anchor = None
                 w.seek(a)
-            w.tracks.viewport().update()
             return True
         if e.type() != QEvent.MouseButtonPress:
             return False

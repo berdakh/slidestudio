@@ -145,3 +145,27 @@ def test_no_device_and_bad_destination(editor, monkeypatch, tmp_path):
     w.voice_ranges.mic.button.click()
     assert w.root == original and not w.saved and not w.voice_ranges.mic.session
     assert file.read_text() == "original"
+
+
+def test_save_creates_dated_folder_and_save_as_uses_parent(editor, monkeypatch, tmp_path):
+    w = editor
+    original = w.root
+    db.prepare(original)
+    (original / "assets" / "draft.txt").write_text("Keep this asset")
+    w.data["title"] = "Audio / Editing"
+    monkeypatch.setattr(folders, "datetime", Mock(now=lambda: datetime(2026, 1, 2, 3, 4, 5)))
+    assert w.save()
+    first = w.root
+    assert first == folders.default_parent() / "Audio   Editing - 2026-01-02 03-04-05"
+    assert (first / "assets" / "draft.txt").read_text() == "Keep this asset"
+    assert db.read(first / "manifest.json") == w.data
+
+    parent = tmp_path / "existing collection"
+    parent.mkdir()
+    (parent / "leave-alone.txt").touch()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(parent))
+    assert w.save(True)
+    assert w.root == parent / first.name
+    assert (w.root / "assets" / "draft.txt").read_text() == "Keep this asset"
+    assert (parent / "leave-alone.txt").exists()
+    assert (first / "manifest.json").exists()

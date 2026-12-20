@@ -1,4 +1,4 @@
-"""Allocate a new project once, when the first recording starts."""
+"""Allocate dated project folders and manage backup preferences."""
 
 import re
 from datetime import datetime
@@ -60,7 +60,7 @@ def allocate(parent, title):
             "Choose an absolute folder path in Settings → Projects and backups."
         )
     parent.mkdir(parents=True, exist_ok=True)
-    title = re.sub(r"[/\\\x00-\x1f]+", " ", title).strip(" .")[:40] or "Lecture"
+    title = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", title).strip(" .")[:40] or "Lecture"
     stem = f"{title} - {datetime.now():%Y-%m-%d %H-%M-%S}"
     for n in range(1, 1001):
         folder = parent / (stem if n == 1 else f"{stem} ({n})")
@@ -79,7 +79,7 @@ def ensure_project(w):
         db.prepare(w.root)
         return True
     if not w.workspace.value(AUTO, True, type=bool):
-        return w.save()
+        return w.save(choose_parent=True)
     parent = parent_path(w.workspace)
     if parent.resolve().is_relative_to((w.root / "assets").resolve()):
         raise ValueError("Choose a recording location outside the draft assets folder.")
@@ -99,7 +99,7 @@ class FolderSettings(QDialog):
         self.auto.setChecked(self.settings.value(AUTO, True, type=bool))
         layout.addWidget(self.auto)
         note = QLabel(
-            "Your first recording saves the lecture in a dated folder. Later takes stay in that project. Turn this off to choose the folder yourself."
+            "The first save creates a dated folder. Turn this off to choose a parent folder when starting a recording in a new project."
         )
         note.setWordWrap(True)
         layout.addWidget(note)
