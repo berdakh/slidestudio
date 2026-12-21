@@ -4,9 +4,10 @@ import wave
 import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 
-from slidestudio import media
+from slidestudio import media, studio
+from slidestudio.domain import layer
 from slidestudio import persistence as db
 from slidestudio import track_audio as audio
 from slidestudio.studio import Studio
@@ -261,7 +262,6 @@ def test_audio_drop_rejects_remote_and_move_only(tmp_path, qtbot):
 def test_select_time_range_and_cut_long_audio(tmp_path, qtbot, monkeypatch, cut_directly):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QDialogButtonBox, QLineEdit
-    from slidestudio.domain import layer
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     w = Studio()
@@ -340,3 +340,122 @@ def test_ctrl_scroll_and_touchpad_pinch_zoom_timeline(qtbot, tmp_path, monkeypat
     QApplication.sendEvent(ruler, event)
     assert event.isAccepted() and w.lanes.zoom == pytest.approx(2.4)
     assert abs(w.lanes.frame(point.x()) - frame) <= 1
+
+
+def test_preview_selected_audio_range_from_timeline(tmp_path, qtbot, monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    clock = [100.0]
+    monkeypatch.setattr(studio, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    w = Studio()
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    w.s["frames"] = 90 * 30
+    w.layers[:] = [dict(layer("Audio", "Lecture audio"), length=w.s["frames"])]
+    w.redraw()
+    w.lanes.magnify(1)
+    ranges = w.voice_ranges
+    actions = {action.text(): action for action in ranges.menu.actions()}
+    ranges.prepare()
+    assert not actions["Zoom to selected range"].isEnabled()
+    actions["Select range by dragging"].trigger()
+    assert ranges.range.isChecked()
+
+    x, scale, _ = w.lanes.mapping()
+    start = QPoint(round(x + 90 * scale), 25)
+    end = QPoint(round(x + 1200 * scale), 25)
+    view = w.tracks.viewport()
+    qtbot.mousePress(view, Qt.LeftButton, pos=start)
+    qtbot.mouseMove(view, pos=end)
+    qtbot.mouseRelease(view, Qt.LeftButton, pos=end)
+    a, b = w.lanes.frame(start.x()), w.lanes.frame(end.x())
+    assert ranges.selected == (0, a, b)
+    ranges.prepare()
+    actions["Zoom to selected range"].trigger()
+    first = w.lanes.scroll.value()
+    assert w.lanes.zoom > 1
+    assert first <= a < b <= first + w.lanes.span()
+    actions["Fit entire timeline"].trigger()
+    assert w.lanes.zoom == 1 and ranges.selected == (0, a, b)
+
+    play = next(b for b in w.findChildren(QPushButton) if b.text() == "Play / Pause")
+    w.seek(1500)
+    qtbot.mouseClick(play, Qt.LeftButton)
+    assert w.tick.isActive() and w.t == a
+    clock[0] = w.epoch + (b - 0.5) / 30
+    w.advance()
+    assert w.tick.isActive() and w.t == b - 1
+    clock[0] = w.epoch + (b + 0.5) / 30
+    w.advance()
+    assert not w.tick.isActive() and w.t == b - 1
+    assert ranges.selected == (0, a, b)
+
+    actions["Play selected range"].trigger()
+    assert w.tick.isActive() and w.t == a
+    qtbot.mouseClick(play, Qt.LeftButton)
+    assert not w.tick.isActive()
+    ranges.clear()
+    w.seek(1500)
+    qtbot.mouseClick(play, Qt.LeftButton)
+    clock[0] = w.epoch + 1600.5 / 30
+    w.advance()
+    assert w.tick.isActive() and w.t == 1600
+    w.stop()
+
+
+def test_native_pinch_in_and_out_over_selected_waveform(tmp_path, qtbot, monkeypatch):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QCursor, QNativeGestureEvent, QPointingDevice
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    qtbot.addWidget(w)
+    w.resize(1250, 760)
+    w.show()
+    qtbot.waitExposed(w)
+    w.activateWindow()
+    qtbot.waitUntil(w.isActiveWindow)
+    w.s["frames"] = 216000
+    w.layers[:] = [dict(layer("Audio", "Lecture audio"), length=w.s["frames"])]
+    w.redraw()
+    w.seek(100000)
+    w.lanes.magnify(2)
+    w.voice_ranges.selected = selection = (0, 99000, 101000)
+    w.voice_ranges.update_selection()
+    viewport = w.tracks.viewport()
+    x, _, _ = w.lanes.mapping()
+    point = QPointF(x + 150, 25)
+    anchor = w.lanes.frame(point.x())
+
+    def pinch(point, delta):
+        global_position = viewport.mapToGlobal(point)
+        window_position = w.mapFromGlobal(global_position)
+        event = QNativeGestureEvent(
+            Qt.ZoomNativeGesture, QPointingDevice.primaryPointingDevice(), 2,
+            window_position, window_position, global_position, delta, QPointF(),
+        )
+        QApplication.sendEvent(w.windowHandle(), event)
+
+    pinch(point, 0.25)
+    assert w.lanes.zoom == pytest.approx(2.5)
+    assert abs(w.lanes.frame(point.x()) - anchor) <= 1
+    pinch(point, -0.20)
+    assert w.lanes.zoom == pytest.approx(2)
+    assert abs(w.lanes.frame(point.x()) - anchor) <= 1
+    assert w.voice_ranges.selected == selection
+    pinch(QPointF(x - 10, 25), 0.25)
+    assert w.lanes.zoom == pytest.approx(2)
+
+    original = QCursor.pos()
+    try:
+        QCursor.setPos(viewport.mapToGlobal(point.toPoint()))
+        keys = Qt.ControlModifier | Qt.KeypadModifier
+        qtbot.keyClick(w.tracks, Qt.Key_Plus, keys)
+        assert w.lanes.zoom == pytest.approx(2.4)
+        qtbot.keyClick(w.tracks, Qt.Key_Minus, keys)
+        assert w.lanes.zoom == pytest.approx(2)
+        assert w.voice_ranges.selected == selection
+    finally:
+        QCursor.setPos(original)

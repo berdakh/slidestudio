@@ -10,18 +10,19 @@ from .domain import layer
 from .assistant_ui import run
 
 voices = [
-    "US English • af_heart",
-    "US English • af_bella",
+    "Heart (US English, default) • af_heart",
+    "Bella (US English) • af_bella",
+    "Emma (UK English) • bf_emma",
+    "Michael (US English) • am_michael",
+    "George (UK English) • bm_george",
     "US English • am_adam",
     "US English • am_echo",
-    "UK English • bf_emma",
+    "US English • af_sky",
+    "US English • af_nicole",
     "Spanish • ef_dora",
     "French • ff_siwis",
     "Italian • if_sara",
     "Portuguese • pf_dora",
-    "US English • af_sky",
-    "US English • af_nicole",
-    "UK English • bm_george",
 ]
 
 

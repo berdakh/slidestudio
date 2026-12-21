@@ -238,9 +238,6 @@ class VoiceRanges:
         )
         row.insertWidget(4, self.range)
         self.button = QPushButton("Audio")
-        self.button.setToolTip(
-            "Import audio at the playhead, export a voice track, or edit a range."
-        )
         row.insertWidget(5, self.button)
         self.show_all = QPushButton("Show all layers")
         self.show_all.setCheckable(True)
@@ -261,7 +258,15 @@ class VoiceRanges:
         self.combined.setCheckable(True)
         self.combined.toggled.connect(self.refresh)
         self.menu.addSeparator()
+        manual = self.menu.addAction("Select range by dragging")
+        manual.setCheckable(True)
+        manual.toggled.connect(self.range.setChecked)
+        self.range.toggled.connect(manual.setChecked)
         self.enter_time = self.menu.addAction("Enter time range…", self.enter_time_range)
+        self.play_selection = self.menu.addAction("Play selected range", self.play_selected_range)
+        self.zoom_selection = self.menu.addAction("Zoom to selected range", self.zoom_to_selection)
+        self.menu.addAction("Fit entire timeline", lambda: w.lanes.set_zoom(1))
+        self.menu.addSeparator()
         self.cut = self.menu.addAction("Cut range", lambda: self.edit("cut"))
         self.delete = self.menu.addAction("Delete range", lambda: self.edit("delete"))
         self.paste = self.menu.addAction(
@@ -270,7 +275,7 @@ class VoiceRanges:
         self.menu.addAction("Clear selection", self.clear)
         self.menu.aboutToShow.connect(self.prepare)
         range_menu = QMenu(self.range)
-        range_menu.addActions([self.enter_time, self.cut, self.delete])
+        range_menu.addActions([self.enter_time, self.zoom_selection, self.cut, self.delete])
         range_menu.aboutToShow.connect(self.prepare)
         self.range.setMenu(range_menu)
         for keys, operation in (("Ctrl+X", "cut"), ("Ctrl+V", "paste")):
@@ -290,6 +295,8 @@ class VoiceRanges:
         obj = self.w.obj
         self.export_action.setEnabled(bool(obj and obj["kind"] == "Audio"))
         self.enter_time.setEnabled(bool(obj and obj["kind"] == "Audio"))
+        self.play_selection.setEnabled(bool(self.selected))
+        self.zoom_selection.setEnabled(bool(self.selected))
         self.cut.setEnabled(bool(self.selected))
         self.delete.setEnabled(bool(self.selected))
         self.paste.setEnabled(bool(self.clipboard and self.clipboard[0] == self.w.root))
@@ -301,10 +308,21 @@ class VoiceRanges:
     def update_selection(self):
         if self.selected:
             _, start, end = self.selected
-            self.button.setText(f"{(end - start) / 30:.2f} s")
+            self.button.setText(f"Audio · {(end - start) / 30:.2f} s")
+            self.button.setToolTip(f"Selected range   {timeline_time(start)} – {timeline_time(end)}")
         else:
             self.button.setText("Audio")
+            self.button.setToolTip("Import or export audio, select a range, or zoom the timeline.")
         self.w.tracks.viewport().update()
+
+    def play_selected_range(self):
+        if self.selected:
+            self.w.stop()
+            self.w.toggle_timeline()
+
+    def zoom_to_selection(self):
+        if self.selected:
+            self.w.lanes.fit_range(*self.selected[1:])
 
     def enter_time_range(self):
         w = self.w
@@ -381,7 +399,7 @@ class VoiceRanges:
             a, b = bounds()
             self.selected = (idx, a, b)
             w.seek(a)
-            w.lanes.fit_range(a, b)
+            self.zoom_to_selection()
             self.update_selection()
             if cut_requested:
                 self.edit("cut")
@@ -466,7 +484,7 @@ class VoiceRanges:
                 lambda checked=False, index=i: track_audio.export_tracks(w, [index])
             )
         menu.addSeparator()
-        menu.addActions([self.enter_time, self.cut, self.delete, self.paste])
+        menu.addActions([self.enter_time, self.zoom_selection, self.cut, self.delete, self.paste])
         menu.addSeparator()
         for i in targets:
             o = w.layers[i]

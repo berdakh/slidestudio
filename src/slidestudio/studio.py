@@ -9,6 +9,7 @@ import time
 class Studio(Editor):
     def __init__(self):
         self.continuous = False
+        self.playback_range = None
         self.players = {}
         self.meters = {}
         self.tick = QTimer()
@@ -43,7 +44,7 @@ class Studio(Editor):
         self.timeline.insertLayout(0, row)
         for label, fn in [
             ("◀", lambda: self.seek(self.t - 1)),
-            ("Play / Pause", self.toggle),
+            ("Play / Pause", self.toggle_timeline),
             ("▶", lambda: self.seek(self.t + 1)),
             ("Split", self.split),
             ("Detach audio", self.detach_audio),
@@ -58,7 +59,7 @@ class Studio(Editor):
         self.slider.valueChanged.connect(self.seek)
         self.tick.timeout.connect(self.advance)
         self.shortcut = QShortcut(
-            QKeySequence("Space"), self.canvas, activated=self.toggle
+            QKeySequence("Space"), self.canvas, activated=self.toggle_timeline
         )
         self.seek(0)
 
@@ -103,7 +104,7 @@ class Studio(Editor):
             event.type() == QEvent.NativeGesture
             and hasattr(self, "lanes")
             and watched is self.tracks.viewport()
-            and self.lanes.gesture(event)
+            and self.lanes.gesture(event, watched)
         ):
             return True
         if (
@@ -165,6 +166,7 @@ class Studio(Editor):
 
     def stop(self):
         self.continuous = False
+        self.playback_range = None
         self.tick.stop()
         for p, a in self.players.values():
             p.stop()
@@ -174,17 +176,29 @@ class Studio(Editor):
         self.players.clear()
         self.meters.clear()
 
-    def toggle(self):
+    def toggle_timeline(self):
+        selection = self.voice_ranges.selected
+        self.toggle(frame_range=selection[1:] if selection else None)
+
+    def toggle(self, *, frame_range=None):
         if self.tick.isActive():
             return self.stop()
-        if self.t >= self.s["frames"] - 1:
+        if frame_range:
+            self.seek(frame_range[0])
+        elif self.t >= self.s["frames"] - 1:
             self.seek(0)
+        self.playback_range = frame_range
         self.epoch = time.monotonic() - self.t / 30
         self.tick.start()
         self.advance()
 
     def advance(self):
         t = int((time.monotonic() - self.epoch) * 30)
+        if self.playback_range:
+            start, end = self.playback_range
+            if t >= end:
+                return self.seek(end - 1)
+            t = max(start, t)
         if t >= self.s["frames"] and self.continuous and self.i + 1 < len(self.slides):
             self.nav.setCurrentRow(self.i + 1)
             self.continuous = True
@@ -364,6 +378,17 @@ class Studio(Editor):
         return True
 
     def closeEvent(self, e):
+        if e.spontaneous() and len(self.documents) == 1 and not self.dirty:
+            choice = QMessageBox.question(
+                self,
+                "Close SlideStudio",
+                "Are you sure you want to close SlideStudio?",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            if choice != QMessageBox.Yes:
+                e.ignore()
+                return
         if not self.can_close_document():
             e.ignore()
             return

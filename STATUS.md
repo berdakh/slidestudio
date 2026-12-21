@@ -6,6 +6,10 @@ The production test with Kokoro exposed a retake that changed the professor’s 
 
 Hardware scope was Debian 13 x86-64, offscreen Qt and CPU software encoding. The test host refused Unix domain sockets, preventing an Xvfb display. Real Pop!_OS and Ubuntu 22.04 desktops, display capture, GPU encoding, physical pen, microphone and camera still require device testing.
 
+# Audio range preview and touchpad zoom
+
+Offscreen Qt tests preview a dragged audio range, stop at its exclusive end, and check zoom without clearing the selection. The inputs include native pinch events sent to the Qt window and the keypad shortcuts used by the Pop!_OS Touchégg configuration. Physical touchpad events and speaker output still need device testing.
+
 # 2.1 slide zoom and centering
 
 Offscreen Qt tests exercise wheel and fine-scroll input, zoom around the pointer, constrained middle-button panning, both centering shortcuts and the Fit slide button. Four canvas sizes include 1142 × 651 and 1169 × 650. A separate text edit at 150% checked pointer mapping and fitting after toggling the timeline. These tests use simulated inputs. Physical ThinkPad scrolling remains unverified.

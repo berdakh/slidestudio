@@ -2,6 +2,9 @@ from uuid import uuid4
 from copy import deepcopy
 
 
+DEFAULT_NARRATOR_VOICE = "af_heart"
+
+
 def uid():
     return uuid4().hex
 
@@ -44,7 +47,7 @@ def project():
         title="New lecture",
         slides=[s],
         assets={},
-        narrator_voice="bm_george",
+        narrator_voice=DEFAULT_NARRATOR_VOICE,
         speech=dict(
             speed=0.80,
             teaching=DEFAULT,
