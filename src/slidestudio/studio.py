@@ -496,22 +496,17 @@ class Studio(Editor):
         )
         if not ok:
             return
-        separate = choice == "One MP4 per slide"
-        name = (
-            QFileDialog.getExistingDirectory(self, "Choose an empty output folder")
-            if separate
-            else QFileDialog.getSaveFileName(self, "New MP4 file", "", "Video (*.mp4)")[
-                0
-            ]
-        )
-        if not name:
-            return
-        path = Path(name) if separate else Path(name).with_suffix(".mp4")
         d = dict(self.data, slides=self.slides[a - 1 : b])
         if choice == "Entire lecture":
             d["slides"] = [s for s in d["slides"] if not s.get("omit")]
             if not d["slides"]:
                 return self.error("Include at least one slide in the full MP4.")
-        from .production_ui import background
+        from .production_ui import background, target
 
-        background(self, d, path, int(height))
+        suffix = {
+            "Current slide": f" - Slide {a:02d}",
+            "Range": f" - Slides {a:02d}-{b:02d}",
+        }.get(choice, "")
+        path = target(self, suffix=suffix, separate=choice == "One MP4 per slide")
+        if path is not None:
+            background(self, d, path, int(height))
