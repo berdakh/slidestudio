@@ -40,6 +40,7 @@ class Studio(Editor):
             self.bar.insertAction(anchor, action)
         self.bar.insertSeparator(anchor)
         self.tracks.viewport().installEventFilter(self)
+        self.tracks.installEventFilter(self)
         row = QHBoxLayout()
         self.timeline.insertLayout(0, row)
         for label, fn in [
@@ -100,6 +101,14 @@ class Studio(Editor):
             self.statusBar().showMessage("Could not save an automatic project version", 5000)
 
     def eventFilter(self, watched, event):
+        if (
+            event.type() == QEvent.KeyPress
+            and watched is getattr(self, "tracks", None)
+            and event.modifiers() == Qt.NoModifier
+            and event.key() in (Qt.Key_Left, Qt.Key_Right)
+        ):
+            self.seek(self.t + (1 if event.key() == Qt.Key_Right else -1))
+            return True
         if (
             event.type() == QEvent.NativeGesture
             and hasattr(self, "lanes")
@@ -168,13 +177,17 @@ class Studio(Editor):
         self.continuous = False
         self.playback_range = None
         self.tick.stop()
-        for p, a in self.players.values():
-            p.stop()
-            p.setAudioOutput(None)
-            p.setSource(QUrl())
-            p.deleteLater()
-        self.players.clear()
+        for key in tuple(self.players):
+            self.release_player(key)
         self.meters.clear()
+
+    def release_player(self, key):
+        player, _ = self.players.pop(key)
+        player.stop()
+        player.setAudioOutput(None)
+        player.setSource(QUrl())
+        player.deleteLater()
+        self.meters.pop(key, None)
 
     def toggle_timeline(self):
         selection = self.voice_ranges.selected
@@ -206,43 +219,97 @@ class Studio(Editor):
         if t >= self.s["frames"]:
             return self.seek(self.s["frames"] - 1)
         self.seek(t, True)
-        for o in self.layers:
-            meta = self.data["assets"].get(o["asset"], {})
-            if not editing.allowed(self.s, o) or not media.audible(o, meta):
+        active = {}
+        for clip in self.layers:
+            if not clip["start"] <= t < clip["start"] + clip["length"]:
                 continue
-            key = o["id"]
-            if o["start"] <= t < o["start"] + o["length"]:
-                if key not in self.players:
-                    p = QMediaPlayer(self)
-                    a = QAudioOutput(p)
-                    from .device_check import configure_output
+            meta = self.data["assets"].get(clip["asset"], {})
+            if editing.allowed(self.s, clip) and media.audible(clip, meta):
+                active[clip["id"]] = (clip, meta)
 
-                    configure_output(a, self.workspace)
-                    self.players[key] = (p, a)
-                    a.setVolume(min(1, o["gain"] / 100))
-                    p.setAudioOutput(a)
-                    if hasattr(self, "mixer") and self.mixer.isVisible():
-                        from .mixer import observe
+        for key in self.players.keys() - active.keys():
+            self.release_player(key)
+        for key, (clip, meta) in active.items():
+            volume = min(1, clip["gain"] / 100) * editing.envelope(clip, t - clip["start"])
+            if key in self.players:
+                self.players[key][1].setVolume(volume)
+            else:
+                self.start_player(clip, self.root / meta["path"], volume)
 
-                        observe(self, p, key)
-                    p.setSource(QUrl.fromLocalFile(str(self.root / meta["path"])))
-                    p.setPosition(round((t - o["start"] + o["offset"]) * 1000 / 30))
-                    p.play()
-                self.players[key][1].setVolume(
-                    min(1, o["gain"] / 100) * editing.envelope(o, t - o["start"])
-                )
-            elif key in self.players:
-                self.players[key][0].stop()
+    def start_player(self, clip, path, volume):
+        from .device_check import configure_output
+
+        key = clip["id"]
+        player = QMediaPlayer(self)
+        output = QAudioOutput(player)
+        configure_output(output, self.workspace)
+        output.setVolume(volume)
+        player.setAudioOutput(output)
+        self.players[key] = (player, output)
+        if hasattr(self, "mixer") and self.mixer.isVisible():
+            from .mixer import observe
+
+            observe(self, player, key)
+
+        def play_loaded(status):
+            if (
+                status != QMediaPlayer.MediaStatus.LoadedMedia
+                or self.players.get(key) != (player, output)
+            ):
+                return
+            player.mediaStatusChanged.disconnect(play_loaded)
+            frame = self.t - clip["start"]
+            if not 0 <= frame < clip["length"]:
+                return
+            # Qt's FFmpeg backend ignores seeks made while the file is loading.
+            position = round((frame + clip["offset"]) * 1000 / 30)
+            if position and not player.isSeekable():
+                self.statusBar().showMessage("This audio or video file cannot seek to the requested time.", 5000)
+                return
+            player.setPosition(position)
+            player.play()
+
+        player.mediaStatusChanged.connect(play_loaded)
+        player.setSource(QUrl.fromLocalFile(str(path)))
 
     def split(self):
-        if not self.obj or self.obj["locked"]:
+        clip = self.obj
+        if not clip or clip["locked"]:
             return
-        try:
-            self.before()
-            self.index = editing.cut_group(self.s, self.obj, self.t)
-            self.redraw()
-        except ValueError as e:
-            self.error(e)
+        selection = self.voice_ranges.selected
+        split_range = clip["kind"] == "Audio" and selection and selection[0] == self.index
+        start = clip["start"]
+        end = start + clip["length"]
+        if split_range:
+            _, first, last = selection
+            if not max(start, first) < min(end, last):
+                return self.error("Select a range that overlaps the audio clip.")
+            cuts = [point for point in (first, last) if start < point < end]
+            if not cuts:
+                return self.error("At least one edge of the range must be inside the clip.")
+        else:
+            if not start < self.t < end:
+                return self.error("Position the playhead inside the clip.")
+            cuts = [self.t]
+        if any(q["locked"] for q in editing.linked(self.layers, clip)):
+            return self.error("Unlock linked clips before splitting.")
+
+        self.stop()
+        self.before()
+        if split_range:
+            kept = clip
+            for point in cuts:
+                right = self.layers[editing.cut_group(self.s, kept, point)]
+                if point == first:
+                    kept = right
+        else:
+            kept = self.layers[editing.cut_group(self.s, clip, cuts[0])]
+        if self.index in self.voice_ranges.rows:
+            self.voice_ranges.combined.setChecked(False)
+        self.index = self.layers.index(kept)
+        self.redraw()
+        if self.tracks.isVisible():
+            self.tracks.setFocus()
 
     def pick(self, index):
         super().pick(index)

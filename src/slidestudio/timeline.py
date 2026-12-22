@@ -105,6 +105,7 @@ class Ruler(QWidget):
         p.end()
 
     def mousePressEvent(self, e):
+        self.w.tracks.setFocus(Qt.MouseFocusReason)
         self.w.seek(self.w.lanes.frame(e.position().x()))
 
     def wheelEvent(self, event):
@@ -145,6 +146,9 @@ class Lanes(QStyledItemDelegate):
         for label, name, factor in [("−", "Zoom out", 0.5), ("+", "Zoom in", 2)]:
             button = QPushButton(label)
             button.setFixedWidth(34)
+            font = button.font()
+            font.setBold(True)
+            button.setFont(font)
             button.setAccessibleName(name)
             button.setToolTip(f"{name} at the playhead")
             button.clicked.connect(lambda _, value=factor: self.magnify(value))
@@ -538,6 +542,7 @@ class Lanes(QStyledItemDelegate):
             return False
         o = w.layers[idx]
         if e.type() == QEvent.MouseButtonPress and e.button() == Qt.LeftButton:
+            w.tracks.setFocus(Qt.MouseFocusReason)
             from .workspace import inspect_selection
 
             inspect_selection(w)
@@ -610,7 +615,6 @@ class Lanes(QStyledItemDelegate):
 
 def monitor_dock(w, dock):
     from PySide6.QtWidgets import QApplication
-    from PySide6.QtGui import QKeySequence
 
     w.timeline_dock = dock
     menu = w.workspace_menu = w.menuBar().addMenu("Workspace")
