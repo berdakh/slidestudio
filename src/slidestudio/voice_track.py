@@ -81,6 +81,39 @@ def splice(layers, ids, a, b, insert=(), duration=0):
     return result, removed
 
 
+def audio_gap_moves(layers):
+    """Plan time shifts for contiguous audio without changing existing overlaps."""
+    clips = sorted(
+        (clip for clip in layers if clip["kind"] == "Audio"),
+        key=lambda clip: clip["start"],
+    )
+    runs = []
+    end = 0
+    for clip in clips:
+        start = clip["start"]
+        if not runs or start > end:
+            runs.append([])
+            end = start
+        runs[-1].append(clip)
+        end = max(end, start + clip["length"])
+
+    moves = []
+    closed = blocked = 0
+    previous_end = None
+    for run in runs:
+        start = run[0]["start"]
+        end = max(clip["start"] + clip["length"] for clip in run)
+        gap = 0 if previous_end is None else start - previous_end
+        if gap and any(clip["locked"] or clip.get("group") for clip in run):
+            blocked += 1
+            gap = 0
+        if gap:
+            closed += 1
+            moves.extend((clip, clip["start"] - gap) for clip in run)
+        previous_end = end - gap
+    return moves, closed, blocked
+
+
 class InlineMic(QObject):
     def __init__(self, w, row):
         super().__init__(w)
@@ -276,6 +309,12 @@ class VoiceRanges:
         self.menu.addAction("Clear selection", self.clear)
         self.menu.addSeparator()
         self.close_gap = self.menu.addAction("Close gap before clip", self.close_gap_before_clip)
+        self.close_all = self.menu.addAction("Close all audio gaps", self.close_all_gaps)
+        compact = QPushButton("Close gaps")
+        compact.setAccessibleName("Close all audio gaps")
+        compact.setToolTip("Close gaps between audio clips on this slide. Ctrl+Z undoes the edit.")
+        compact.clicked.connect(self.close_all_gaps)
+        row.insertWidget(6, compact)
         self.move_up = self.menu.addAction("Move clip up", lambda: self.move_clip(-1))
         self.move_down = self.menu.addAction("Move clip down", lambda: self.move_clip(1))
         self.menu.aboutToShow.connect(self.prepare)
@@ -341,6 +380,23 @@ class VoiceRanges:
         w.lanes.magnify(1)
         w.backup()
         w.statusBar().showMessage("Audio gap closed. Ctrl+Z restores the clip’s position.", 5000)
+
+    def close_all_gaps(self):
+        w = self.w
+        moves, closed, blocked = audio_gap_moves(w.layers)
+        message = f"Audio gaps closed: {closed}. Ctrl+Z undoes the edit." if moves else "No audio gaps to close."
+        if blocked:
+            message += f" Gaps before locked or linked audio left in place: {blocked}."
+        if moves:
+            w.stop()
+            w.before()
+            for clip, start in moves:
+                clip["start"] = start
+            w.redraw()
+            w.seek(moves[0][1])
+            w.lanes.magnify(1)
+            w.backup()
+        w.statusBar().showMessage(message, 6000)
 
     def clip_move_target(self, direction):
         w = self.w
@@ -544,7 +600,7 @@ class VoiceRanges:
         menu.addActions([
             self.enter_time, self.zoom_selection, self.split_range, self.cut, self.delete, self.paste,
         ])
-        menu.addActions([self.close_gap, self.move_up, self.move_down])
+        menu.addActions([self.close_gap, self.close_all, self.move_up, self.move_down])
         menu.addSeparator()
         for i in targets:
             o = w.layers[i]

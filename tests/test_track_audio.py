@@ -572,3 +572,47 @@ def test_close_gap_before_audio_clip(qtbot, tmp_path, monkeypatch):
     w.layers[4]["length"] = 1000
     ranges.prepare()
     assert not action.isEnabled()
+
+
+def test_close_all_audio_gaps_on_current_slide(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.show()
+    w.s["frames"] = 900
+    w.layers[:] = [
+        dict(layer("Audio", "Later"), start=360, length=20, offset=70),
+        dict(layer("Audio", "First"), start=10, length=40, offset=20),
+        dict(layer("Audio", "Overlapping A"), start=100, length=50, offset=90),
+        dict(layer("Audio", "Overlapping B"), start=125, length=40),
+        dict(layer("Text", "Slide title"), start=112),
+        dict(layer("Audio", "Locked"), start=250, length=60, locked=True),
+        dict(layer("Audio", "Touching locked"), start=310, length=20),
+        dict(layer("Audio", "Linked"), start=410, length=30, group="sound"),
+        dict(layer("Audio", "Last"), start=550, length=25),
+    ]
+    from copy import deepcopy
+    from slidestudio.domain import slide
+
+    w.slides.append(slide())
+    w.slides[1]["layers"] = [dict(layer("Audio", "Other slide"), start=100)]
+    other_slide = deepcopy(w.slides[1])
+    before = deepcopy(w.layers)
+    w.redraw()
+    button = next(
+        b for b in w.findChildren(QPushButton)
+        if b.accessibleName() == "Close all audio gaps"
+    )
+    qtbot.mouseClick(button, Qt.LeftButton)
+
+    assert [clip["start"] for clip in w.layers] == [330, 10, 50, 75, 112, 250, 310, 410, 440]
+    assert [
+        dict(clip, start=old["start"]) for clip, old in zip(w.layers, before, strict=True)
+    ] == before
+    assert w.s["frames"] == 900 and w.slides[1] == other_slide
+    assert w.t == 50 and len(w.undo_stack) == 1
+    qtbot.mouseClick(button, Qt.LeftButton)
+    assert len(w.undo_stack) == 1
+    w.history(False)
+    assert w.layers == before
