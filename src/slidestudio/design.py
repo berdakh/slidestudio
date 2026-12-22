@@ -176,9 +176,9 @@ class Tool(QPushButton):
 
     def recolor(self, dark):
         self.dark = dark
-        c = "#94bcff" if dark else "#2855ce"
+        c = "#95c4fc" if dark else "#2855ce"
         if self.kind in ("photo", "video", "play", "export", "layers", "save", "wave"):
-            c = "#61d8b8" if dark else "#008271"
+            c = "#90cfb0" if dark else "#008271"
         if self.kind in (
             "split",
             "paste",
@@ -189,13 +189,13 @@ class Tool(QPushButton):
             "crop",
             "layout",
         ):
-            c = "#fac17c" if dark else "#af5c12"
+            c = "#fbb86c" if dark else "#af5c12"
         if self.kind in ("magic", "mic", "audio"):
-            c = "#c8a3ff" if dark else "#7741c7"
+            c = "#d58cff" if dark else "#7741c7"
         if self.kind == "trash" or self.text() == "● Record":
-            c = "#fb7185" if dark else "#c4324e"
+            c = "#ea9090" if dark else "#c4324e"
         if self.kind == "check":
-            c = "#2dd4bf" if dark else "#008370"
+            c = "#6acad8" if dark else "#008370"
         self.setIcon(icon(self.kind, c))
 
     def paintEvent(self, event):
@@ -205,12 +205,12 @@ class Tool(QPushButton):
             rect = self.rect().adjusted(2, 2, -2, -4)
             if self.isDown():
                 p.translate(0, 1)
-                fill = "#2b2b2b" if self.dark else "#dce6fc"
+                fill = "#272727" if self.dark else "#dce6fc"
             else:
                 p.setPen(Qt.NoPen)
                 p.setBrush(QColor(0, 0, 0, 65 if self.dark else 24))
                 p.drawRoundedRect(rect.translated(0, 2), 7, 7)
-                fill = "#414141" if self.dark else "#edf3ff"
+                fill = "#4a4a4a" if self.dark else "#edf3ff"
             edge = "#606060" if self.dark else "#c2d4f6"
             p.setPen(QColor("#6396ff" if self.hasFocus() else edge))
             p.setBrush(QColor(fill))

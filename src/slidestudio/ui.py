@@ -105,7 +105,7 @@ class Canvas(QWidget):
         p = QPainter(self)
         p.fillRect(
             self.rect(),
-            QColor("#141414" if getattr(self.win, "dark", False) else "#dfe5ef"),
+            QColor("#232323" if getattr(self.win, "dark", False) else "#dfe5ef"),
         )
         self.sync_view()
         p.translate(self.origin)

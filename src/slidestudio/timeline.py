@@ -299,7 +299,7 @@ class Lanes(QStyledItemDelegate):
         p.fillRect(
             r,
             QColor(
-                ("#414141" if idx.row() == w.index else "#242424")
+                ("#404747" if idx.row() == w.index else "#2b2b2b")
                 if dark
                 else "#eaf0ff"
                 if idx.row() == w.index
@@ -332,7 +332,7 @@ class Lanes(QStyledItemDelegate):
                 QColor(
                     ("#455ed1", "#b93856", "#087767")[i]
                     if on
-                    else "#383838"
+                    else "#3f3f3f"
                     if dark
                     else "#e4ecf7"
                 )
@@ -342,7 +342,7 @@ class Lanes(QStyledItemDelegate):
             p.drawText(box, Qt.AlignCenter, label)
         p.setClipRect(x, r.y(), r.width() - x, r.height())
         p.fillRect(
-            x, r.y(), r.width() - x, 49, QColor("#161616" if dark else "#eef2fa")
+            x, r.y(), r.width() - x, 49, QColor("#232323" if dark else "#eef2fa")
         )
         a = x + (o["start"] - first) * k
         b = a + k * o["length"]
@@ -370,7 +370,7 @@ class Lanes(QStyledItemDelegate):
         selected = idx.row() == w.index
         p.setPen(
             QPen(
-                QColor(("#66e5bd" if dark else "#2954cb") if selected else tint),
+                QColor(("#94ebeb" if dark else "#2954cb") if selected else tint),
                 2 if selected else 1,
             )
         )

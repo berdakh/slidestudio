@@ -737,30 +737,49 @@ QToolButton#layoutArrow {padding:9px 16px 9px 6px}
 QFrame#selectionTools {border:1px solid #94a3b8;border-radius:5px;background:#f0f3fa}
 QToolBar QToolButton:hover {background:#d6e3fa}
 """
+# The greys, text and accents of Pop!_OS's dark appearance: header 363636, window 303030, fields 272727, text cccccc,
+# teal for selection and focus, orange for what is switched on, green for the main action. Flat, with 4 px corners.
 DARK = """
-QMenu,QToolButton,QTableWidget,QHeaderView::section {background:#282828;color:#efefef}
-QToolButton {padding:3px 6px;border:1px solid #505050;border-radius:4px}
-QToolButton:hover,QMenuBar::item:selected,QMenu::item:selected {background:#454545;color:white}
+QWidget,QMainWindow,QTabBar::tab {background:#303030;color:#cccccc}
+QToolTip {background:#1f1f1f;color:#eeeeee;border:1px solid #4a4a4a}
+QMenuBar,QMenuBar::item,QToolBar {background:#363636;color:#dddddd}
+QMenu,QTableWidget,QHeaderView::section {background:#2b2b2b;color:#dddddd}
+QHeaderView::section {border:0;border-bottom:1px solid #1f1f1f;padding:5px}
+QMenuBar::item:selected,QMenu::item:selected {background:#4a4a4a;color:white}
+QMenu::item:disabled {color:#7e7e7e}
+QMenu::separator {height:1px;background:#454545;margin:4px 8px}
+QLabel#groupName {color:#a0a0a0}
+QLabel#heading {color:#eeeeee}
+QListWidget,QTreeWidget,QTableWidget,QLineEdit,QPlainTextEdit,QTextEdit,QTextBrowser,QSpinBox,QDoubleSpinBox {background:#272727;color:#e2e2e2;border:1px solid #1c1c1c;border-radius:4px;selection-background-color:#94ebeb;selection-color:#000000}
+QPushButton,QComboBox,QToolButton {background:#3f3f3f;color:#e2e2e2;border:1px solid #222222;border-radius:4px}
+QComboBox QAbstractItemView {background:#2b2b2b;color:#dddddd;border:1px solid #1c1c1c;selection-background-color:#4a4a4a;selection-color:white}
+QComboBox::drop-down {border:0;width:18px}
+QSpinBox::up-button,QDoubleSpinBox::up-button,QSpinBox::down-button,QDoubleSpinBox::down-button {background:#3f3f3f;border:0;width:16px}
+QSpinBox::up-button:hover,QDoubleSpinBox::up-button:hover,QSpinBox::down-button:hover,QDoubleSpinBox::down-button:hover {background:#565656}
+QToolButton {padding:3px 6px}
 QToolButton::menu-button {width:13px}
 QToolButton::menu-indicator {subcontrol-position:right center}
-QLabel#groupName {color:#b0b0b0}
-QWidget,QMainWindow,QTabBar::tab {background:#222222;color:#ededed}
-QDockWidget::title,QToolBar,QMenuBar,QMenuBar::item {background:#191919;color:#d9d9d9}
-QLabel#heading,QTabBar::tab:selected {color:#f4f4f4}
-QPushButton,QComboBox,QListWidget,QTreeWidget,QLineEdit,QPlainTextEdit,QSpinBox,QDoubleSpinBox {background:#303030;color:#fafafa;border:1px solid #484848;selection-background-color:#3558a9;selection-color:white}
-QPushButton:hover,QListWidget::item:selected {background:#454545;color:white}
-QPushButton:checked {border:1px solid #62dab8;color:#62dab8}
-QPushButton#primary {background:#62dab8;color:#122b22} QPushButton#primary:hover {background:#87e7ca;color:#122b22} QTabBar::tab:selected {border-color:#62dab8}
-QToolButton:checked {background:#20473e;color:#97f1d5;border-color:#408d79}
-QToolButton:disabled {color:#8a8a8a}
-QFrame#selectionTools {background:#323232;border-color:#646464}
-QSlider::groove:horizontal {background:#494949}
-QSlider::sub-page:horizontal,QSlider::handle:horizontal {background:#53c7a6}
-QScrollBar::handle:horizontal {background:#737373}
-QListWidget::item:selected {border-color:#62dab8}
-QLineEdit:focus,QPlainTextEdit:focus,QSpinBox:focus {border-color:#62dab8}
-QMainWindow::separator,QScrollBar:horizontal {background:#111111}
-QTabBar::tab:hover,QListWidget::item:selected {background:#404040;color:white}
+QPushButton:hover,QComboBox:hover,QToolButton:hover {background:#4b4b4b;color:white;border-color:#222222}
+QPushButton:checked,QToolButton:checked {background:#272727;color:#fbb86c;border:1px solid #8a6a45}
+QPushButton:disabled,QComboBox:disabled,QToolButton:disabled {background:#343434;color:#7e7e7e;border-color:#2a2a2a}
+QLineEdit:disabled,QPlainTextEdit:disabled,QSpinBox:disabled,QDoubleSpinBox:disabled {background:#2d2d2d;color:#7e7e7e;border-color:#2a2a2a}
+QLabel:disabled,QCheckBox:disabled,QRadioButton:disabled {color:#7e7e7e}
+QTabBar::tab:selected {background:#303030;color:#ffffff;border-color:#fbb86c}
+QTabBar::tab:hover:!selected {background:#3f3f3f;color:white}
+QListWidget::item:hover,QTreeWidget::item:hover {background:#333333}
+QListWidget::item:selected,QTreeWidget::item:selected {background:#404747;color:white;border-color:#94ebeb}
+QPushButton:focus,QComboBox:focus,QLineEdit:focus,QPlainTextEdit:focus,QTextEdit:focus,QSpinBox:focus,QDoubleSpinBox:focus {border-color:#94ebeb}
+QFrame#selectionTools {background:#363636;border-color:#555555}
+QSlider::groove:horizontal {background:#1f1f1f}
+QSlider::sub-page:horizontal {background:#6acad8}
+QSlider::handle:horizontal {background:#dddddd}
+QScrollBar:horizontal,QScrollBar:vertical {background:#2b2b2b;border:0}
+QScrollBar:vertical {width:10px}
+QScrollBar::handle:horizontal,QScrollBar::handle:vertical {background:#5c5c5c;border-radius:4px}
+QScrollBar::handle:vertical {min-height:24px}
+QScrollBar::handle:horizontal:hover,QScrollBar::handle:vertical:hover {background:#7a7a7a}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
+QMainWindow::separator {background:#262626}
 """
 
 # Static edges and pressed states. No animations or offscreen widget effects
@@ -774,12 +793,19 @@ QPushButton#primary:pressed {background:#213887}
 QTabBar::tab:selected {background:#eaf1ff}
 QMenu {border:1px solid #bdc9db}
 """
+ART = Path(__file__).parent.as_posix()
+DARK += f"""
+QComboBox::down-arrow {{image:url("{ART}/arrow-down.svg");width:10px;height:6px}}
+QSpinBox::down-arrow,QDoubleSpinBox::down-arrow {{image:url("{ART}/arrow-down.svg");width:8px;height:5px}}
+QSpinBox::up-arrow,QDoubleSpinBox::up-arrow {{image:url("{ART}/arrow-up.svg");width:8px;height:5px}}
+"""
 DARK += """
-QDockWidget::title {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #303030,stop:1 #222222);border-top-color:#414141;border-bottom-color:#101010;color:#f1f1f1}
-QPushButton:enabled:!checked,QToolButton:enabled:!checked {border-top-color:#575757;border-bottom-color:#181818}
-QPushButton:pressed,QToolButton:pressed {background:#181818;border-color:#60cbae}
-QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #79e7c8,stop:1 #51c9a8);border-color:#4abc9c;border-top-color:#a0f3dc;border-bottom-color:#288069}
-QPushButton#primary:pressed {background:#42b394;color:#102920}
-QTabBar::tab:selected {background:#343434}
-QMenu {border:1px solid #505050}
+QDockWidget::title {background:#363636;border:0;border-bottom:1px solid #262626;color:#eeeeee}
+QPushButton:enabled:!checked,QToolButton:enabled:!checked {border-top-color:#4d4d4d;border-bottom-color:#1c1c1c}
+QPushButton:pressed,QToolButton:pressed {background:#2a2a2a;border-color:#1c1c1c}
+QPushButton#primary {background:#90cfb0;color:#000000;border:1px solid #6fa98c;border-radius:4px}
+QPushButton#primary:hover {background:#a6dcc2;color:#000000}
+QPushButton#primary:pressed {background:#78b698;color:#000000}
+QPushButton#primary:disabled {background:#3a433e;color:#8a8a8a;border-color:#2a2a2a}
+QMenu {border:1px solid #1c1c1c}
 """

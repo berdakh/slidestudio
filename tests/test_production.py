@@ -193,6 +193,13 @@ def test_dark(w):
     assert not w.dark and btn.text() == "Dark mode"
     btn.click()
     assert w.dark
+    from PySide6.QtGui import QIcon
+    from pathlib import Path
+    import re
+
+    images = re.findall(r'url\("([^"]+)"\)', w.styleSheet())
+    assert len(images) == 3 and all(Path(p).is_file() for p in images)
+    assert all(not QIcon(p).pixmap(10, 6).isNull() for p in images)
 
 
 def test_equation_ui(w, monkeypatch):
