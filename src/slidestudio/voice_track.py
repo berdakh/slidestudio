@@ -267,15 +267,19 @@ class VoiceRanges:
         self.zoom_selection = self.menu.addAction("Zoom to selected range", self.zoom_to_selection)
         self.menu.addAction("Fit entire timeline", lambda: w.lanes.set_zoom(1))
         self.menu.addSeparator()
+        self.split_range = self.menu.addAction("Split selected range", w.split)
         self.cut = self.menu.addAction("Cut range", lambda: self.edit("cut"))
         self.delete = self.menu.addAction("Delete range", lambda: self.edit("delete"))
         self.paste = self.menu.addAction(
             "Paste at playhead", lambda: self.edit("paste")
         )
         self.menu.addAction("Clear selection", self.clear)
+        self.menu.addSeparator()
+        self.move_up = self.menu.addAction("Move clip up", lambda: self.move_clip(-1))
+        self.move_down = self.menu.addAction("Move clip down", lambda: self.move_clip(1))
         self.menu.aboutToShow.connect(self.prepare)
         range_menu = QMenu(self.range)
-        range_menu.addActions([self.enter_time, self.zoom_selection, self.cut, self.delete])
+        range_menu.addActions([self.enter_time, self.zoom_selection, self.split_range, self.cut, self.delete])
         range_menu.aboutToShow.connect(self.prepare)
         self.range.setMenu(range_menu)
         for keys, operation in (("Ctrl+X", "cut"), ("Ctrl+V", "paste")):
@@ -297,9 +301,30 @@ class VoiceRanges:
         self.enter_time.setEnabled(bool(obj and obj["kind"] == "Audio"))
         self.play_selection.setEnabled(bool(self.selected))
         self.zoom_selection.setEnabled(bool(self.selected))
+        self.split_range.setEnabled(bool(
+            self.selected and self.selected[0] == self.w.index and obj and not obj["locked"]
+        ))
+        self.move_up.setEnabled(self.clip_move_target(-1) is not None)
+        self.move_down.setEnabled(self.clip_move_target(1) is not None)
         self.cut.setEnabled(bool(self.selected))
         self.delete.setEnabled(bool(self.selected))
         self.paste.setEnabled(bool(self.clipboard and self.clipboard[0] == self.w.root))
+
+    def clip_move_target(self, direction):
+        w = self.w
+        if not w.obj or w.obj["kind"] != "Audio" or w.obj["locked"] or w.index in self.rows:
+            return None
+        boundary = -1 if direction < 0 else len(w.layers)
+        return next(
+            (i for i in range(w.index + direction, boundary, direction)
+             if not w.tracks.isRowHidden(i)),
+            None,
+        )
+
+    def move_clip(self, direction):
+        target = self.clip_move_target(direction)
+        if target is not None:
+            self.w.move(target - self.w.index)
 
     def clear(self):
         self.anchor = self.selected = None
@@ -484,7 +509,10 @@ class VoiceRanges:
                 lambda checked=False, index=i: track_audio.export_tracks(w, [index])
             )
         menu.addSeparator()
-        menu.addActions([self.enter_time, self.zoom_selection, self.cut, self.delete, self.paste])
+        menu.addActions([
+            self.enter_time, self.zoom_selection, self.split_range, self.cut, self.delete, self.paste,
+        ])
+        menu.addActions([self.move_up, self.move_down])
         menu.addSeparator()
         for i in targets:
             o = w.layers[i]

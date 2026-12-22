@@ -459,3 +459,71 @@ def test_native_pinch_in_and_out_over_selected_waveform(tmp_path, qtbot, monkeyp
         assert w.voice_ranges.selected == selection
     finally:
         QCursor.setPos(original)
+
+
+def test_split_audio_at_range_edges_and_move_playhead(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    w.confirm = lambda: True
+    w.error = lambda message: pytest.fail(str(message))
+    qtbot.addWidget(w)
+    w.show()
+    w.activateWindow()
+    qtbot.waitUntil(w.isActiveWindow)
+    w.layers[:] = [dict(layer("Audio", "Lecture"), start=15, length=180, offset=30)]
+    w.redraw()
+    w.tracks.setCurrentRow(0)
+    w.tracks.setFocus()
+    w.seek(105)
+    qtbot.keyClick(w.tracks, Qt.Key_Right)
+    assert w.t == 106
+    qtbot.keyClick(w.tracks, Qt.Key_Left)
+    assert w.t == 105
+    zoom = {button.accessibleName(): button for button in w.findChildren(QPushButton)}
+    qtbot.mouseClick(zoom["Zoom in"], Qt.LeftButton)
+    assert w.lanes.zoom == 2
+    qtbot.mouseClick(zoom["Zoom out"], Qt.LeftButton)
+    assert w.lanes.zoom == 1
+
+    w.voice_ranges.selected = (0, 45, 135)
+    split = next(b for b in w.findChildren(QPushButton) if b.text() == "Split")
+    qtbot.mouseClick(split, Qt.LeftButton)
+    assert [(o["start"], o["length"], o["offset"]) for o in w.layers] == [
+        (15, 30, 30), (45, 90, 60), (135, 60, 150),
+    ]
+    assert len({o["id"] for o in w.layers}) == 3
+    assert w.index == 1
+    assert [w.tracks.isRowHidden(i) for i in range(3)] == [False, False, False]
+    w.voice_ranges.prepare()
+    w.voice_ranges.move_up.trigger()
+    assert [(o["start"], o["length"], o["offset"]) for o in w.layers] == [
+        (45, 90, 60), (15, 30, 30), (135, 60, 150),
+    ]
+    assert w.index == 0
+    w.history(False)
+    w.history(False)
+    assert [(o["start"], o["length"], o["offset"]) for o in w.layers] == [(15, 180, 30)]
+
+
+def test_split_preview_starts_at_source_offset(qtbot, tmp_path, tone, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.root = tmp_path
+    w.saved = True
+    w.attach(tone, 0)
+    w.seek(12)
+    w.split()
+    assert [(o["start"], o["length"], o["offset"]) for o in w.layers if o["kind"] == "Audio"] == [
+        (0, 12, 0), (12, 18, 12),
+    ]
+    w.toggle()
+    player, _ = w.players[w.obj["id"]]
+    positions = []
+    player.positionChanged.connect(positions.append)
+    try:
+        qtbot.waitUntil(lambda: bool(positions), timeout=2000)
+        assert positions[0] >= 400
+    finally:
+        w.stop()
