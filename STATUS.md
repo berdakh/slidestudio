@@ -1,3 +1,25 @@
+# Real FFmpeg export controls: PRs #22 and #23
+
+Thirteen opt-in integration cases passed on Debian 13 x86-64 with Python 3.12.16,
+PySide6/Qt 6.8.3, FFmpeg/ffprobe 7.1.6 and offscreen Qt. Actual CPU libx264 exports
+covered encoder stop/resume, pause-excluded elapsed time, progress-derived ETA,
+queue Hide/X while running and paused, paused cancellation, window/tab closure,
+and cancellation of waiting jobs before the real unsaved-changes dialog.
+Cancellation left no encoder process or partial output, including a per-slide
+export after the first slide had finished. Source fixture hashes and a
+pre-existing output sentinel remained unchanged.
+
+Three completed six-second, 640×360 MP4s (two paced control cases and one unpaced
+production-command export) passed independent ffprobe frame/codec/duration
+checks and full audio/video decode. The control cases use FFmpeg's `-re` input
+pacing through an observer of the original encoder context manager; neither the
+exporter nor the encoder is replaced with a simulator. Timing is not an export
+speed benchmark. Real Pop!_OS 22.04, its FFmpeg build, physical X11 title-bar
+clicks, higher resolutions and long lectures remain unverified by this run.
+The existing headless suite passed 695 tests with 36 skips in 225.47 seconds;
+13 skips are these separately executed opt-in cases.
+See [the executable test guide](docs/FFMPEG_EXPORT_INTEGRATION.md).
+
 # 2.2 Professional • Linux verification
 
 The 2.2 tests cover a recorded magnifier in decoded MP4 frames, slide fades, all six plot presets, editable diagrams, equation reuse across projects, and non-destructive audio cuts. A CPU run with local Qwen3 VL drafted an EEG pipeline. The Smart Audio dialog detected a repeated phrase, a filler and a quiet interval in synthetic English speech with Whisper Tiny. Selecting only the repetition left two audio segments referencing the original recording. These examples do not measure general model accuracy.

@@ -149,3 +149,13 @@ Use **Publish** to export MP4, SRT captions, PDF, PowerPoint, or still images. T
 - [Architecture](docs/ARCHITECTURE.md)
 - [Desktop and compatibility status](STATUS.md)
 - [Resemble AI Chatterbox model](https://huggingface.co/ResembleAI/chatterbox) · [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M)
+
+
+## Real FFmpeg export tests
+
+For the opt-in CPU integration tests for pause/resume, elapsed time, queue hiding,
+cancellation, editor closure and MP4 integrity, see
+[the disposable-project test guide](docs/FFMPEG_EXPORT_INTEGRATION.md). Run
+`bash scripts/test-ffmpeg-export.sh` from a source checkout with its test venv.
+The guide includes Pop!_OS 22.04 setup commands and distinguishes automated
+offscreen checks from physical desktop acceptance.
