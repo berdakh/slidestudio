@@ -165,6 +165,8 @@ def close(w, i):
     if i < 0 or i >= len(w.documents):
         return
     target = w.documents[i]
+    if not target.allow_close_export(notify=True):
+        return
     if len(w.documents) == 1:
         if w.can_close_document() and w.confirm():
             show_empty_workspace(w)
