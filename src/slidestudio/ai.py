@@ -79,11 +79,27 @@ def narrate(
     **pauses,
 ):
     from .speech import parts, academic, paced
+    from . import speakable
 
     from .delivery import opening
 
+    from . import natural
+
+    human = natural.active(pauses)
     intro = opening(text, pauses, voice, index, overrides)
+    if human:
+        speed = natural.rate(pauses, voice, bool(reference))
+        pauses = natural.resolve(pauses)
     chunks = list(parts((intro + " " + paced(text, pauses, voice)).strip(), terms))
+    if human:
+        spoken = []
+        for chunk in chunks:
+            if isinstance(chunk, float):
+                spoken.append(chunk)
+                continue
+            for phrase, silence in natural.phrases(chunk, pauses):
+                spoken += [phrase, silence] if silence else [phrase]
+        chunks = spoken
     model = None if reference else synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"
@@ -97,7 +113,7 @@ def narrate(
                 import re
 
                 if voice[0] in "ab":
-                    chunk = academic(chunk)
+                    chunk = academic(speakable.english(chunk) if human else chunk)
                 for j, part in enumerate(re.split(r"\*\*([^*]+)\*\*", chunk)):
                     if not part.strip() or not any(c.isalnum() for c in part):
                         continue

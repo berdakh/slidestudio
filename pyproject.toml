@@ -20,4 +20,4 @@ slidestudio="slidestudio.__main__:main"
 where=["src"]
 
 [tool.setuptools.package-data]
-slidestudio=["models.json","slidestudio.svg"]
+slidestudio=["models.json","slidestudio.svg","arrow-down.svg","arrow-up.svg"]

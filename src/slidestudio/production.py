@@ -77,16 +77,20 @@ def read_math(text):
 
 def sentence_plan(text, settings):
     from .speech import blocks, POINT
+    from . import natural
 
     result = []
-    for line, pause in blocks(text, settings):
+    for line, pause in blocks(text, natural.resolve(settings)):
         marker = POINT.match(line)
         prefix = marker[0] if marker else ""
         pieces = re.split(r"(?<=[.!?。！？])\s+(?!\[pause\s)", line[len(prefix) :])
         for i, piece in enumerate(pieces):
             if piece.strip():
                 result.append(
-                    ((prefix if i == 0 else "") + piece.strip(), pause if i == 0 else 0)
+                    (
+                        (prefix if i == 0 else "") + piece.strip(),
+                        pause if i == 0 else natural.after(pieces[i - 1], piece, settings),
+                    )
                 )
     return result
 
@@ -206,6 +210,7 @@ def question_index(script, settings, voice):
 
 def produce(folder, pages, voice, speech, focus=True, **options):
     from .ai import narrate
+    from . import natural
 
     results = []
     missing = [page for page in pages if not page["script"].strip()]
@@ -225,6 +230,7 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         )
         plan = sentence_plan(script, speech)
         lines = [line for line, _ in plan]
+        manual = sentence_plan(script, {})
         if not lines:
             raise ValueError("Missing script")
         anchors = page["anchors"]
@@ -262,11 +268,14 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     tmp,
                     speed=speech.get("speed", 1),
                     terms=speech.get("terms", ""),
+                    **natural.setting(speech.get("pacing")),
                 )
                 with wave.open(str(tmp), "rb") as source:
                     f.writeframes(source.readframes(source.getnframes()))
             for i, line in enumerate(lines):
                 pause = plan[i][1]
+                if natural.active(speech) and i and i - 1 == question and not manual[i][1]:
+                    pause = 0  # the question's own silence is enough
                 if pause and not (i == 0 and reuse_intro):
                     f.writeframes(bytes(2 * round(24000 * pause)))
                 start = f.getnframes()
@@ -293,7 +302,7 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     if i == question:
                         spoken += f" [pause {delay}]"
                     if i == page.get("retake") and page.get("sentence_speed"):
-                        prefs["speed"] = page["sentence_speed"]
+                        prefs["rate" if natural.active(speech) else "speed"] = page["sentence_speed"]
                     narrate(spoken, voice, tmp, **prefs)
                     with wave.open(str(tmp), "rb") as source:
                         f.writeframes(source.readframes(source.getnframes()))

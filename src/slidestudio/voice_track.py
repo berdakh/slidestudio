@@ -546,7 +546,7 @@ class VoiceRanges:
 
         p.save()
         if self.rows and idx == self.rows[0]:
-            p.fillRect(r, QColor("#242424" if w.dark else "#eef2fa"))
+            p.fillRect(r, QColor("#2b2b2b" if w.dark else "#eef2fa"))
             p.setPen(QColor("#eeeeee" if w.dark else "#2e4361"))
             p.drawText(9, r.y() + 30, f"Voice  •  {len(self.rows)} takes")
             p.setClipRect(x, r.y(), r.width() - x, 50)

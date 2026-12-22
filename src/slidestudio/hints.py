@@ -417,6 +417,10 @@ describe(
     "Save voice settings",
     "Use these choices for future narration. Regenerate existing takes to hear changes.",
 )
+describe(
+    "Reading pace",
+    "Natural reads like a person, with a pause after every sentence. Manual uses your own rate and pauses.",
+)
 describe("Thumbnail width", "Drag to resize the slide previews on the left.")
 describe(
     "Between slides",
