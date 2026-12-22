@@ -617,10 +617,6 @@ def monitor_dock(w, dock):
     from PySide6.QtWidgets import QApplication
 
     w.timeline_dock = dock
-    for key, step in ((Qt.Key_Left, -1), (Qt.Key_Right, 1)):
-        shortcut = QShortcut(QKeySequence(key), dock)
-        shortcut.setContext(Qt.WidgetWithChildrenShortcut)
-        shortcut.activated.connect(lambda delta=step: w.seek(w.t + delta))
     menu = w.workspace_menu = w.menuBar().addMenu("Workspace")
     menu.addAction(dock.toggleViewAction())
     toggle = menu.addAction("Detach timeline")

@@ -40,6 +40,7 @@ class Studio(Editor):
             self.bar.insertAction(anchor, action)
         self.bar.insertSeparator(anchor)
         self.tracks.viewport().installEventFilter(self)
+        self.tracks.installEventFilter(self)
         row = QHBoxLayout()
         self.timeline.insertLayout(0, row)
         for label, fn in [
@@ -100,6 +101,14 @@ class Studio(Editor):
             self.statusBar().showMessage("Could not save an automatic project version", 5000)
 
     def eventFilter(self, watched, event):
+        if (
+            event.type() == QEvent.KeyPress
+            and watched is getattr(self, "tracks", None)
+            and event.modifiers() == Qt.NoModifier
+            and event.key() in (Qt.Key_Left, Qt.Key_Right)
+        ):
+            self.seek(self.t + (1 if event.key() == Qt.Key_Right else -1))
+            return True
         if (
             event.type() == QEvent.NativeGesture
             and hasattr(self, "lanes")
@@ -299,6 +308,8 @@ class Studio(Editor):
             self.voice_ranges.combined.setChecked(False)
         self.index = self.layers.index(kept)
         self.redraw()
+        if self.tracks.isVisible():
+            self.tracks.setFocus()
 
     def pick(self, index):
         super().pick(index)
