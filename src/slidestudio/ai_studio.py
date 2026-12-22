@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QHeaderView,
 )
-from . import authoring, lecture, course, speech, production_ui, models, domain
+from . import authoring, lecture, course, speech, production_ui, models, domain, natural
 from .assistant_ui import run
 
 from .welcome import prefs
@@ -243,8 +243,17 @@ class StudioDialog(QDialog):
             None,
         )
         self.narration_style = authoring.narration_style(w.data.get("speech", {}))
+        self.pace = authoring.reading_pace(
+            w.data.get("speech", {}),
+            [self.speed, self.pauses["paragraph_pause"], self.pauses["point_pause"]],
+        )
         line(
-            voice, QLabel("Question pause style (English)"), self.narration_style, None
+            voice,
+            QLabel("Question pause style (English)"),
+            self.narration_style,
+            QLabel("Reading pace"),
+            self.pace,
+            None,
         )
         self.extra = authoring.choice(["No additional edition"] + lecture.voices)
         line(voice, QLabel("Additional language edition"), self.extra, None)
@@ -475,6 +484,7 @@ class StudioDialog(QDialog):
             teaching=self.teaching.currentText(),
             frequency=self.frequency.currentText(),
             **{key: b.value() for key, b in self.pauses.items()},
+            **natural.setting(self.pace.currentText()),
         )
 
     def apply(self):

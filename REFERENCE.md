@@ -91,6 +91,20 @@ Choose **Install** the first time you use this feature. SlideStudio installs `ch
 
 In **Narrate → Voice** (Voice settings), set pauses for the current project. New projects start with 1.50 seconds between slides, 0.80 before a new paragraph and 0.60 before a bullet or numbered point. Existing projects without saved pause settings use 0.90, 0.60 and 0.35 seconds respectively. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
 
+### Reading pace
+
+**Reading pace** in the same settings adds natural ways to read a script. **Manual (settings below)** is the default and keeps the speaking rate and pauses you set.
+
+| Reading pace | Words per minute, about | After a sentence | Before a paragraph | Before a point |
+| --- | --- | --- | --- | --- |
+| Natural | 155 | 0.45 s | 1.00 s | 0.70 s |
+| Natural, calm | 143 | 0.60 s | 1.30 s | 0.90 s |
+| Natural, slow | 132 | 0.80 s | 1.60 s | 1.10 s |
+
+The voice reads a sentence at a time and rests after each one. Rests vary slightly and are longer after a long sentence or a question. Every English voice reads at a similar pace except Nicole, a whisper, which is slower. A natural pace replaces the speaking rate and the paragraph and point pauses. The pause between slides, question style, teaching style, pronunciations and written `[pause]` cues still apply, and a written pause replaces the rest after its sentence.
+
+English narration also expands titles, years after words like *in* or *since*, citations, Roman numerals and references such as *Fig. 3*, and picks the sound of *read*, *close* and *lead* from nearby words. Scripts and captions keep your text. Numbers with units keep their usual reading. **Use my voice…** follows the pauses and keeps your recorded pace. Regenerate narration to hear a change.
+
 Open a PowerPoint file as **Rendered pages** for the closest visual match using LibreOffice. Choose **Editable objects** for simpler shapes, text and pictures. The importer reads slide and inherited solid backgrounds and transparent shapes. Complex artwork, gradients and font substitutions can still differ. Open a fresh copy to reimport an older project without losing existing edits.
 
 ## Try 2.2 on the preview branch

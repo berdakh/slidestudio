@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
     QStackedWidget,
 )
-from . import teaching_narration
+from . import natural, teaching_narration
 from .assistant_ui import run
 from .render import paint
 from .speech import glossary
@@ -430,6 +430,25 @@ def narration_style(current):
     return box
 
 
+def reading_pace(current, fields):
+    """The Reading pace list. A natural pace sets the rate and these pauses itself, so their fields rest."""
+    box = choice([natural.MANUAL, *natural.PACES])
+    box.setCurrentText(current.get("pacing", natural.MANUAL))
+    box.setAccessibleName("Reading pace")
+    box.setToolTip(
+        "Natural reads like a person: about 155 words a minute, with a pause after every sentence. "
+        "Calm and slow leave more room. Manual uses the speaking rate and pauses you set."
+    )
+
+    def sync():
+        for field in fields:
+            field.setEnabled(box.currentText() == natural.MANUAL)
+
+    box.currentIndexChanged.connect(sync)
+    sync()
+    return box
+
+
 def settings(w):
     d, f = form(w, "Narrator studio  •  Project voice settings")
     current = w.data.get("speech", {})
@@ -445,8 +464,10 @@ def settings(w):
     f.addRow("Opening frequency", frequency)
     style = narration_style(current)
     f.addRow("Question pause style (English)", style)
-    f.addRow("Speaking rate", speed)
     pauses = pause_controls(current)
+    pace = reading_pace(current, [speed, pauses["paragraph_pause"], pauses["point_pause"]])
+    f.addRow("Reading pace", pace)
+    f.addRow("Speaking rate", speed)
     for field in pauses.values():
         f.addRow(field.accessibleName(), field)
     f.addRow("Pronunciations", terms)
@@ -470,6 +491,7 @@ def settings(w):
             teaching=teaching.currentText(),
             frequency=frequency.currentText(),
             **{key: b.value() for key, b in pauses.items()},
+            **natural.setting(pace.currentText()),
         )
         w.refresh()
         break

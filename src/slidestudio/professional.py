@@ -1,3 +1,4 @@
+from . import natural
 from .speech import outdated
 from pathlib import Path
 import sys, os
@@ -238,8 +239,14 @@ class Narrator(QWidget):
         s = self.w.s
         count = len(s.get("notes", "").split())
         changed = any(outdated(o, s, self.w.data) for o in s["layers"])
+        settings = self.w.data.get("speech", {})
+        seconds = (
+            natural.seconds(count, settings)
+            if natural.active(settings)
+            else count * 0.4 / settings.get("speed", 1)
+        )
         self.stats.setText(
-            f"{count} words   ·   ~{round(count * 0.4 / self.w.data.get('speech', {}).get('speed', 1))}s"
+            f"{count} words   ·   ~{round(seconds)}s"
             + ("   ·   Voice outdated" if changed else "")
         )
 
