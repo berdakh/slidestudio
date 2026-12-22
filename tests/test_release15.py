@@ -146,12 +146,13 @@ def test_export_pause_resume_timing_and_close_notice(qtbot, tmp_path, monkeypatc
                     child.kill()
                     child.wait()
 
-    def notice(parent, title, message):
-        notices.append((title, message))
-        return QMessageBox.Ok
+    def notice(dialog):
+        notices.append((dialog.windowTitle(), dialog.text()))
+        next(b for b in dialog.buttons() if b.text() == "Open export queue").click()
+        return dialog.result()
 
     monkeypatch.setattr(export, "export", fake_export)
-    monkeypatch.setattr(QMessageBox, "information", notice)
+    monkeypatch.setattr(QMessageBox, "exec", notice)
     q.add(w.data, tmp_path / "audio.mp4", 360)
     qtbot.waitUntil(child_started.is_set, timeout=5000)
     qtbot.waitUntil(lambda: q.bar.value() == 30)
@@ -193,3 +194,74 @@ def test_export_pause_resume_timing_and_close_notice(qtbot, tmp_path, monkeypatc
             q.interrupt()
             allow_encoder_to_finish.touch()
             qtbot.waitUntil(lambda: not q.jobs(), timeout=5000)
+
+
+@pytest.mark.parametrize("close_tab", [False, True])
+def test_cancel_export_and_close(qtbot, tmp_path, monkeypatch, close_tab):
+    from threading import Event
+
+    from PySide6.QtGui import QCloseEvent
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from slidestudio import documents, export
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    qtbot.addWidget(w)
+    w.show()
+    q = queue(w)
+    cancelled = Event()
+    finish = Event()
+    started = []
+    save_checks = []
+
+    def fake_export(data, root, path, height, progress, control, mode, status):
+        started.append(path.name)
+        while not control():
+            cancelled.wait(0.01)
+        cancelled.set()
+        if not finish.wait(5):
+            raise RuntimeError("Test encoder did not finish")
+        raise RuntimeError("Cancelled")
+
+    def choose(dialog):
+        assert dialog.defaultButton().text() == "Keep open"
+        next(b for b in dialog.buttons() if b.text() == "Cancel export and close").click()
+        return dialog.result()
+
+    def confirm():
+        save_checks.append((getattr(w, "job", None), len(q.waiting)))
+        return True
+
+    monkeypatch.setattr(export, "export", fake_export)
+    monkeypatch.setattr(QMessageBox, "exec", choose)
+    w.confirm = confirm
+    w.dirty = True
+    q.pause.setChecked(close_tab)
+    q.add(w.data, tmp_path / "first.mp4", 360)
+    q.add(w.data, tmp_path / "second.mp4", 360)
+    try:
+        if close_tab:
+            documents.close(w, 0)
+        else:
+            qtbot.waitUntil(lambda: started == ["first.mp4"])
+            close = QCloseEvent()
+            QApplication.sendEvent(w.windowHandle(), close)
+            assert not close.isAccepted()
+            qtbot.waitUntil(cancelled.is_set)
+            assert w.job is not None
+        assert w.isVisible() and not q.waiting and not save_checks
+        finish.set()
+        if close_tab:
+            qtbot.waitUntil(lambda: w.empty_page is not None)
+            assert w.isVisible() and not started
+        else:
+            qtbot.waitUntil(lambda: not w.isVisible())
+            assert started == ["first.mp4"]
+        assert save_checks == [(None, 0)]
+        assert [q.tree.topLevelItem(i).text(2) for i in range(2)] == ["Cancelled", "Cancelled"]
+        assert not list(tmp_path.glob("*.mp4"))
+    finally:
+        finish.set()
+        if q.active:
+            q.interrupt()
+            qtbot.waitUntil(lambda: not q.active, timeout=5000)

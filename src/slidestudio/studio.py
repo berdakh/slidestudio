@@ -429,20 +429,32 @@ class Studio(Editor):
             self.narrator.select_project_voice(d)
         super().reset(d, root, saved)
 
-    def allow_close_export(self, notify=False):
+    def allow_close_export(self, close_after_cancel=None):
         exports = getattr(self, "exports", None)
+        if exports and exports.close_after_cancel is not None:
+            return False
         if not getattr(self, "job", None) and not (exports and exports.waiting):
             return True
         if exports and exports.pause_started is not None:
-            message = "An MP4 export is paused. Resume it or cancel it before closing."
+            message = "An MP4 export is paused."
         elif getattr(self, "job", None):
-            message = "An MP4 export is running. Wait for it to finish or cancel it before closing."
+            message = "An MP4 export is running."
         else:
-            message = "MP4 exports are waiting. Resume the queue or cancel them before closing."
+            message = "MP4 exports are waiting in the queue."
         self.statusBar().showMessage(message)
-        if notify:
-            QMessageBox.information(self, "MP4 export in progress", message)
-            if exports:
+        if close_after_cancel is not None and exports:
+            warning = QMessageBox(QMessageBox.Information, "MP4 export in progress", message, parent=self)
+            warning.setInformativeText("Closing will cancel this project’s unfinished exports.")
+            cancel = warning.addButton("Cancel export and close", QMessageBox.DestructiveRole)
+            open_queue = warning.addButton("Open export queue", QMessageBox.ActionRole)
+            keep_open = warning.addButton("Keep open", QMessageBox.RejectRole)
+            warning.setDefaultButton(keep_open)
+            warning.setEscapeButton(keep_open)
+            warning.exec()
+            choice = warning.clickedButton()
+            if choice is cancel:
+                exports.cancel_and_close(close_after_cancel)
+            elif choice is open_queue:
                 exports.show()
                 exports.raise_()
         return False
@@ -460,7 +472,7 @@ class Studio(Editor):
         return True
 
     def closeEvent(self, e):
-        if not self.allow_close_export(notify=e.spontaneous()):
+        if not self.allow_close_export(self.close if e.spontaneous() else None):
             e.ignore()
             return
         if e.spontaneous() and len(self.documents) == 1 and not self.dirty:

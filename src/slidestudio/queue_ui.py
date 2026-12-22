@@ -35,6 +35,7 @@ class ExportQueue(QDialog):
         self.w = w
         self.waiting = []
         self.active = None
+        self.close_after_cancel = None
         self.clock = QElapsedTimer()
         self.pause_started = None
         self.paused_ms = 0
@@ -89,6 +90,8 @@ class ExportQueue(QDialog):
         self.advance()
 
     def add(self, data, path, height):
+        if self.close_after_cancel is not None:
+            return self.w.error("Wait for the current export cancellation.")
         path = Path(path).absolute()
         if any(path.resolve() == item[1].resolve() for item in self.jobs()):
             return self.w.error("This destination is already queued.")
@@ -161,6 +164,22 @@ class ExportQueue(QDialog):
         self.timing.setText(text)
         self.timing.show()
 
+    def cancel_and_close(self, close):
+        if self.close_after_cancel is not None:
+            return
+        self.close_after_cancel = close
+        for row, *_ in self.waiting:
+            row.setText(2, "Cancelled")
+        self.waiting.clear()
+        self.interrupt()
+        self.advance()
+
+    def finish_close(self):
+        close = self.close_after_cancel
+        self.close_after_cancel = None
+        if close is not None:
+            close()
+
     def cancel(self):
         selected = self.tree.currentItem()
         if self.active and self.active[0] is selected:
@@ -199,6 +218,8 @@ class ExportQueue(QDialog):
         self.stop.setVisible(bool(self.active))
         self.open_queue.setVisible(bool(self.jobs()))
         self.open_queue.setText(f"Export queue ({len(self.jobs())})")
+        if self.close_after_cancel is not None and not self.jobs():
+            QTimer.singleShot(0, self, self.finish_close)
 
     def update_status(self):
         self.pause_current.setEnabled(bool(self.active and not self.cancelling))
