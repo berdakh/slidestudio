@@ -139,7 +139,7 @@ Use **Review → Quality check** before publishing. Listen at slide boundaries, 
 
 ![Review ribbon showing quality, system, and recovery commands](docs/screenshots/15-review-and-recovery.png)
 
-Use **Publish** to export MP4, SRT captions, PDF, PowerPoint, or still images. Render a short section first when checking audio and timing. Keep the editable project folder alongside the final deliverables.
+Use **Publish** to export MP4, SRT captions, PDF, PowerPoint, or still images. The MP4 save dialog opens in the current project folder with a suggested filename. Choose **One MP4 per slide** to create a named subfolder for the individual videos. Render a short section first when checking audio and timing. Keep the editable project folder alongside the final deliverables.
 
 ![Publish ribbon with video, subtitle, slide, and production actions](docs/screenshots/16-publish.png)
 

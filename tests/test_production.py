@@ -298,6 +298,78 @@ def test_production_button(w, monkeypatch, tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    "scope, name, count",
+    [
+        ("Entire lecture", "Signals.mp4", 3),
+        ("Current slide", "Signals - Slide 02.mp4", 1),
+        ("Range", "Signals - Slides 02-03.mp4", 2),
+        ("One MP4 per slide", "Signals - Slides", 3),
+    ],
+)
+def test_mp4_export_defaults_to_saved_project(w, monkeypatch, tmp_path, scope, name, count):
+    from PySide6.QtWidgets import QFileDialog
+
+    w.root = tmp_path / "Signals"
+    w.root.mkdir()
+    w.saved = True
+    w.slides.extend([slide(), slide()])
+    w.refresh()
+    w.select(1)
+    item_choices = iter([scope, "720"])
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: (next(item_choices), True))
+    slide_choices = iter([2, 3])
+    monkeypatch.setattr(QInputDialog, "getInt", lambda *args: (next(slide_choices), True))
+    received = []
+
+    def choose_file(parent, title, suggestion, filters):
+        assert Path(suggestion) == w.root / name
+        return suggestion, filters
+
+    def choose_parent(parent, title, folder):
+        assert Path(folder) == w.root
+        return folder
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose_file)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", choose_parent)
+    monkeypatch.setattr(ui, "background", lambda window, data, path, height: received.append(
+        (data["slides"], path, height)
+    ))
+    w.publish()
+    (slides, destination, height), = received
+    assert len(slides) == count and height == 720
+    assert destination == w.root / name
+    if scope == "One MP4 per slide":
+        assert destination.is_dir() and not list(destination.iterdir())
+
+
+def test_mp4_suggestion_skips_files_and_queued_destinations(w, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+    from slidestudio import recording_folders
+    from slidestudio.queue_ui import queue
+
+    monkeypatch.setattr(recording_folders, "project_directory", lambda settings: tmp_path)
+    w.data["title"] = "Signals: Lab 1"
+    existing = tmp_path / "Signals Lab 1.mp4"
+    existing.write_bytes(b"existing video")
+    exports = queue(w)
+    exports.pause.setChecked(True)
+    reserved = tmp_path / "Signals Lab 1 (2).mp4"
+    exports.add(w.data, reserved, 720)
+    suggested = []
+
+    def cancel(parent, title, path, filters):
+        suggested.append(Path(path))
+        return "", filters
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", cancel)
+    assert ui.target(w) is None
+    assert suggested == [tmp_path / "Signals Lab 1 (3).mp4"]
+    assert existing.read_bytes() == b"existing video"
+    assert sorted(tmp_path.glob("*.mp4")) == [existing]
+    exports.cancel()
+
+
 def test_chapter_search(w):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QLineEdit

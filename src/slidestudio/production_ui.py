@@ -1,6 +1,7 @@
 """Lecture production commands and nonblocking MP4 rendering."""
 
-from . import script_editor
+import re
+from itertools import count
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from PySide6.QtCore import QUrl
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 from . import (
+    script_editor,
     production as prod,
     publishing,
     lecture,
@@ -34,15 +36,46 @@ def background(w, data, path, height):
     queue(w).add(data, path, height)
 
 
-def target(w):
-    name = QFileDialog.getSaveFileName(w, "New lecture video", "", "Video (*.mp4)")[0]
-    if not name:
-        return
-    path = Path(name).with_suffix(".mp4")
-    if path.exists():
-        w.error("Choose a new filename.")
-        return
-    return path
+def available_destination(folder, stem, extension, reserved):
+    for number in count(1):
+        name = stem if number == 1 else f"{stem} ({number})"
+        path = folder / (name + extension)
+        if not path.exists() and not path.is_symlink() and path.resolve() not in reserved:
+            return path
+
+
+def target(w, *, suffix="", separate=False):
+    from .recording_folders import project_directory
+
+    exports = getattr(w, "exports", None)
+    reserved = {item[1].resolve() for item in exports.jobs()} if exports else set()
+    title = w.root.name if w.saved else w.data["title"]
+    clean_title = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", title)
+    stem = " ".join(clean_title.split()).strip(" .")[:80].rstrip(" .")
+    stem = (stem or "Lecture") + suffix
+    try:
+        folder = w.root if w.saved else project_directory(getattr(w, "workspace", None))
+        if separate:
+            parent = QFileDialog.getExistingDirectory(
+                w, "Choose where to create the slide videos folder", str(folder)
+            )
+            if not parent:
+                return None
+            destination = available_destination(Path(parent), stem + " - Slides", "", reserved)
+            destination.mkdir()
+            return destination
+
+        suggested = available_destination(folder, stem, ".mp4", reserved)
+        name = QFileDialog.getSaveFileName(w, "Export MP4", str(suggested), "Video (*.mp4)")[0]
+        if not name:
+            return None
+        path = Path(name).with_suffix(".mp4")
+        if path.exists() or path.is_symlink() or path.resolve() in reserved:
+            raise ValueError("Choose a new filename.")
+        return path
+    except (OSError, ValueError) as error:
+        w.error(error)
+        return None
 
 
 def render(
