@@ -162,14 +162,16 @@ def switch(w, i):
 
 
 def close(w, i):
-    if i < 0 or i >= len(w.documents):
+    if 0 <= i < len(w.documents):
+        close_project(w.documents[i])
+
+
+def close_project(target):
+    if not target.allow_close_export(lambda: close_project(target)):
         return
-    target = w.documents[i]
-    if not target.allow_close_export(notify=True):
-        return
-    if len(w.documents) == 1:
-        if w.can_close_document() and w.confirm():
-            show_empty_workspace(w)
+    if len(target.documents) == 1:
+        if target.can_close_document() and target.confirm():
+            show_empty_workspace(target)
         return
     target.close()
 
