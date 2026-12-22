@@ -275,6 +275,7 @@ class VoiceRanges:
         )
         self.menu.addAction("Clear selection", self.clear)
         self.menu.addSeparator()
+        self.close_gap = self.menu.addAction("Close gap before clip", self.close_gap_before_clip)
         self.move_up = self.menu.addAction("Move clip up", lambda: self.move_clip(-1))
         self.move_down = self.menu.addAction("Move clip down", lambda: self.move_clip(1))
         self.menu.aboutToShow.connect(self.prepare)
@@ -287,7 +288,7 @@ class VoiceRanges:
             shortcut.setContext(Qt.WidgetShortcut)
             shortcut.activated.connect(lambda op=operation: self.edit(op))
         w.tracks.setToolTip(
-            w.tracks.toolTip() + " Shift-drag a voice range. Right-click to edit."
+            w.tracks.toolTip() + " Drag the middle of an audio clip to move it with Range off. Shift-drag to select a range."
         )
 
     def export_current(self):
@@ -304,11 +305,42 @@ class VoiceRanges:
         self.split_range.setEnabled(bool(
             self.selected and self.selected[0] == self.w.index and obj and not obj["locked"]
         ))
+        self.close_gap.setEnabled(self.gap_target() is not None)
         self.move_up.setEnabled(self.clip_move_target(-1) is not None)
         self.move_down.setEnabled(self.clip_move_target(1) is not None)
         self.cut.setEnabled(bool(self.selected))
         self.delete.setEnabled(bool(self.selected))
         self.paste.setEnabled(bool(self.clipboard and self.clipboard[0] == self.w.root))
+
+    def gap_target(self):
+        w = self.w
+        clip = w.obj
+        if (
+            not clip or clip["kind"] != "Audio" or clip["locked"]
+            or clip.get("group") or w.index in self.rows
+        ):
+            return None
+        previous_end = max(
+            (other["start"] + other["length"] for other in w.layers
+             if other is not clip and other["kind"] == "Audio"
+             and other["start"] <= clip["start"]),
+            default=clip["start"],
+        )
+        return previous_end if previous_end < clip["start"] else None
+
+    def close_gap_before_clip(self):
+        target = self.gap_target()
+        if target is None:
+            return
+        w = self.w
+        w.stop()
+        w.before()
+        w.obj["start"] = target
+        w.redraw()
+        w.seek(target)
+        w.lanes.magnify(1)
+        w.backup()
+        w.statusBar().showMessage("Audio gap closed. Ctrl+Z restores the clip’s position.", 5000)
 
     def clip_move_target(self, direction):
         w = self.w
@@ -512,7 +544,7 @@ class VoiceRanges:
         menu.addActions([
             self.enter_time, self.zoom_selection, self.split_range, self.cut, self.delete, self.paste,
         ])
-        menu.addActions([self.move_up, self.move_down])
+        menu.addActions([self.close_gap, self.move_up, self.move_down])
         menu.addSeparator()
         for i in targets:
             o = w.layers[i]

@@ -527,3 +527,48 @@ def test_split_preview_starts_at_source_offset(qtbot, tmp_path, tone, monkeypatc
         assert positions[0] >= 400
     finally:
         w.stop()
+
+
+def test_close_gap_before_audio_clip(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    w = Studio()
+    w.confirm = lambda: True
+    qtbot.addWidget(w)
+    w.show()
+    w.s["frames"] = 9000
+    w.layers[:] = [
+        dict(layer("Audio", "Second"), start=5200, length=400, offset=210),
+        dict(layer("Audio", "First"), start=4400, length=600, offset=40, locked=True),
+        dict(layer("Text", "Slide title"), start=5010),
+        dict(layer("Audio", "Later"), start=5700, length=300),
+        dict(layer("Audio", "Earlier"), start=4300, length=800),
+    ]
+    w.redraw()
+    w.tracks.setCurrentRow(0)
+    w.seek(5200)
+    w.lanes.set_zoom(1024)
+    ranges = w.voice_ranges
+    menu = ranges.track_menu(0, 5200)
+    action = next(action for action in menu.actions() if action.text() == "Close gap before clip")
+    assert action.isEnabled()
+    action.trigger()
+
+    assert [(clip["start"], clip["length"], clip["offset"]) for clip in w.layers] == [
+        (5100, 400, 210), (4400, 600, 40), (5010, 300, 0), (5700, 300, 0),
+        (4300, 800, 0),
+    ]
+    assert w.s["frames"] == 9000 and w.t == 5100 and w.index == 0
+    assert w.lanes.scroll.value() <= 5100 < w.lanes.scroll.value() + w.lanes.span()
+    ranges.prepare()
+    assert not action.isEnabled()
+    w.history(False)
+    assert w.layers[0]["start"] == 5200
+
+    w.tracks.setCurrentRow(0)
+    w.layers[0]["locked"] = True
+    ranges.prepare()
+    assert not action.isEnabled()
+    w.layers[0]["locked"] = False
+    w.layers[4]["length"] = 1000
+    ranges.prepare()
+    assert not action.isEnabled()
