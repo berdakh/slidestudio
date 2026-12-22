@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 from pathlib import Path
-from PySide6.QtCore import Slot
+from PySide6.QtCore import QElapsedTimer, QTimer, Slot
 from PySide6.QtWidgets import (
     QDialog,
     QTreeWidget,
@@ -14,6 +14,13 @@ from PySide6.QtWidgets import (
     QLabel,
 )
 from .export import Job
+from .platform_support import LINUX
+
+
+def duration_text(seconds):
+    minutes, seconds = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
 
 
 def queue(w):
@@ -28,17 +35,30 @@ class ExportQueue(QDialog):
         self.w = w
         self.waiting = []
         self.active = None
+        self.clock = QElapsedTimer()
+        self.pause_started = None
+        self.paused_ms = 0
+        self.samples = None
+        self.frame_count = 0
+        self.phase = ""
+        self.cancelling = False
         self.setWindowTitle("Export queue")
         self.resize(710, 360)
         layout = QVBoxLayout(self)
         self.summary = QLabel()
         layout.addWidget(self.summary)
+        self.timing = QLabel()
+        layout.addWidget(self.timing)
+        self.timer = QTimer(self)
+        self.timer.setInterval(1000)
+        self.timer.timeout.connect(self.update_timing)
         self.tree = QTreeWidget()
         self.tree.setAccessibleName("Export jobs")
-        self.tree.setHeaderLabels(["Destination", "Resolution", "Status"])
+        self.tree.setHeaderLabels(["Destination", "Resolution", "Status", "Elapsed"])
         self.tree.setRootIsDecorated(False)
         self.tree.setColumnWidth(0, 280)
-        self.tree.setColumnWidth(1, 120)
+        self.tree.setColumnWidth(1, 100)
+        self.tree.setColumnWidth(2, 205)
         layout.addWidget(self.tree)
         controls = QHBoxLayout()
         layout.addLayout(controls)
@@ -46,6 +66,10 @@ class ExportQueue(QDialog):
         self.pause.setCheckable(True)
         self.pause.toggled.connect(self.advance)
         controls.addWidget(self.pause)
+        self.pause_current = QPushButton("Pause export")
+        self.pause_current.clicked.connect(self.toggle_active)
+        self.pause_current.setVisible(LINUX)
+        controls.addWidget(self.pause_current)
         for label, fn in [
             ("Cancel selected", self.cancel),
             ("Clear finished", self.clear),
@@ -95,8 +119,47 @@ class ExportQueue(QDialog):
                 self.tree.takeTopLevelItem(i)
 
     def interrupt(self):
-        if self.active:
+        if self.active and not self.cancelling:
+            self.cancelling = True
             self.w.job.requestInterruption()
+            self.update_status()
+            self.update_timing()
+
+    def toggle_active(self):
+        if not self.active or self.cancelling:
+            return
+        if not self.w.job.set_paused(self.pause_started is None):
+            return
+        now = self.clock.elapsed()
+        if self.pause_started is None:
+            self.pause_started = now
+        else:
+            self.paused_ms += now - self.pause_started
+            self.pause_started = None
+        self.update_status()
+        self.update_timing()
+
+    def active_ms(self):
+        end = self.clock.elapsed() if self.pause_started is None else self.pause_started
+        return end - self.paused_ms
+
+    @Slot()
+    def update_timing(self):
+        if not self.active:
+            self.timing.hide()
+            return
+        elapsed = self.active_ms() / 1000
+        text = f"Elapsed {duration_text(elapsed)}"
+        if self.samples and self.pause_started is None and not self.cancelling:
+            (first_ms, first_frame), (last_ms, last_frame) = self.samples
+            delta_ms = last_ms - first_ms
+            remaining_frames = self.bar.maximum() - last_frame
+            if delta_ms >= 1000 and last_frame > first_frame and remaining_frames > 1:
+                seconds = remaining_frames * delta_ms / (1000 * (last_frame - first_frame))
+                text += f"   •   About {duration_text(max(1, round(seconds)))} remaining"
+        self.active[0].setText(3, duration_text(elapsed))
+        self.timing.setText(text)
+        self.timing.show()
 
     def cancel(self):
         selected = self.tree.currentItem()
@@ -115,41 +178,69 @@ class ExportQueue(QDialog):
         if not paused and not self.active and self.waiting:
             self.active = self.waiting.pop(0)
             row, path, data, root, height, mode = self.active
-            row.setText(2, "Preparing")
+            self.clock.start()
+            self.pause_started = None
+            self.paused_ms = 0
+            self.samples = None
+            self.frame_count = 0
+            self.phase = "Preparing"
+            self.cancelling = False
+            self.timer.start()
             self.bar.setRange(0, sum(s["frames"] for s in data["slides"]))
             self.bar.setValue(0)
-            self.bar.setFormat("Preparing  %p%")
             job = self.w.job = Job(data, root, path, height, mode=mode)
             job.progress.connect(self.progress)
             job.status.connect(self.status)
             job.finished.connect(self.done)
             job.start()
-        self.summary.setText(
-            f"{'Paused after current' if paused else 'Rendering' if self.active else 'Ready'}    •    {len(self.waiting)} waiting"
-        )
+        self.update_status()
+        self.update_timing()
         self.bar.setVisible(bool(self.active))
         self.stop.setVisible(bool(self.active))
         self.open_queue.setVisible(bool(self.jobs()))
         self.open_queue.setText(f"Export queue ({len(self.jobs())})")
 
+    def update_status(self):
+        self.pause_current.setEnabled(bool(self.active and not self.cancelling))
+        self.pause_current.setText("Resume export" if self.pause_started is not None else "Pause export")
+        if self.active:
+            if self.cancelling:
+                state = "Cancelling"
+            elif self.pause_started is not None:
+                state = "Export paused"
+            else:
+                state = self.phase
+            self.bar.setFormat(state + "  %p%")
+            self.active[0].setText(2, self.bar.text())
+        else:
+            state = "Queue paused" if self.pause.isChecked() else "Ready"
+        self.summary.setText(f"{state}    •    {len(self.waiting)} waiting")
+
     @Slot(str)
     def status(self, text):
-        self.bar.setFormat(text + "  %p%")
-        self.active[0].setText(2, text)
+        self.phase = text
+        self.update_status()
 
     @Slot(int)
     def progress(self, value):
-        if (
-            value * 100 // self.bar.maximum()
-            != self.bar.value() * 100 // self.bar.maximum()
-        ):
+        if value < self.frame_count:
+            self.samples = None
+        if value > 0 and (not self.samples or value > self.frame_count):
+            sample = (self.active_ms(), value)
+            self.samples = (self.samples[0] if self.samples else sample, sample)
+        self.frame_count = value
+        maximum = max(1, self.bar.maximum())
+        if value * 100 // maximum != self.bar.value() * 100 // maximum:
             self.bar.setValue(value)
-            self.active[0].setText(2, self.bar.text())
+            self.update_status()
 
     @Slot()
     def done(self):
         job = self.w.job
         row, path, *_ = self.active
+        self.timer.stop()
+        row.setText(3, duration_text(self.active_ms() / 1000))
+        self.pause_started = None
         row.setText(2, job.error or "Completed")
         row.setToolTip(2, job.error or str(path))
         self.w.statusBar().showMessage(job.error or "Exported " + str(path))

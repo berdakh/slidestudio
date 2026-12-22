@@ -1,8 +1,11 @@
 import subprocess, tempfile, os
+import signal
+from contextlib import contextmanager
+from threading import Condition
 from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QPainter, QImage
-from .platform_support import media_tool
+from .platform_support import LINUX, media_tool
 from .media import Decoder, probe, audible
 from .render import paint
 from .publishing import metadata
@@ -10,6 +13,62 @@ from . import acceleration as accel
 from math import gcd
 from .editing import mix_fades, allowed
 from .persistence import check_assets
+
+
+class ExportControl:
+    """Pause the render thread at checkpoints and suspend its active encoder."""
+
+    def __init__(self):
+        self.condition = Condition()
+        self.process = None
+        self.paused = False
+        self.cancelled = False
+
+    def __call__(self):
+        with self.condition:
+            self.condition.wait_for(lambda: not self.paused or self.cancelled)
+            return self.cancelled
+
+    def set_paused(self, paused):
+        with self.condition:
+            if self.cancelled or not LINUX:
+                return False
+            if self.paused != paused:
+                self.paused = paused
+                if self.process is not None:
+                    self.process.send_signal(signal.SIGSTOP if paused else signal.SIGCONT)
+                self.condition.notify_all()
+            return True
+
+    def cancel(self):
+        with self.condition:
+            if self.paused and self.process is not None:
+                self.process.send_signal(signal.SIGCONT)
+            self.cancelled = True
+            self.paused = False
+            self.condition.notify_all()
+
+    @contextmanager
+    def watch(self, process):
+        with self.condition:
+            self.process = process
+            if self.paused:
+                process.send_signal(signal.SIGSTOP)
+        try:
+            yield process
+        finally:
+            with self.condition:
+                self.process = None
+
+
+@contextmanager
+def encoder_process(args, control, **kwargs):
+    with subprocess.Popen(args, **kwargs) as process:
+        if isinstance(control, ExportControl):
+            with control.watch(process):
+                yield process
+        else:
+            yield process
 
 
 def still(s):
@@ -151,8 +210,10 @@ def _encode(data, root, out, height, progress, cancel, status, key, node):
         decoder.strict = True
         frame = QImage(width, height, QImage.Format_RGBA8888)
         count = 0
-        with tempfile.TemporaryFile() as log:
-            p = subprocess.Popen(args, stdin=subprocess.PIPE, stderr=log)
+        with (
+            tempfile.TemporaryFile() as log,
+            encoder_process(args, cancel, stdin=subprocess.PIPE, stderr=log) as p,
+        ):
             try:
                 for s in data["slides"]:
                     dynamic = not still(s)
@@ -169,7 +230,11 @@ def _encode(data, root, out, height, progress, cancel, status, key, node):
                         p.stdin.write(frame.constBits())
                         count += stride
                         if count % 5 == 0:
-                            progress(count)
+                            progress(min(count, total - 1))
+                if cancel():
+                    raise RuntimeError("Cancelled")
+                progress(total - 1)
+                status("Finalizing MP4")
                 p.stdin.close()
                 while p.poll() is None:
                     if cancel():
@@ -201,6 +266,7 @@ def _encode(data, root, out, height, progress, cancel, status, key, node):
         if cancel():
             raise RuntimeError("Cancelled")
         os.link(tmp, out)
+        progress(total)
 
 
 def separate(
@@ -232,6 +298,8 @@ def separate(
             )
             base += s["frames"]
             paths.append(path)
+        if cancel():
+            raise RuntimeError("Cancelled")
         for path in paths:
             os.link(path, out / path.name)
 
@@ -245,6 +313,14 @@ class Job(QThread):
         super().__init__()
         self.args = args
         self.error = ""
+        self.control = ExportControl()
+
+    def set_paused(self, paused):
+        return self.control.set_paused(paused)
+
+    def requestInterruption(self):
+        super().requestInterruption()
+        self.control.cancel()
 
     def run(self):
         try:
@@ -259,7 +335,7 @@ class Job(QThread):
             fn(
                 *self.args,
                 self.progress.emit,
-                self.isInterruptionRequested,
+                self.control,
                 self.mode,
                 self.status.emit,
             )
@@ -328,7 +404,7 @@ def premix(data, root, path, cancel, status=lambda msg: None):
             ]
             with (
                 tempfile.TemporaryFile() as log,
-                subprocess.Popen(args, stdout=pcm, stderr=log) as proc,
+                encoder_process(args, cancel, stdout=pcm, stderr=log) as proc,
             ):
                 while proc.poll() is None:
                     if cancel():

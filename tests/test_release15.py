@@ -1,8 +1,11 @@
 import json
+
+import pytest
 from PySide6.QtCore import Qt
 from slidestudio.studio import Studio
 from slidestudio import persistence as db
 from slidestudio.domain import project
+from slidestudio.platform_support import LINUX
 from slidestudio.queue_ui import queue
 
 
@@ -97,3 +100,96 @@ def test_delayed_capture_start(monkeypatch, tmp_path):
     session.start("Screen", [])
     session.start("Camera", [])
     assert [job[3] for job in session.jobs] == [0, 3]
+
+
+@pytest.mark.skipif(not LINUX, reason="Active encoder pause uses Linux process signals")
+def test_export_pause_resume_timing_and_close_notice(qtbot, tmp_path, monkeypatch):
+    import sys
+    from pathlib import Path
+    from threading import Event
+
+    from PySide6.QtGui import QCloseEvent
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from slidestudio import export
+
+    w = Studio()
+    qtbot.addWidget(w)
+    w.show()
+    q = queue(w)
+    child_started = Event()
+    allow_encoder_to_finish = tmp_path / "continue"
+    notices = []
+
+    def fake_export(data, root, path, height, progress, control, mode, status):
+        status("CPU")
+        # A live child process gives the pause test the same signal path as FFmpeg.
+        script = (
+            "from pathlib import Path; from time import sleep; from sys import argv\n"
+            "while not Path(argv[1]).exists(): sleep(0.01)"
+        )
+        with export.encoder_process([sys.executable, "-c", script, str(allow_encoder_to_finish)], control) as child:
+            try:
+                progress(30)
+                child_started.set()
+                while child.poll() is None:
+                    if control():
+                        raise RuntimeError("Cancelled")
+                    try:
+                        child.wait(timeout=0.05)
+                    except export.subprocess.TimeoutExpired:
+                        pass
+                if control():
+                    raise RuntimeError("Cancelled")
+                progress(90)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+
+    def notice(parent, title, message):
+        notices.append((title, message))
+        return QMessageBox.Ok
+
+    monkeypatch.setattr(export, "export", fake_export)
+    monkeypatch.setattr(QMessageBox, "information", notice)
+    q.add(w.data, tmp_path / "audio.mp4", 360)
+    qtbot.waitUntil(child_started.is_set, timeout=5000)
+    qtbot.waitUntil(lambda: q.bar.value() == 30)
+    try:
+        q.samples = ((1000, 30), (4000, 90))
+        q.update_timing()
+        assert "About 00:10 remaining" in q.timing.text()
+        q.pause_current.click()
+        assert q.pause_current.text() == "Resume export"
+        assert q.pause_started is not None
+        assert "Export paused" in q.bar.text()
+        assert "remaining" not in q.timing.text()
+
+        close = QCloseEvent()
+        QApplication.sendEvent(w.windowHandle(), close)
+        assert not close.isAccepted() and q.isVisible()
+        assert notices and "paused" in notices[0][1]
+
+        child = w.job.control.process
+        def child_paused():
+            return any(
+                line.startswith("State:") and "(stopped)" in line
+                for line in (Path("/proc") / str(child.pid) / "status").read_text().splitlines()
+            )
+        qtbot.waitUntil(child_paused)
+        q.pause_current.click()
+        assert q.pause_current.text() == "Pause export"
+        qtbot.waitUntil(lambda: not child_paused())
+
+        q.pause_current.click()
+        qtbot.waitUntil(child_paused)
+        q.interrupt()
+        allow_encoder_to_finish.touch()
+        qtbot.waitUntil(lambda: not q.jobs(), timeout=5000)
+        assert q.tree.topLevelItem(0).text(2) == "Cancelled"
+        assert child.poll() is not None and not q.timer.isActive()
+    finally:
+        if q.jobs():
+            q.interrupt()
+            allow_encoder_to_finish.touch()
+            qtbot.waitUntil(lambda: not q.jobs(), timeout=5000)

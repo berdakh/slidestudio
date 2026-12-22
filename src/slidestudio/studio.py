@@ -429,22 +429,40 @@ class Studio(Editor):
             self.narrator.select_project_voice(d)
         super().reset(d, root, saved)
 
+    def allow_close_export(self, notify=False):
+        exports = getattr(self, "exports", None)
+        if not getattr(self, "job", None) and not (exports and exports.waiting):
+            return True
+        if exports and exports.pause_started is not None:
+            message = "An MP4 export is paused. Resume it or cancel it before closing."
+        elif getattr(self, "job", None):
+            message = "An MP4 export is running. Wait for it to finish or cancel it before closing."
+        else:
+            message = "MP4 exports are waiting. Resume the queue or cancel them before closing."
+        self.statusBar().showMessage(message)
+        if notify:
+            QMessageBox.information(self, "MP4 export in progress", message)
+            if exports:
+                exports.show()
+                exports.raise_()
+        return False
+
     def can_close_document(self):
+        if not self.allow_close_export():
+            return False
         if hasattr(self, "voice_ranges") and self.voice_ranges.mic.session:
             self.voice_ranges.mic.stop(False)
             return False
         editor = getattr(self.canvas, "editor", None)
         if editor is not None:
             editor.finish()
-        if getattr(self, "job", None) or (
-            hasattr(self, "exports") and self.exports.waiting
-        ):
-            self.statusBar().showMessage("Finish or cancel export before closing")
-            return False
         self.stop()
         return True
 
     def closeEvent(self, e):
+        if not self.allow_close_export(notify=e.spontaneous()):
+            e.ignore()
+            return
         if e.spontaneous() and len(self.documents) == 1 and not self.dirty:
             choice = QMessageBox.question(
                 self,
