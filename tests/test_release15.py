@@ -244,6 +244,12 @@ def test_cancel_export_and_close(qtbot, tmp_path, monkeypatch, close_tab):
             documents.close(w, 0)
         else:
             qtbot.waitUntil(lambda: started == ["first.mp4"])
+            q.show()
+            close_queue = QCloseEvent()
+            QApplication.sendEvent(q.windowHandle(), close_queue)
+            assert close_queue.isAccepted() and not q.isVisible()
+            assert q.active is not None and not cancelled.is_set()
+
             close = QCloseEvent()
             QApplication.sendEvent(w.windowHandle(), close)
             assert not close.isAccepted()

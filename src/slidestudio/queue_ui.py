@@ -210,7 +210,7 @@ class ExportQueue(QDialog):
             job = self.w.job = Job(data, root, path, height, mode=mode)
             job.progress.connect(self.progress)
             job.status.connect(self.status)
-            job.finished.connect(self.done)
+            job.finished.connect(self.job_finished)
             job.start()
         self.update_status()
         self.update_timing()
@@ -256,7 +256,7 @@ class ExportQueue(QDialog):
             self.update_status()
 
     @Slot()
-    def done(self):
+    def job_finished(self):
         job = self.w.job
         row, path, *_ = self.active
         self.timer.stop()
