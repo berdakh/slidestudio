@@ -83,7 +83,10 @@ def sentence_plan(text, settings):
     for line, pause in blocks(text, natural.resolve(settings)):
         marker = POINT.match(line)
         prefix = marker[0] if marker else ""
-        pieces = re.split(r"(?<=[.!?。！？])\s+(?!\[pause\s)", line[len(prefix) :])
+        pieces = re.split(
+            r"(?<=[.!?。！？])\s+(?!\[(?:pause\s|think\]|ask\]))|(?<=\[think\])\s+|(?<=\[ask\])\s+",
+            line[len(prefix) :],
+        )
         for i, piece in enumerate(pieces):
             if piece.strip():
                 result.append(
@@ -129,7 +132,7 @@ def regions(slide):
         ):
             continue
         if o.get("regions"):
-            for label, x, y in o["regions"]:
+            for label, x, y, *_ in o["regions"]:
                 result.append(
                     [
                         label,
@@ -193,8 +196,9 @@ def matching(lines, labels):
         v = (result * mask[:, :, None]).sum(axis=1)
         vectors.append(v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9))
     matrix = np.concatenate(vectors)
-    scores = matrix[: len(lines)] @ matrix[len(lines) :].T
-    return [int(np.argmax(row)) if max(row) > 0.18 else -1 for row in scores]
+    from .pointer import refine
+
+    return refine(matrix[: len(lines)] @ matrix[len(lines) :].T, lines, labels)
 
 
 def question_index(script, settings, voice):
@@ -210,7 +214,8 @@ def question_index(script, settings, voice):
 
 def produce(folder, pages, voice, speech, focus=True, **options):
     from .ai import narrate
-    from . import natural
+    from . import expression, natural
+    from .speech import plain, split_mark
 
     results = []
     missing = [page for page in pages if not page["script"].strip()]
@@ -234,7 +239,11 @@ def produce(folder, pages, voice, speech, focus=True, **options):
         if not lines:
             raise ValueError("Missing script")
         anchors = page["anchors"]
-        picks = matching(lines, [a[0] for a in anchors]) if focus else []
+        picks = matching([plain(x) for x in lines], [a[0] for a in anchors]) if focus else []
+        if focus and page.get("targets") and anchors:
+            from .pointer import recall
+
+            picks = recall(page["targets"], lines, anchors, picks)
         timings = []
         old = page.get("old")
         # A sentence retake must not rewrite the opening based on new keywords.
@@ -269,6 +278,7 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     speed=speech.get("speed", 1),
                     terms=speech.get("terms", ""),
                     **natural.setting(speech.get("pacing")),
+                    **expression.setting(speech.get("expression")),
                 )
                 with wave.open(str(tmp), "rb") as source:
                     f.writeframes(source.readframes(source.getnframes()))
@@ -278,6 +288,7 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     pause = 0  # the question's own silence is enough
                 if pause and not (i == 0 and reuse_intro):
                     f.writeframes(bytes(2 * round(24000 * pause)))
+                line, silence = split_mark(line, speech)
                 start = f.getnframes()
                 if old and i != page["retake"]:
                     a, b = old["times"][i]
@@ -307,6 +318,9 @@ def produce(folder, pages, voice, speech, focus=True, **options):
                     with wave.open(str(tmp), "rb") as source:
                         f.writeframes(source.readframes(source.getnframes()))
                 timings.append([start, f.getnframes()])
+                # Outside the sentence's own time, so captions stay in step with the words.
+                if silence:
+                    f.writeframes(bytes(2 * round(24000 * silence)))
         results.append(
             dict(
                 script=script,
@@ -320,7 +334,8 @@ def produce(folder, pages, voice, speech, focus=True, **options):
 
 
 def decorate(s, clip, result, captions=True, reveal=True):
-    from .ink import annotation
+    from . import pointer
+    from .speech import plain
 
     lines = sentences(result["script"])
     times = result["times"]
@@ -348,6 +363,7 @@ def decorate(s, clip, result, captions=True, reveal=True):
         times=times,
         produced=True,
         focus=bool(picks),
+        picks=picks,
         subtitled=captions,
         revealed=reveal,
     )
@@ -360,7 +376,7 @@ def decorate(s, clip, result, captions=True, reveal=True):
         if a >= b:
             continue
         if captions:
-            clean = re.sub(r"\[pause\s+[\d.]+\]", "", line).replace("**", "")
+            clean = plain(line)
             chunks = textwrap.wrap(clean, 60)
             for j, chunk in enumerate(chunks):
                 start = a + (b - a) * j // len(chunks)
@@ -381,20 +397,8 @@ def decorate(s, clip, result, captions=True, reveal=True):
                             color="#ffffff",
                         )
                     )
-        if i >= 0 and picks and picks[i] >= 0:
-            label, _, _, x, y = anchors[picks[i]]
-            dot = annotation(
-                "Laser", a, max(18, min(x - 22, 1900)), max(18, min(y, 1060))
-            )
-            s["layers"].append(
-                dict(
-                    dot,
-                    text="Focus • " + label[:42],
-                    length=b - a,
-                    auto=True,
-                    fade_in=min(4, (b - a) // 2),
-                )
-            )
+    if picks:
+        pointer.place(s, clip, times, picks, anchors)
     if reveal:
         rows = [
             (k, r)

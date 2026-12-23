@@ -38,8 +38,6 @@ def slide():
 
 
 def project():
-    from .delivery import DEFAULT
-
     s = slide()
     s["layers"] = [layer()]
     return dict(
@@ -50,13 +48,16 @@ def project():
         assets={},
         narrator_voice=NEW_PROJECT_VOICE,
         speech=dict(
-            speed=0.80,
-            pacing="Natural, calm",
-            teaching=DEFAULT,
+            speed=1.0,
+            pacing="Natural",
+            expression="Livelier",
+            teaching="Professional",
             frequency="Sparse",
-            slide_pause=1.50,
-            paragraph_pause=0.80,
-            point_pause=0.60,
+            slide_pause=2.0,
+            paragraph_pause=1.2,
+            point_pause=0.7,
+            key_pause=2.0,
+            ask_pause=3.0,
         ),
     )
 

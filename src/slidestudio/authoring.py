@@ -23,10 +23,21 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
     QStackedWidget,
 )
-from . import natural, teaching_narration
+from . import expression, natural, teaching_narration
 from .assistant_ui import run
 from .render import paint
 from .speech import glossary
+
+
+HEIGHTS = ["720", "1080", "2160"]
+
+
+def export_height(w, value=None):
+    """The MP4 height used last time, 720 at first. Pass a value to remember it."""
+    if value is not None:
+        w.workspace.setValue("export/height", str(value))
+    saved = str(w.workspace.value("export/height", "720"))
+    return saved if saved in HEIGHTS else "720"
 
 
 def choice(items):
@@ -314,6 +325,8 @@ def pause_controls(settings):
         ("Between slides", "slide_pause"),
         ("Between paragraphs", "paragraph_pause"),
         ("Between points", "point_pause"),
+        ("At [think]", "key_pause"),
+        ("At [ask]", "ask_pause"),
     ]:
         field = QDoubleSpinBox()
         field.setRange(0, 10)
@@ -430,6 +443,17 @@ def narration_style(current):
     return box
 
 
+def pitch(current):
+    box = choice([expression.STANDARD, expression.LIVELIER])
+    box.setCurrentText(current.get("expression", expression.STANDARD))
+    box.setAccessibleName("Pitch")
+    box.setToolTip(
+        "Livelier widens the rise and fall of the voice so long lectures sound less monotonous. The timing stays the same."
+        + ("" if expression.available() else " Reinstall Kokoro in Models to add it.")
+    )
+    return box
+
+
 def reading_pace(current, fields):
     """The Reading pace list. A natural pace sets the rate and these pauses itself, so their fields rest."""
     box = choice([natural.MANUAL, *natural.PACES])
@@ -467,13 +491,15 @@ def settings(w):
     pauses = pause_controls(current)
     pace = reading_pace(current, [speed, pauses["paragraph_pause"], pauses["point_pause"]])
     f.addRow("Reading pace", pace)
+    lively = pitch(current)
+    f.addRow("Pitch", lively)
     f.addRow("Speaking rate", speed)
     for field in pauses.values():
         f.addRow(field.accessibleName(), field)
     f.addRow("Pronunciations", terms)
     f.addRow(
         QLabel(
-            "Use one term = pronunciation per line. Case matters.\nInsert [pause 0.8] in a script for 0.8 seconds of silence.\nRegenerate narration to hear changes."
+            "Use one term = pronunciation per line. Case matters.\nInsert [pause 0.8] in a script for 0.8 seconds of silence.\nType [think] after a key idea and [ask] after a question to the class.\nRegenerate narration to hear changes."
         )
     )
     f.addRow(buttons(d, "Save voice settings"))
@@ -492,6 +518,7 @@ def settings(w):
             frequency=frequency.currentText(),
             **{key: b.value() for key, b in pauses.items()},
             **natural.setting(pace.currentText()),
+            **expression.setting(lively.currentText()),
         )
         w.refresh()
         break

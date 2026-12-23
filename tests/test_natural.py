@@ -38,7 +38,7 @@ def silences(path):
 
 
 def test_manual_is_unchanged(tmp_path, voice):
-    prefs = domain.project()["speech"]
+    prefs = dict(CALM)
     assert prefs.pop("pacing") == "Natural, calm" and natural.setting(natural.MANUAL) == {}
     tools.process("batch", tmp_path, voice="af_heart", speech=dict(prefs, teaching="Professional"), scripts=[SCRIPT])
     assert {speed for _text, speed in voice} == {0.8} and len(voice) == 3
@@ -118,7 +118,7 @@ def test_choice_in_both_dialogs(qtbot, monkeypatch, tmp_path):
     w = Studio()
     qtbot.addWidget(w)
     w.confirm = lambda: True
-    assert w.data["speech"].pop("pacing") == "Natural, calm"
+    assert w.data["speech"].pop("pacing") == "Natural"
     before = dict(w.data["speech"])
     d = ai_studio.StudioDialog(w)
     qtbot.addWidget(d)
@@ -130,7 +130,7 @@ def test_choice_in_both_dialogs(qtbot, monkeypatch, tmp_path):
     assert not d.speed.isEnabled() and not d.pauses["paragraph_pause"].isEnabled()
     assert d.pauses["slide_pause"].isEnabled()
     d.apply()
-    assert w.data["speech"]["pacing"] == "Natural" and w.data["speech"]["speed"] == 0.80
+    assert w.data["speech"]["pacing"] == "Natural" and w.data["speech"]["speed"] == 1.0
     w.s["notes"] = "one two three " * 31
     w.narrator.update_stats()
     assert "~36s" in w.narrator.stats.text()

@@ -78,13 +78,15 @@ def narrate(
     text, voice, path, speed=1.0, terms="", index=0, overrides=None, reference=None,
     **pauses,
 ):
-    from .speech import parts, academic, paced
+    from .speech import parts, academic, paced, expand
     from . import speakable
 
     from .delivery import opening
 
-    from . import natural, pocket_voice
+    from . import expression, natural, pocket_voice
 
+    lively = expression.active(pauses) and not reference
+    text = expand(text, pauses)
     human = natural.active(pauses)
     intro = opening(text, pauses, voice, index, overrides)
     if human:
@@ -147,6 +149,8 @@ def narrate(
                     if j % 2:
                         audio = audio * 1.18
                     f.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
+    if lively:
+        expression.liven(path)
 
 
 @lru_cache(maxsize=1)

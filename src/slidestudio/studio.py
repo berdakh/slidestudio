@@ -521,11 +521,19 @@ class Studio(Editor):
             b, ok = QInputDialog.getInt(self, "Export", "Last slide", b, a, b)
             if not ok:
                 return
+        from . import authoring
+
         height, ok = QInputDialog.getItem(
-            self, "Export", "Resolution", ["1080", "720", "2160"], 0, False
+            self,
+            "Export",
+            "Resolution",
+            authoring.HEIGHTS,
+            authoring.HEIGHTS.index(authoring.export_height(self)),
+            False,
         )
         if not ok:
             return
+        authoring.export_height(self, height)
         d = dict(self.data, slides=self.slides[a - 1 : b])
         if choice == "Entire lecture":
             d["slides"] = [s for s in d["slides"] if not s.get("omit")]

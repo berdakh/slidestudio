@@ -53,7 +53,7 @@ PAGES = {
     ],
     "Narrate": [
         ("Script", "Script|Draft scripts|Read equation|Restore script"),
-        ("Voice", "Voice Studio|Voice settings|Preview voice|Narrate|Retake sentence"),
+        ("Voice", "Voice Studio|Voice settings|Preview voice|Narrate|Retake sentence|Pointer targets"),
         ("Batch", "Narrate all slides with scripts…|Produce lecture"),
         ("Captions", "Whisper captions for selected clip"),
     ],

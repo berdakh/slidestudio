@@ -50,7 +50,9 @@ def test_modes(tmp_path, monkeypatch, style):
 
 def test_context_frequency_and_legacy(tmp_path):
     prefs = domain.project()["speech"]
-    assert prefs["teaching"] == "University Professor"
+    assert prefs["teaching"] == "Professional"
+    assert not delivery.opening(SOURCE, prefs, "af_sky")
+    prefs["teaching"] = delivery.DEFAULT
     assert not delivery.opening(SOURCE, {}, "af_sky")
     assert not delivery.opening(SOURCE, prefs, "ef_dora")
     assert not delivery.opening(SOURCE, dict(prefs, frequency="Off"), "af_sky")
@@ -90,14 +92,17 @@ def test_custom_opening(qtbot, monkeypatch, tmp_path):
     qtbot.addWidget(d)
     assert w.narrator.voice.currentText().endswith("am_echo")
     assert d.voice.currentText().endswith("am_echo")
-    assert d.pace.currentText() == "Natural, calm"
-    assert d.speed.value() == 0.80
-    assert d.teaching.currentText() == delivery.DEFAULT
+    assert d.pace.currentText() == "Natural"
+    assert d.expression.currentText() == "Livelier"
+    assert d.speed.value() == 1.0
+    assert d.teaching.currentText() == "Professional"
     assert d.frequency.currentText() == "Sparse"
     assert {key: field.value() for key, field in d.pauses.items()} == {
-        "slide_pause": 1.50,
-        "paragraph_pause": 0.80,
-        "point_pause": 0.60,
+        "slide_pause": 2.0,
+        "paragraph_pause": 1.2,
+        "point_pause": 0.7,
+        "key_pause": 2.0,
+        "ask_pause": 3.0,
     }
     d.teaching.setCurrentText("Interactive Tutor")
     d.frequency.setCurrentText("Every slide")
@@ -214,5 +219,5 @@ def test_review_local_suggestion(tmp_path, qtbot, monkeypatch):
     )
     production_ui.preview(w, "af_sky")
     assert (
-        requests[-1]["text"] == SOURCE and requests[-1]["teaching"] == delivery.DEFAULT
+        requests[-1]["text"] == SOURCE and requests[-1]["teaching"] == "Professional"
     )

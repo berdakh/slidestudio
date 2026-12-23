@@ -23,6 +23,7 @@ AI_PACKAGES = (
     "tokenizers==0.23.3",
     "numpy==2.5.5",
     "ctranslate2==4.9.2",
+    "pyworld-prebuilt==0.3.6.post1",
 )
 GROUPS = {
     "MODNet": (

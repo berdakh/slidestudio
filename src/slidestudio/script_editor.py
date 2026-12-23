@@ -66,7 +66,7 @@ def edit(w, title, prompt, initial):
     box.textChanged.connect(refresh)
     if title == "Speaker notes" or title.startswith("Narration •"):
         tip = QLabel(
-            "Start each point on a new line. Type [pause 1.2] for a 1.2 second pause. Regenerate narration after editing."
+            "Start each point on a new line. Type [pause 1.2] for a 1.2 second pause, [think] after a key idea, or [ask] after a question to the class. Regenerate narration after editing."
         )
         tip.setWordWrap(True)
         layout.addWidget(tip)

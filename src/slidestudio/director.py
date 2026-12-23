@@ -17,7 +17,7 @@ def camera(s, t):
         if o.get("zoom") and o.get("points") and not o["hidden"]:
             k = t - o["start"]
             if 0 <= k < o["length"]:
-                _, x, y = o["points"][0]
+                _, x, y = o["points"][-1]
                 u = min(1, k / 12, (o["length"] - 1 - k) / 12)
                 z = (min(1.6, max(1, o["zoom"])) - 1) * u * u * (3 - 2 * u)
                 return (1 + z, -z * max(0, min(x, 1920)), -z * max(0, min(y, 1080)))
