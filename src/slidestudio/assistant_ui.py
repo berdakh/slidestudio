@@ -12,7 +12,7 @@ def run(w, request, callback):
     mode = request["mode"]
     if not LINUX and mode not in PORTABLE_TASKS:
         return w.error(LINUX_ONLY)
-    from .models import available
+    from .models import available, voice_model
     from . import personal_voice
 
     name = {
@@ -36,6 +36,8 @@ def run(w, request, callback):
         name = None
         if not personal_voice.available():
             return w.error("Install Chatterbox from Use my voice first.")
+    elif name == "Kokoro":
+        name = voice_model(request.get("voice", ""))
     if mode == "audio_review" and request.get("speech"):
         name = "Whisper Tiny"
     if mode == "diagram_plan":
@@ -165,7 +167,7 @@ def setup(w):
             "Voice",
             "Language and voice",
             voices,
-            0,
+            w.narrator.voice.currentIndex(),
             False,
         )
         if ok:
