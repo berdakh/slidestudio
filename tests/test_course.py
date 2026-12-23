@@ -89,7 +89,7 @@ def test_secondary(ui, monkeypatch):
     ui.extra.setCurrentIndex(ui.extra.findText("Spanish • ef_dora"))
     ui.build()
     assert (
-        seen[0]["voices"] == ["ap_alba", "ef_dora"] and seen[0]["captions"] == "script"
+        seen[0]["voices"] == ["am_echo", "ef_dora"] and seen[0]["captions"] == "script"
     )
 
 

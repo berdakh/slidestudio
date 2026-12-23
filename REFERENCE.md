@@ -87,7 +87,7 @@ Choose **Install** the first time you use this feature. SlideStudio installs `ch
 
 ## Alba and Stuart
 
-New projects use **Alba**, an English voice from Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning). **Stuart** is a male voice from the same model. Choose **Install** beside **Pocket TTS** in the model manager the first time. SlideStudio installs `pocket-tts` 4.0.1 and a CPU build of PyTorch in a separate environment, then downloads the model and both voices. Narration runs offline after setup and does not need a GPU. Setup asks for this only when a project uses one of these voices. **GPU & AI Setup** does not install it.
+**Alba** is an English voice from Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning). **Stuart** is a male voice from the same model. Choose **Install** beside **Pocket TTS** in the model manager the first time. SlideStudio installs `pocket-tts` 4.0.1 and a CPU build of PyTorch in a separate environment, then downloads the model and both voices. Narration runs offline after setup and does not need a GPU. Setup asks for this only when a project uses one of these voices. **GPU & AI Setup** does not install it.
 
 At **Natural, calm** both read at the voice's own speed. The other paces and the manual speaking rate stretch or shorten the recording slightly. The same words always get the same reading, so a retake keeps its timing unless you change the text or speed.
 

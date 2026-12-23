@@ -3,7 +3,7 @@ from copy import deepcopy
 
 
 DEFAULT_NARRATOR_VOICE = "af_heart"  # for projects saved without a voice
-NEW_PROJECT_VOICE = "ap_alba"
+NEW_PROJECT_VOICE = "am_echo"
 
 
 def uid():

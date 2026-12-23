@@ -88,8 +88,8 @@ def test_custom_opening(qtbot, monkeypatch, tmp_path):
     w.s["notes"] = SOURCE
     d = ai_studio.StudioDialog(w)
     qtbot.addWidget(d)
-    assert w.narrator.voice.currentText().endswith("ap_alba")
-    assert d.voice.currentText().endswith("ap_alba")
+    assert w.narrator.voice.currentText().endswith("am_echo")
+    assert d.voice.currentText().endswith("am_echo")
     assert d.pace.currentText() == "Natural, calm"
     assert d.speed.value() == 0.80
     assert d.teaching.currentText() == delivery.DEFAULT
@@ -141,7 +141,7 @@ def test_voice_on_project_reset(qtbot, tmp_path):
     assert w.narrator.voice.currentText().endswith("bm_george")
 
     w.reset(domain.project(), tmp_path / "new", False)
-    assert w.narrator.voice.currentText().endswith("ap_alba")
+    assert w.narrator.voice.currentText().endswith("am_echo")
 
 
 def test_edited_opening_and_retake(tmp_path, monkeypatch):
