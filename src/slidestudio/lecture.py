@@ -10,14 +10,14 @@ from .domain import layer
 from .assistant_ui import run
 
 voices = [
+    "Echo (US English, default) • am_echo",
     *pocket_voice.LABELS,
-    "Heart (US English, default) • af_heart",
+    "Heart (US English) • af_heart",
     "Bella (US English) • af_bella",
     "Emma (UK English) • bf_emma",
     "Michael (US English) • am_michael",
     "George (UK English) • bm_george",
     "US English • am_adam",
-    "US English • am_echo",
     "US English • af_sky",
     "US English • af_nicole",
     "Spanish • ef_dora",

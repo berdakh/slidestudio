@@ -1,4 +1,4 @@
-"""Alba, the default narrator of new projects, and Stuart read through a helper process in its own Python environment."""
+"""Alba and Stuart read through a helper process in its own Python environment."""
 
 import os
 import sys
@@ -94,9 +94,10 @@ def test_batch_and_production(runtime, tmp_path, monkeypatch, voice):
     assert len(result["times"]) == 2
 
 
-def test_calm_is_albas_own_speed():
+def test_calm_is_their_own_speed_and_echo_is_the_default():
     settings = domain.project()["speech"]
-    assert domain.project()["narrator_voice"] == pocket_voice.VOICE
+    assert domain.project()["narrator_voice"] == "am_echo"
+    assert lecture.voices[0].endswith("am_echo") and models.voice_model("am_echo") == "Kokoro"
     assert {natural.rate(settings, voice) for voice in pocket_voice.SPEAKERS} == {1.0}
     assert natural.rate({"pacing": "Natural, slow"}, pocket_voice.VOICE) < 1 < natural.rate({"pacing": "Natural"}, pocket_voice.VOICE)
 
@@ -107,7 +108,7 @@ def test_the_voice_decides_what_must_be_installed(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="Install Pocket TTS"):
         pocket_voice.helper()
     assert models.voice_model("af_heart") == "Kokoro" and {models.voice_model(v) for v in pocket_voice.SPEAKERS} == {pocket_voice.NAME}
-    assert [v.split()[-1] for v in lecture.voices][:3] == ["ap_alba", "ap_stuart", "af_heart"]
+    assert [v.split()[-1] for v in lecture.voices][:4] == ["am_echo", "ap_alba", "ap_stuart", "af_heart"]
     asked = []
 
     class Manager:

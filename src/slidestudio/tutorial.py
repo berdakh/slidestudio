@@ -102,7 +102,7 @@ LESSONS = [
         "Check your computer before generating",
         "Choose Settings → GPU & AI Setup. Scan again checks hardware and installed files. Detect, Install & Test asks for confirmation before downloading missing components.",
         "During downloads the time estimate applies to the current file. Stop download keeps completed files. Test all checks installed models offline.",
-        "Alba or Kokoro reads scripts, Whisper transcribes audio and Qwen drafts notes. A CPU can run these tools. A dedicated GPU is optional.",
+        "Kokoro or Pocket TTS reads scripts, Whisper transcribes audio and Qwen drafts notes. A CPU can run these tools. A dedicated GPU is optional.",
     ),
     (
         "Review and export",
@@ -390,7 +390,7 @@ TOUR = [
     ),
     (
         "Write and generate narration",
-        "Write speaker notes in the Narration panel. Choose a voice (Alba is the default) and click Generate narration.",
+        "Write speaker notes in the Narration panel. Choose a voice (Echo is the default) and click Generate narration.",
         "Use my voice accepts your own WAV sample for English Chatterbox narration. Record my voice records your performance directly.",
     ),
     (
