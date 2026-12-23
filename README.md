@@ -95,7 +95,7 @@ Open **Teaching Mode** from the corner toolbar. Choose a microphone if you want 
 
 ### Generate narration
 
-Select a slide, open **Narration**, and write what you want the narrator to say. New projects use Kokoro Heart at **0.80×**. The narration dropdown also puts Bella, Emma, Michael, and George near the top. The [Kokoro voice guide](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) lists their accents and training-data grades. Choose a voice and click **Generate narration**. Play the result before replacing any other slides. **Narrate → Voice** exposes speaking rate, pronunciation, teaching style, and pauses. For a more human delivery, set **Reading pace** there to **Natural**, **Natural, calm**, or **Natural, slow**. **Narrate all** applies the chosen voice to slides with scripts.
+Select a slide, open **Narration**, and write what you want the narrator to say. New projects use **Alba** at the **Natural, calm** pace. Alba is an English voice from Kyutai's Pocket TTS that runs without a GPU. The first time you generate narration, choose **Install** beside **Alba (Pocket TTS)**. To use a Kokoro voice such as Heart, Bella, Emma, Michael, or George, choose it in the narration dropdown. Existing projects keep their voice and pace. The [Kokoro voice guide](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) lists their accents and training-data grades. Choose a voice and click **Generate narration**. Play the result before replacing any other slides. **Narrate → Voice** exposes speaking rate, pronunciation, teaching style, and pauses. **Reading pace** there offers **Natural**, **Natural, calm**, **Natural, slow**, or **Manual**, which uses the speaking rate and pauses you set. **Credit Alba when you publish:** the model and the voice are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). For example: *Narration: Pocket TTS by Kyutai, voice by Alba MacKenna (CC BY 4.0).* **Narrate all** applies the chosen voice to slides with scripts.
 
 On Linux, use **Narrate → Draft scripts → Teaching Narration** to plan how to teach the current slide. Review the learning goal, key terms, intuition, and any suggested example. Edit the plan and adjust the suggested duration, then review and apply the spoken script before generating audio. English and undergraduate students are the defaults. The optional local Qwen3 VL model reads the slide image and text, existing notes, and neighboring titles.
 
@@ -127,7 +127,7 @@ Use **Insert → Equation** for editable math. Scientific drawing, Science Lab, 
 
 ## Set up local AI and produce a lecture
 
-Open **Settings → Models** to install or verify individual components. Kokoro generates narration, Chatterbox generates personal English narration, Whisper transcribes audio, Qwen drafts scripts, and MiniLM helps match spoken topics to visual cues. Use **Lecture Director** or **AI Studio** to queue a deck, choose a narrator and subtitles, and generate an editable project or MP4. Review any generated scripts and captions before publishing.
+Open **Settings → Models** to install or verify individual components. Alba (Pocket TTS) and Kokoro generate narration, Chatterbox generates personal English narration, Whisper transcribes audio, Qwen drafts scripts, and MiniLM helps match spoken topics to visual cues. Use **Lecture Director** or **AI Studio** to queue a deck, choose a narrator and subtitles, and generate an editable project or MP4. Review any generated scripts and captions before publishing.
 
 ![Local model manager showing available models and install and verify controls](docs/screenshots/14-local-models.png)
 
@@ -148,7 +148,7 @@ Use **Publish** to export MP4, SRT captions, PDF, PowerPoint, or still images. T
 - [Detailed feature reference and installation](REFERENCE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Desktop and compatibility status](STATUS.md)
-- [Resemble AI Chatterbox model](https://huggingface.co/ResembleAI/chatterbox) · [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M)
+- [Resemble AI Chatterbox model](https://huggingface.co/ResembleAI/chatterbox) · [Pocket TTS model](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) and its [voices](https://huggingface.co/kyutai/tts-voices) · [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M)
 
 
 ## Real FFmpeg export tests

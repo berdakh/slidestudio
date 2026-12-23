@@ -92,7 +92,7 @@ def render(
 ):
     from .professional import Manager
 
-    needed = ["Kokoro"]
+    needed = [models.voice_model(voice)]
     if focus:
         needed.append("MiniLM")
     if any(not s.get("notes", "").strip() for s in slides):

@@ -1,6 +1,6 @@
 import shutil, subprocess
 from .platform_support import media_tool
-from . import script_editor
+from . import pocket_voice, script_editor
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from PySide6.QtGui import QImage
@@ -10,6 +10,7 @@ from .domain import layer
 from .assistant_ui import run
 
 voices = [
+    pocket_voice.LABEL,
     "Heart (US English, default) • af_heart",
     "Bella (US English) • af_bella",
     "Emma (UK English) • bf_emma",
@@ -209,7 +210,9 @@ def narrate(w, batch=False):
             != QMessageBox.Yes
         ):
             return
-    v, ok = QInputDialog.getItem(w, "Narration", "Voice", voices, 0, False)
+    v, ok = QInputDialog.getItem(
+        w, "Narration", "Voice", voices, w.narrator.voice.currentIndex(), False
+    )
     if not ok:
         return
     from .delivery import context

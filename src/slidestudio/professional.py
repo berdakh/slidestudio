@@ -5,7 +5,7 @@ import sys, os
 from PySide6.QtWidgets import *
 from PySide6.QtGui import *
 from PySide6.QtCore import *
-from . import persistence as db, models, lecture, personal_voice, review
+from . import persistence as db, models, lecture, personal_voice, pocket_voice, review
 from .assistant_ui import run
 from .domain import DEFAULT_NARRATOR_VOICE
 from .timeline import Lanes
@@ -94,6 +94,8 @@ class Manager(QDialog):
         self.labels = {}
         self.buttons = []
         groups = {} if personal_only else dict(models.GROUPS)
+        if not personal_only:
+            groups = {pocket_voice.NAME: ("Default English narration", "About 1.5 GiB", [], ""), **groups}
         groups[personal_voice.NAME] = ("Personal English narration", "Several GiB", [], "")
         for i, (name, (info, size, _, _)) in enumerate(groups.items()):
             self.labels[name] = QLabel()
@@ -141,10 +143,10 @@ class Manager(QDialog):
         for button in self.buttons:
             button.setEnabled(False)
         self.log.setPlainText(("Checking " if verify else "Installing ") + name + "…")
-        module = (
-            ["slidestudio.personal_voice"]
-            if name == personal_voice.NAME else ["slidestudio.models", name]
-        )
+        module = {
+            personal_voice.NAME: ["slidestudio.personal_voice"],
+            pocket_voice.NAME: ["slidestudio.pocket_voice"],
+        }.get(name, ["slidestudio.models", name])
         self.proc.start(sys.executable, ["-u", "-m", *module, *(["--verify"] if verify else [])])
         if not self.proc.waitForStarted():
             self.finish(1)
@@ -215,7 +217,7 @@ class Narrator(QWidget):
         voice = data.get("narrator_voice", DEFAULT_NARRATOR_VOICE)
         index = next(
             (i for i, label in enumerate(lecture.voices) if label.split()[-1] == voice),
-            0,
+            next(i for i, label in enumerate(lecture.voices) if label.endswith(DEFAULT_NARRATOR_VOICE)),
         )
         self.voice.setCurrentIndex(index)
 

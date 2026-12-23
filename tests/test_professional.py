@@ -76,6 +76,7 @@ def test_notes(win):
 @pytest.mark.skipif(os.getenv("TEST_AI") != "1", reason="Kokoro weights needed")
 def test_panel_voice(win, qtbot):
     win.narrator.script.setPlainText("Welcome to the lecture.")
+    win.narrator.voice.setCurrentIndex(win.narrator.voice.findText("af_heart", Qt.MatchEndsWith))
     button = next(
         b
         for b in win.narrator.findChildren(QPushButton)

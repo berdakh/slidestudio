@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QHeaderView,
 )
-from . import authoring, lecture, course, speech, production_ui, models, domain, natural
+from . import authoring, lecture, course, speech, production_ui, models, domain, natural, pocket_voice
 from .assistant_ui import run
 
 from .welcome import prefs
@@ -337,7 +337,7 @@ class StudioDialog(QDialog):
             outer,
             title("ON THIS COMPUTER"),
             QLabel(
-                "   •   ".join(k for k in models.GROUPS if models.available(k))
+                "   •   ".join(k for k in (pocket_voice.NAME, *models.GROUPS) if models.available(k))
                 or "Install models before producing lectures"
             ),
             None,
@@ -568,7 +568,7 @@ class StudioDialog(QDialog):
             self.caps.currentIndex() == 3 or self.quality.currentIndex() == 2
         ):
             return self.warn("Choose video and captions for Moodle delivery.")
-        required = ["Kokoro"]
+        required = list(dict.fromkeys(models.voice_model(v) for v in voices))
         if self.focus.isChecked():
             required.append("MiniLM")
         if self.caps.currentIndex() in (1, 2):

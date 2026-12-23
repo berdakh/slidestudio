@@ -12,6 +12,7 @@ import urllib.request
 from importlib.util import find_spec
 from pathlib import Path
 
+from . import pocket_voice
 from .ai import root
 
 CATALOG = json.loads(Path(__file__).with_suffix(".json").read_text())
@@ -68,7 +69,14 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def voice_model(voice):
+    """The component a narrator voice needs."""
+    return pocket_voice.NAME if voice == pocket_voice.VOICE else "Kokoro"
+
+
 def available(name):
+    if name == pocket_voice.NAME:
+        return pocket_voice.available()
     _, _, files, mod = GROUPS[name]
     return (
         all((root / file).is_file() for file in files)

@@ -27,6 +27,7 @@ VOICE_PACE = {
     "am_puck": 0.92, "am_santa": 0.99, "bf_alice": 0.90, "bf_emma": 0.82, "bf_isabella": 0.83, "bf_lily": 0.87,
     "bm_daniel": 0.84, "bm_fable": 0.91, "bm_george": 1.00, "bm_lewis": 0.97,
 }
+VOICE_PACE["ap_alba"] = 1.087   # not measured to match: Natural, calm is Alba's own unaltered speed
 VOICE_PACE_DEFAULT = 0.89          # voices for other languages, not measured
 SHORT, FULL = 45, 170                # characters: a shorter sentence is read together with its neighbor, up to FULL
 CUE = re.compile(r"\[pause\s+[\d.]+\]\s*$")

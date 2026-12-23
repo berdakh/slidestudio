@@ -2,7 +2,8 @@ from uuid import uuid4
 from copy import deepcopy
 
 
-DEFAULT_NARRATOR_VOICE = "af_heart"
+DEFAULT_NARRATOR_VOICE = "af_heart"  # for projects saved without a voice
+NEW_PROJECT_VOICE = "ap_alba"
 
 
 def uid():
@@ -47,9 +48,10 @@ def project():
         title="New lecture",
         slides=[s],
         assets={},
-        narrator_voice=DEFAULT_NARRATOR_VOICE,
+        narrator_voice=NEW_PROJECT_VOICE,
         speech=dict(
             speed=0.80,
+            pacing="Natural, calm",
             teaching=DEFAULT,
             frequency="Sparse",
             slide_pause=1.50,

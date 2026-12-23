@@ -39,7 +39,7 @@ def silences(path):
 
 def test_manual_is_unchanged(tmp_path, voice):
     prefs = domain.project()["speech"]
-    assert "pacing" not in prefs and natural.setting(natural.MANUAL) == {}
+    assert prefs.pop("pacing") == "Natural, calm" and natural.setting(natural.MANUAL) == {}
     tools.process("batch", tmp_path, voice="af_heart", speech=dict(prefs, teaching="Professional"), scripts=[SCRIPT])
     assert {speed for _text, speed in voice} == {0.8} and len(voice) == 3
     assert voice[0][0].startswith("Dr. Berger recorded") and "one thousand nine hundred" in voice[0][0]
@@ -118,6 +118,7 @@ def test_choice_in_both_dialogs(qtbot, monkeypatch, tmp_path):
     w = Studio()
     qtbot.addWidget(w)
     w.confirm = lambda: True
+    assert w.data["speech"].pop("pacing") == "Natural, calm"
     before = dict(w.data["speech"])
     d = ai_studio.StudioDialog(w)
     qtbot.addWidget(d)
@@ -148,6 +149,7 @@ def test_choice_in_both_dialogs(qtbot, monkeypatch, tmp_path):
 
 def test_older_takes_stay_current():
     prefs = domain.project()["speech"]
+    del prefs["pacing"]
     take = dict(narration=True, script="A", speech=dict(prefs))
     assert not speech.outdated(take, dict(notes="A"), dict(speech=prefs))
     assert speech.outdated(take, dict(notes="A"), dict(speech=dict(prefs, pacing="Natural")))

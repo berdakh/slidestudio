@@ -83,7 +83,7 @@ def narrate(
 
     from .delivery import opening
 
-    from . import natural
+    from . import natural, pocket_voice
 
     human = natural.active(pauses)
     intro = opening(text, pauses, voice, index, overrides)
@@ -100,7 +100,8 @@ def narrate(
             for phrase, silence in natural.phrases(chunk, pauses):
                 spoken += [phrase, silence] if silence else [phrase]
         chunks = spoken
-    model = None if reference else synthesizer()
+    alba = voice == pocket_voice.VOICE and not reference
+    model = None if reference or alba else synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"
     )
@@ -125,6 +126,13 @@ def narrate(
                             audio_chunk(
                                 part.strip(), reference, rate_multiplier,
                                 1.18 if j % 2 else 1,
+                            )
+                        )
+                        continue
+                    if alba:
+                        f.writeframes(
+                            pocket_voice.audio_chunk(
+                                part.strip(), rate_multiplier, 1.18 if j % 2 else 1
                             )
                         )
                         continue
