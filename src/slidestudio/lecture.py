@@ -10,7 +10,7 @@ from .domain import layer
 from .assistant_ui import run
 
 voices = [
-    pocket_voice.LABEL,
+    *pocket_voice.LABELS,
     "Heart (US English, default) • af_heart",
     "Bella (US English) • af_bella",
     "Emma (UK English) • bf_emma",

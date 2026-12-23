@@ -71,7 +71,7 @@ def digest(path):
 
 def voice_model(voice):
     """The component a narrator voice needs."""
-    return pocket_voice.NAME if voice == pocket_voice.VOICE else "Kokoro"
+    return pocket_voice.NAME if voice in pocket_voice.SPEAKERS else "Kokoro"
 
 
 def available(name):

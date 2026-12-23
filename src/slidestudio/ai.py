@@ -100,8 +100,8 @@ def narrate(
             for phrase, silence in natural.phrases(chunk, pauses):
                 spoken += [phrase, silence] if silence else [phrase]
         chunks = spoken
-    alba = voice == pocket_voice.VOICE and not reference
-    model = None if reference or alba else synthesizer()
+    pocket = voice in pocket_voice.SPEAKERS and not reference
+    model = None if reference or pocket else synthesizer()
     lang = {"e": "es", "f": "fr-fr", "i": "it", "p": "pt-br", "b": "en-gb"}.get(
         voice[0], "en-us"
     )
@@ -129,10 +129,10 @@ def narrate(
                             )
                         )
                         continue
-                    if alba:
+                    if pocket:
                         f.writeframes(
                             pocket_voice.audio_chunk(
-                                part.strip(), rate_multiplier, 1.18 if j % 2 else 1
+                                voice, part.strip(), rate_multiplier, 1.18 if j % 2 else 1
                             )
                         )
                         continue

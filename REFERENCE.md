@@ -83,15 +83,15 @@ Use **Minimal** in the bottom bar to keep the slide list and canvas in view whil
 
 **Narration → Use my voice…** generates the current slide's script using a clean WAV recording of your own voice. The sample stays on your computer. SlideStudio adds the generated audio to the slide and uses the project's script pacing and speaking rate.
 
-Choose **Install** the first time you use this feature. SlideStudio installs `chatterbox-tts` 0.1.7 in a separate environment and downloads the English model from [ResembleAI/chatterbox](https://huggingface.co/ResembleAI/chatterbox). Setup needs internet access and several GiB of free disk space. Narration runs offline after setup. Built-in voices use Kokoro, except Alba.
+Choose **Install** the first time you use this feature. SlideStudio installs `chatterbox-tts` 0.1.7 in a separate environment and downloads the English model from [ResembleAI/chatterbox](https://huggingface.co/ResembleAI/chatterbox). Setup needs internet access and several GiB of free disk space. Narration runs offline after setup. Built-in voices use Kokoro, except Alba and Stuart.
 
-## Alba, the default voice
+## Alba and Stuart
 
-New projects use **Alba**, an English voice from Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning). Choose **Install** beside **Alba (Pocket TTS)** in the model manager the first time. SlideStudio installs `pocket-tts` 4.0.1 and a CPU build of PyTorch in a separate environment, then downloads the model and the voice. Narration runs offline after setup and does not need a GPU. Setup asks for this only when a project uses Alba. **GPU & AI Setup** does not install it.
+New projects use **Alba**, an English voice from Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning). **Stuart** is a male voice from the same model. Choose **Install** beside **Pocket TTS** in the model manager the first time. SlideStudio installs `pocket-tts` 4.0.1 and a CPU build of PyTorch in a separate environment, then downloads the model and both voices. Narration runs offline after setup and does not need a GPU. Setup asks for this only when a project uses one of these voices. **GPU & AI Setup** does not install it.
 
-At **Natural, calm** Alba reads at the voice's own speed. The other paces and the manual speaking rate stretch or shorten the recording slightly. The same words always get the same reading, so a retake keeps its timing unless you change the text or speed.
+At **Natural, calm** both read at the voice's own speed. The other paces and the manual speaking rate stretch or shorten the recording slightly. The same words always get the same reading, so a retake keeps its timing unless you change the text or speed.
 
-The model and the voice are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so credit them when you publish, for example *Narration: Pocket TTS by Kyutai, voice by Alba MacKenna (CC BY 4.0).*
+The model and Alba's voice are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so credit them when you publish, for example *Narration: Pocket TTS by Kyutai, voice by Alba MacKenna (CC BY 4.0).* Stuart's voice comes from a [LibriVox reader](https://github.com/OwenTyme/voice-zero) and is CC0, so credit only the model.
 
 ## Narration pacing and PowerPoint import
 
@@ -109,7 +109,7 @@ In **Narrate → Voice** (Voice settings), set pauses for the current project. W
 | Natural, calm | 143 | 0.60 s | 1.30 s | 0.90 s |
 | Natural, slow | 132 | 0.80 s | 1.60 s | 1.10 s |
 
-The voice reads a sentence at a time and rests after each one. Rests vary slightly and are longer after a long sentence or a question. Every English voice reads at a similar pace except Nicole, a whisper, which is slower, and Alba, which is a little faster. A natural pace replaces the speaking rate and the paragraph and point pauses. The pause between slides, question style, teaching style, pronunciations and written `[pause]` cues still apply, and a written pause replaces the rest after its sentence.
+The voice reads a sentence at a time and rests after each one. Rests vary slightly and are longer after a long sentence or a question. Every English voice reads at a similar pace except Nicole, a whisper, which is slower, and Alba, which is a little faster. Stuart is close to the others. A natural pace replaces the speaking rate and the paragraph and point pauses. The pause between slides, question style, teaching style, pronunciations and written `[pause]` cues still apply, and a written pause replaces the rest after its sentence.
 
 English narration also expands titles, years after words like *in* or *since*, citations, Roman numerals and references such as *Fig. 3*, and picks the sound of *read*, *close* and *lead* from nearby words. Scripts and captions keep your text. Numbers with units keep their usual reading. **Use my voice…** follows the pauses and keeps your recorded pace. Regenerate narration to hear a change.
 

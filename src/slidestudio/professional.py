@@ -95,7 +95,7 @@ class Manager(QDialog):
         self.buttons = []
         groups = {} if personal_only else dict(models.GROUPS)
         if not personal_only:
-            groups = {pocket_voice.NAME: ("Default English narration", "About 1.5 GiB", [], ""), **groups}
+            groups = {pocket_voice.NAME: ("Alba and Stuart, English", "About 1.5 GiB", [], ""), **groups}
         groups[personal_voice.NAME] = ("Personal English narration", "Several GiB", [], "")
         for i, (name, (info, size, _, _)) in enumerate(groups.items()):
             self.labels[name] = QLabel()
