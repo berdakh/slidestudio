@@ -172,7 +172,7 @@ def questions(root, item, limit=6):
                 if o["kind"] == "Text" and not o.get("caption")
             )
         )
-        text = re.sub(r"\[pause [^\]]+\]", "", text)
+        text = re.sub(r"\[(?:pause [^\]]+|think|ask)\]", "", text)
         for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
             sentence = " ".join(sentence.split())
             if not 18 <= len(sentence) <= 260 or "Add the main point" in sentence:

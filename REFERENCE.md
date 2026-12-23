@@ -36,7 +36,7 @@ Use **Draw → Pen** or **Highlighter** on the slide. Choose color and width for
 
 Open **AI Studio → Voice & pronunciation**. Select the voice, teaching style and opening frequency, then choose **Preview voice**. Choose **Apply voice settings to editor** before generating a new take. Existing audio stays unchanged until you regenerate it.
 
-New projects default to **George** (UK English) at **0.80×**, with **University Professor** and **Sparse** openings on slides 1, 4, 7 and so on. Older projects without a teaching preference keep their original wording. The opening is separate from the notes and is included in produced script captions. Only English voices use teaching openings.
+New projects default to **Echo** (US English) at the **Natural** pace with the **Professional** style, which adds no openings. Choose **University Professor** and **Sparse** for openings on slides 1, 4, 7 and so on. Older projects without a teaching preference keep their original wording. The opening is separate from the notes and is included in produced script captions. Only English voices use teaching openings.
 
 | Style | Spoken introduction | Pause after opening |
 | --- | --- | --- |
@@ -97,21 +97,35 @@ The model and Alba's voice are licensed under [CC BY 4.0](https://creativecommon
 
 **Question pause style (English)** changes silence only. Professional follows your script. Conversational, Expressive and Storytelling add 0.45, 0.65 or 0.80 seconds after the first question. Written pauses take priority. Regenerate existing narration to replace earlier audio.
 
-In **Narrate → Voice** (Voice settings), set pauses for the current project. With the **Manual** reading pace, new projects start with 1.50 seconds between slides, 0.80 before a new paragraph and 0.60 before a bullet or numbered point. Existing projects without saved pause settings use 0.90, 0.60 and 0.35 seconds respectively. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
+In **Narrate → Voice** (Voice settings), set pauses for the current project. With the **Manual** reading pace, new projects start with 2.00 seconds between slides, 1.20 before a new paragraph and 0.70 before a bullet or numbered point. Existing projects without saved pause settings use 0.90, 0.60 and 0.35 seconds respectively. Start each paragraph or point on a new line. Use a marker such as `•`, `-` or `1.` followed by a space. Blank lines do not multiply the silence. Set any interval to zero to turn it off. A written `[pause 1.2]` at the end of a line overrides its automatic gap. Regenerate the narration to apply changes. Slide holds use 30 fps, retain a short final tail, and respect longer media tracks. Recorded and imported audio stays untouched.
 
 ### Reading pace
 
-**Reading pace** in the same settings adds natural ways to read a script. New projects use **Natural, calm**. **Manual (settings below)** keeps the speaking rate and pauses you set, and existing projects without a reading pace stay on it.
+**Reading pace** in the same settings adds natural ways to read a script. New projects use **Natural**. **Manual (settings below)** keeps the speaking rate and pauses you set, and existing projects without a reading pace stay on it.
 
 | Reading pace | Words per minute, about | After a sentence | Before a paragraph | Before a point |
 | --- | --- | --- | --- | --- |
-| Natural | 155 | 0.45 s | 1.00 s | 0.70 s |
+| Natural | 155 | 0.45 s | 1.20 s | 0.70 s |
 | Natural, calm | 143 | 0.60 s | 1.30 s | 0.90 s |
 | Natural, slow | 132 | 0.80 s | 1.60 s | 1.10 s |
 
 The voice reads a sentence at a time and rests after each one. Rests vary slightly and are longer after a long sentence or a question. Every English voice reads at a similar pace except Nicole, a whisper, which is slower, and Alba, which is a little faster. Stuart is close to the others. A natural pace replaces the speaking rate and the paragraph and point pauses. The pause between slides, question style, teaching style, pronunciations and written `[pause]` cues still apply, and a written pause replaces the rest after its sentence.
 
 English narration also expands titles, years after words like *in* or *since*, citations, Roman numerals and references such as *Fig. 3*, and picks the sound of *read*, *close* and *lead* from nearby words. Scripts and captions keep your text. Numbers with units keep their usual reading. **Use my voice…** follows the pauses and keeps your recorded pace. Regenerate narration to hear a change.
+
+### Time to think
+
+Type `[think]` in the notes after a key idea and `[ask]` after a question to the class. They add 2 and 3 seconds of silence. Change both lengths for the project in **Narrate → Voice**. The marks are never spoken and never appear in captions. **Produce lecture** and the course queue keep the silence outside the sentence, so captions stay in step with the words and the highlight stays on the slide while students think.
+
+### Pitch
+
+**Livelier** widens the rise and fall of the narrator's voice by 30% without changing its timing. New projects use it. Existing projects stay on **Standard** until you change them in **Narrate → Voice**. It needs the `pyworld-prebuilt` package, which installs with the Kokoro runtime. If you installed Kokoro earlier, install it again in **Models**. Without the package, narration keeps its standard pitch and the log says so. It does not apply to **Use my voice…**.
+
+### Pointer and highlight
+
+**Match laser to spoken topics** moves a dot to the text the narrator is talking about and highlights it. Lines without a clear match get no pointer. Automatic matching is a starting point only. On the 1,689 sentences of four lectures with hand-checked targets, 41% of the automatic pointers were right, and they covered 21% of the sentences that needed one. The earlier matching was right 18% of the time.
+
+Always check the result. Choose **Narrate → Pointer targets** to see each sentence of the current slide and pick what it should highlight, or **No pointer**. Your choices are saved with the slide and used again when you produce it. Highlights need slides imported with this version. Decks imported earlier show the dot alone.
 
 Open a PowerPoint file as **Rendered pages** for the closest visual match using LibreOffice. Choose **Editable objects** for simpler shapes, text and pictures. The importer reads slide and inherited solid backgrounds and transparent shapes. Complex artwork, gradients and font substitutions can still differ. Open a fresh copy to reimport an older project without losing existing edits.
 
@@ -255,7 +269,7 @@ Run `PYTHONPATH=src QT_QPA_PLATFORM=offscreen .venv/bin/python scripts/director_
 
 ## Export and recovery in 1.5
 
-- Choose Export MP4 and select 720, 1080 or 2160 (4K UHD). Queue additional renders as you edit. Publish → Export queue or Ctrl+Shift+E shows the active render and waiting jobs. Pause affects the next job. Select a row to cancel it. Each job holds a copy of the project description and reads media from the original project folder. Keep that folder available. Waiting jobs live in memory and must be submitted again after a crash.
+- Choose Export MP4 and select 720, 1080 or 2160 (4K UHD). SlideStudio starts at 720 and then remembers your last choice. Queue additional renders as you edit. Publish → Export queue or Ctrl+Shift+E shows the active render and waiting jobs. Pause affects the next job. Select a row to cancel it. Each job holds a copy of the project description and reads media from the original project folder. Keep that folder available. Waiting jobs live in memory and must be submitted again after a crash.
 - Use Review → Performance to test your chosen resolution. Automatic mode retries a failed hardware encode on CPU. GPU encoding does not accelerate drawing all slide elements.
 - F6 cycles panels. With the timeline focused, [ and ] step one frame, Home and End jump to the first and last frames, and + and - change zoom.
 - New recovery snapshots include SHA-256 checksums. Recovery tries the prior checkpoint if the latest fails verification. Ordinary manifests and legacy autosaves remain readable. Very large projects retain fewer undo states (2–60 according to slide and layer count).

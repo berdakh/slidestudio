@@ -1,3 +1,11 @@
+# Lecture defaults, thinking pauses, livelier pitch and pointer targets
+
+Checked on Linux x86-64 with offscreen Qt, CPU inference and the real Kokoro and MiniLM models. New tests cover the project defaults, `[think]` and `[ask]` timing in the audio and captions, sentence retakes, pitch widening with unchanged length on a synthetic voice, the missing-package fallback, pointer placement, the target editor with undo, and the remembered export size.
+
+Automatic pointer matching was compared with hand-checked targets for four lectures (1,689 sentences). The previous rule placed 280 of 1,571 pointers correctly (18%). The new rule placed 195 of 479 correctly (41%) and left the other sentences without a pointer. The thresholds were chosen on the same lectures, so expect less on others. Review the targets before publishing.
+
+How natural the livelier pitch sounds was not measured. Windows and macOS builds, GPU inference and physical desktops were not tested.
+
 # Real FFmpeg export controls: PRs #22 and #23
 
 Thirteen opt-in integration cases passed on Debian 13 x86-64 with Python 3.12.16,

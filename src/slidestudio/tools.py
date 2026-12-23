@@ -133,7 +133,13 @@ def deck(folder, path, editable=False):
                 label = textpage.get_text_bounded(left, bottom, right, top).strip()
                 if label:
                     boxes.append(
-                        [label, left / width, 1 - (bottom + top) / (2 * height)]
+                        [
+                            label,
+                            left / width,
+                            1 - (bottom + top) / (2 * height),
+                            (right - left) / width,
+                            (top - bottom) / height,
+                        ]
                     )
             textpage.close()
             bmp = pg.render(scale=min(1920 / width, 1080 / height))

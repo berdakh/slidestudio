@@ -95,7 +95,7 @@ def test_batch_and_production(runtime, tmp_path, monkeypatch, voice):
 
 
 def test_calm_is_their_own_speed_and_echo_is_the_default():
-    settings = domain.project()["speech"]
+    settings = dict(domain.project()["speech"], pacing="Natural, calm")
     assert domain.project()["narrator_voice"] == "am_echo"
     assert lecture.voices[0].endswith("am_echo") and models.voice_model("am_echo") == "Kokoro"
     assert {natural.rate(settings, voice) for voice in pocket_voice.SPEAKERS} == {1.0}

@@ -58,7 +58,7 @@ groups = {
     "photo": "Image",
     "video": "Import|Produce lecture|● Record|Presenter",
     "play": "Play / pause|Play through|Preview voice|Present|Present from start",
-    "check": "Quality check|Diagnostics",
+    "check": "Pointer targets|Quality check|Diagnostics",
     "audio": "Show waveform|Detach audio|Reduce background noise|Audio mixer|Enhance voice|Trim silence",
     "mic": "Voice Studio|Narrate|Narrate all slides with scripts…|Retake sentence|Record from start of slide…",
     "sliders": "Properties|Voice settings|Clip settings|Performance",

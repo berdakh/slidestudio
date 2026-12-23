@@ -5,7 +5,7 @@ import sys, os
 from PySide6.QtWidgets import *
 from PySide6.QtGui import *
 from PySide6.QtCore import *
-from . import persistence as db, models, lecture, personal_voice, pocket_voice, review
+from . import persistence as db, models, lecture, personal_voice, pocket_voice, pointer, review
 from .assistant_ui import run
 from .domain import DEFAULT_NARRATOR_VOICE
 from .timeline import Lanes
@@ -515,6 +515,7 @@ def setup_professional(w):
         "Read equation": lambda: production.equation(w),
         "Preview voice": lambda: production.preview(w),
         "Retake sentence": lambda: production.retake(w),
+        "Pointer targets": lambda: pointer.edit(w),
         "Export SRT": lambda: production.save_text(w),
         "Draft scripts": lambda: authoring.write(w),
         "Voice settings": lambda: authoring.settings(w),

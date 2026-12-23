@@ -177,6 +177,10 @@ describe(
     "Voice settings",
     "Adjust speaking rate, pauses between slides and points, and pronunciations.",
 )
+describe(
+    "Pointer targets",
+    "Choose what the pointer and highlight show during each sentence of this slide.",
+)
 describe("Narrator voice", "Choose the voice to use for generated speech.")
 describe(
     "Preview voice", "Listen to a short sample before generating a full narration."

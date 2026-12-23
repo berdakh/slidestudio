@@ -113,7 +113,10 @@ def render(
             from .delivery import context
 
             page = dict(
-                script=s.get("notes", ""), anchors=prod.regions(s), **context(w.data, s)
+                script=s.get("notes", ""),
+                anchors=prod.regions(s),
+                targets=s.get("pointer_targets"),
+                **context(w.data, s),
             )
             if not page["script"].strip():
                 page.update(authoring.snapshot(w, s, Path(tmp) / f"{n}.png"))
@@ -160,7 +163,8 @@ def build(w):
     seconds.setRange(10, 90)
     seconds.setValue(30)
     seconds.setSuffix(" seconds")
-    quality = authoring.choice(["720", "1080", "2160"])
+    quality = authoring.choice(authoring.HEIGHTS)
+    quality.setCurrentText(authoring.export_height(w))
     f.addRow("Output", scope)
     f.addRow("Voice", voice)
     f.addRow("Draft length", seconds)
@@ -183,6 +187,8 @@ def build(w):
     f.addRow(authoring.buttons(d, "Produce"))
     if not d.exec():
         return
+    if scope.currentIndex() == 0:
+        authoring.export_height(w, quality.currentText())
     path = target(w) if scope.currentIndex() == 0 else None
     if scope.currentIndex() == 0 and not path:
         return

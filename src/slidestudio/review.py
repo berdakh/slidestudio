@@ -242,7 +242,7 @@ def speech_review(data, root):
     issues = inspect(data, root, True)
 
     def words(text):
-        return re.findall(r"\w+", re.sub(r"\[pause [\d.]+\]", "", text.casefold()))
+        return re.findall(r"\w+", re.sub(r"\[(?:pause [\d.]+|think|ask)\]", "", text.casefold()))
 
     for i, s in enumerate(data["slides"]):
         print(f"Checking speech • slide {i + 1} of {len(data['slides'])}", flush=True)
@@ -261,7 +261,7 @@ def speech_review(data, root):
             if o.get("voice", "a")[:1] in ("a", "b"):
                 from .speech import academic
 
-                expected = re.sub(r"\[pause [\d.]+\]", "", s.get("notes", ""))
+                expected = re.sub(r"\[(?:pause [\d.]+|think|ask)\]", "", s.get("notes", ""))
                 score = SequenceMatcher(
                     None,
                     words(academic(expected)),

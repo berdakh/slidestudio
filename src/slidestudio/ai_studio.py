@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QHeaderView,
 )
-from . import authoring, lecture, course, speech, production_ui, models, domain, natural, pocket_voice
+from . import authoring, lecture, course, speech, production_ui, models, domain, natural, pocket_voice, expression
 from .assistant_ui import run
 
 from .welcome import prefs
@@ -126,6 +126,7 @@ class StudioDialog(QDialog):
         self.quality = authoring.choice(
             ["1080p MP4", "720p MP4", "Editable project only", "2160p MP4"]
         )
+        self.quality.setCurrentText(authoring.export_height(w) + "p MP4")
         self.caps = authoring.choice(
             ["Timed script", "Whisper Tiny", "Whisper Small", "Off"]
         )
@@ -221,7 +222,7 @@ class StudioDialog(QDialog):
         line(
             voice,
             QLabel(
-                "Script cues   •   **emphasis** slows and boosts a phrase.   [pause 0.6] adds silence."
+                "Script cues   •   **emphasis** slows and boosts a phrase.   [pause 0.6] adds silence.   [think] and [ask] give students time."
             ),
             None,
             button("Retake sentence", lambda: production_ui.retake(w)),
@@ -255,6 +256,8 @@ class StudioDialog(QDialog):
             self.pace,
             None,
         )
+        self.expression = authoring.pitch(w.data.get("speech", {}))
+        line(voice, QLabel("Pitch"), self.expression, None)
         self.extra = authoring.choice(["No additional edition"] + lecture.voices)
         line(voice, QLabel("Additional language edition"), self.extra, None)
         note = QLabel(
@@ -485,6 +488,7 @@ class StudioDialog(QDialog):
             frequency=self.frequency.currentText(),
             **{key: b.value() for key, b in self.pauses.items()},
             **natural.setting(self.pace.currentText()),
+            **expression.setting(self.expression.currentText()),
         )
 
     def apply(self):
@@ -595,6 +599,8 @@ class StudioDialog(QDialog):
                 + ", ".join(missing)
             )
         prefs().setValue("course_output", str(dest))
+        if self.quality.currentIndex() != 2:
+            authoring.export_height(self.w, self.quality.currentText().partition("p")[0])
         request = dict(
             mode="course",
             zoom=self.zoom.isChecked(),

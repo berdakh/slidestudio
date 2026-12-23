@@ -120,9 +120,17 @@ def voice_text(text, terms=""):
     )
 
 
-PAUSES = {"slide_pause": 0.9, "paragraph_pause": 0.6, "point_pause": 0.35}
+PAUSES = {
+    "slide_pause": 0.9,
+    "paragraph_pause": 0.6,
+    "point_pause": 0.35,
+    "key_pause": 2.0,
+    "ask_pause": 3.0,
+}
+# Written in the notes where students need time: [think] after a key idea, [ask] after a question to the class.
+MARKS = {"think": "key_pause", "ask": "ask_pause"}
 POINT = re.compile(r"^(?:[•◦▪‣●*–—-]|\(?\d{1,3}[.)])\s+")
-CUE = r"\[pause\s+\d+(?:\.\d+)?\]"
+CUE = r"\[(?:pause\s+\d+(?:\.\d+)?|think|ask)\]"
 
 
 def gap(settings, key):
@@ -130,6 +138,24 @@ def gap(settings, key):
     if not 0 <= value <= 10:
         raise ValueError("Pauses must be between 0 and 10 seconds.")
     return value
+
+
+def expand(text, settings):
+    """Turn [think] and [ask] into the pause lengths chosen for the project."""
+    return re.sub(
+        r"\[(think|ask)\]", lambda m: f"[pause {gap(settings, MARKS[m[1]])}]", text
+    )
+
+
+def split_mark(line, settings):
+    """A sentence and the seconds of silence its closing [think] or [ask] asks for."""
+    found = re.search(r"\s*\[(think|ask)\]\s*$", line)
+    return (line[: found.start()], gap(settings, MARKS[found[1]])) if found else (line, 0)
+
+
+def plain(text):
+    """The words of a script as captions and transcripts show them."""
+    return re.sub(CUE, "", text).replace("**", "")
 
 
 def blocks(text, settings):

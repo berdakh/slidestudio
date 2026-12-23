@@ -13,7 +13,7 @@ from . import speakable
 MANUAL = "Manual (settings below)"
 # name: (rate, after a sentence, before a paragraph, before a point), the last three in seconds
 PACES = {
-    "Natural": (1.00, 0.45, 1.00, 0.70),
+    "Natural": (1.00, 0.45, 1.20, 0.70),
     "Natural, calm": (0.92, 0.60, 1.30, 0.90),
     "Natural, slow": (0.85, 0.80, 1.60, 1.10),
 }
@@ -31,7 +31,7 @@ VOICE_PACE = {
 VOICE_PACE.update(ap_alba=1.087, ap_stuart=1.087)
 VOICE_PACE_DEFAULT = 0.89          # voices for other languages, not measured
 SHORT, FULL = 45, 170                # characters: a shorter sentence is read together with its neighbor, up to FULL
-CUE = re.compile(r"\[pause\s+[\d.]+\]\s*$")
+CUE = re.compile(r"\[(?:pause\s+[\d.]+|think|ask)\]\s*$")
 
 
 def active(settings):

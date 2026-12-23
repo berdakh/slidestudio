@@ -275,6 +275,7 @@ def build(
                 speech.tail_frames(s, d),
                 i if speech_settings.get("teaching") else None,
                 s.get("teaching_openings"),
+                s.get("pointer_targets") if focus else None,
             ],
         )
         s["build_key"] = key
@@ -300,6 +301,7 @@ def build(
             anchors=prod.regions(s),
             index=i,
             overrides=s.get("teaching_openings"),
+            targets=s.get("pointer_targets"),
         )
         if not script.strip():
             page.update(authoring.snapshot(w, s, work / f"slide{i}.png"))
